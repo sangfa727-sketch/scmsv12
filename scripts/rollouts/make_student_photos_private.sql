@@ -69,8 +69,11 @@ $private_student_photo_preflight$;
 
 DROP POLICY IF EXISTS "public read student photos" ON storage.objects;
 
--- Fail closed if another broad browser SELECT policy could still authorize
--- student-photos objects. The known school-assets-only public policy is allowed.
+-- Fail closed unless each browser-visible SELECT policy has a single explicit
+-- bucket_id equality predicate for one named bucket other than student-photos.
+-- This deliberately rejects complex predicates (OR/AND/NOT, array membership,
+-- inequality, IS NULL, etc.) for manual review rather than guessing their scope.
+-- A bucket_id reference alone is NOT proof that a policy excludes student-photos.
 DO $private_student_photo_policy_check$
 DECLARE
   v_policy record;
@@ -85,7 +88,92 @@ BEGIN
        AND (
          qual IS NULL
          OR qual ILIKE '%student-photos%'
-         OR qual !~* 'bucket_id'
+         OR qual !~* '^[[:space:]()]*(bucket_id[[:space:]]*=[[:space:]]*''[^'']+''(::text)?)[[:space:]()]*
+  LOOP
+    RAISE EXCEPTION 'Potential broad browser Storage read policy remains: % (%). Review manually before rollout',
+      v_policy.policyname, coalesce(v_policy.qual, '<no predicate>');
+  END LOOP;
+END
+$private_student_photo_policy_check$;
+
+UPDATE storage.buckets
+   SET public = false
+ WHERE id = 'student-photos';
+
+DO $private_student_photo_postflight$
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM storage.buckets
+     WHERE id = 'student-photos' AND public IS DISTINCT FROM false
+  ) THEN
+    RAISE EXCEPTION 'student-photos bucket is still public after rollout';
+  END IF;
+
+  IF EXISTS (
+    SELECT 1
+      FROM pg_policies
+     WHERE schemaname = 'storage'
+       AND tablename = 'objects'
+       AND cmd = 'SELECT'
+       AND roles && ARRAY['public', 'anon', 'authenticated']::name[]
+       AND (
+         qual IS NULL
+         OR qual ILIKE '%student-photos%'
+         OR qual !~* '^[[:space:]()]*(bucket_id[[:space:]]*=[[:space:]]*''[^'']+''(::text)?)[[:space:]()]*
+  ) THEN
+    RAISE EXCEPTION 'Potential broad browser Storage read policy remains after rollout';
+  END IF;
+END
+$private_student_photo_postflight$;
+
+COMMIT;
+
+       )
+  LOOP
+    RAISE EXCEPTION 'Potential broad browser Storage read policy remains: % (%). Review manually before rollout',
+      v_policy.policyname, coalesce(v_policy.qual, '<no predicate>');
+  END LOOP;
+END
+$private_student_photo_policy_check$;
+
+UPDATE storage.buckets
+   SET public = false
+ WHERE id = 'student-photos';
+
+DO $private_student_photo_postflight$
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM storage.buckets
+     WHERE id = 'student-photos' AND public IS DISTINCT FROM false
+  ) THEN
+    RAISE EXCEPTION 'student-photos bucket is still public after rollout';
+  END IF;
+
+  IF EXISTS (
+    SELECT 1
+      FROM pg_policies
+     WHERE schemaname = 'storage'
+       AND tablename = 'objects'
+       AND cmd = 'SELECT'
+       AND roles && ARRAY['public', 'anon', 'authenticated']::name[]
+       AND (qual IS NULL OR qual ILIKE '%student-photos%' OR qual !~* 'bucket_id')
+  ) THEN
+    RAISE EXCEPTION 'Potential broad browser Storage read policy remains after rollout';
+  END IF;
+END
+$private_student_photo_postflight$;
+
+COMMIT;
+
+       )
+  ) THEN
+    RAISE EXCEPTION 'Potential broad browser Storage read policy remains after rollout';
+  END IF;
+END
+$private_student_photo_postflight$;
+
+COMMIT;
+
        )
   LOOP
     RAISE EXCEPTION 'Potential broad browser Storage read policy remains: % (%). Review manually before rollout',
