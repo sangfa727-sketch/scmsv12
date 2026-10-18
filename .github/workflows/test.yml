@@ -329,7 +329,7 @@ jobs:
         with:
           deno-version: v2.x
       - name: Check upload and Parent Portal Edge Function types
-        run: deno check --node-modules-dir=auto supabase/functions/upload-school-asset/index.ts supabase/functions/parent-google-login/index.ts supabase/functions/student-photo-signed-urls/index.ts
+        run: deno check --node-modules-dir=auto supabase/functions/upload-school-asset/index.ts supabase/functions/parent-google-login/index.ts supabase/functions/student-photo-signed-urls/index.ts supabase/functions/admission-photo-signed-urls/index.ts
       - name: Run non-AI tenant and student CRUD security harness
         env:
           PGPASSWORD: scms_non_ai_test
@@ -352,6 +352,12 @@ jobs:
         run: |
           createdb -h 127.0.0.1 -U scms_non_ai_test admission_photo_authorization_test
           psql -h 127.0.0.1 -U scms_non_ai_test -d admission_photo_authorization_test -v ON_ERROR_STOP=1 -f test/db/admission_photo_authorization_runtime_test.sql
+      - name: Run Admissions photo-read authorization runtime test in isolated database
+        env:
+          PGPASSWORD: scms_non_ai_test
+        run: |
+          createdb -h 127.0.0.1 -U scms_non_ai_test admission_photo_read_authorization_test
+          psql -h 127.0.0.1 -U scms_non_ai_test -d admission_photo_read_authorization_test -v ON_ERROR_STOP=1 -f test/db/admission_photo_read_authorization_runtime_test.sql
 
   playwright-ci:
     name: Playwright local smoke test (automatic PR/push)
