@@ -212,7 +212,7 @@ test('admissions access is admin-gated end-to-end', () => {
 });
 
 test('student health delete RPCs enforce students.edit', () => {
-  const migration = read('supabase/migrations/20261003020000_student_health_delete_permission_hardening.sql');
+  const migration = read('supabase/migrations/20261003020001_student_health_delete_permission_hardening.sql');
   for (const fn of ['rpc_delete_health_visit','rpc_delete_vaccination']) {
     assert.ok(migration.includes('CREATE OR REPLACE FUNCTION public.' + fn), 'missing hardened health delete RPC: ' + fn);
   }

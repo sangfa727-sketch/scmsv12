@@ -7,7 +7,7 @@ const ROOT = path.resolve(__dirname, '..', '..');
 const read = (file) => fs.readFileSync(path.join(ROOT, file), 'utf8');
 
 test('report-card RPC enforces dedicated class-scoped report_card.view before returning grades', () => {
-  const migration = read('supabase/migrations/20261007130000_report_card_access_scope.sql');
+  const migration = read('supabase/migrations/20261007130001_report_card_access_scope.sql');
   assert.ok(migration.includes('CREATE OR REPLACE FUNCTION public.rpc_get_report_card'));
   assert.ok(migration.includes('permission_key'));
   assert.ok(migration.includes("'report_card.view'"));
@@ -23,7 +23,7 @@ test('report-card RPC enforces dedicated class-scoped report_card.view before re
 });
 
 test('report-card permission guard is fail-closed before the result query', () => {
-  const migration = read('supabase/migrations/20261007130000_report_card_access_scope.sql');
+  const migration = read('supabase/migrations/20261007130001_report_card_access_scope.sql');
   const guard = migration.indexOf("if not private.web_has_permission(");
   const query = migration.indexOf('with subject_avg as');
   assert.ok(guard >= 0 && query > guard, 'permission guard must execute before report-card data query');

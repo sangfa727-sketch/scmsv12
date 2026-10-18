@@ -256,7 +256,7 @@ INSERT INTO public.teacher_permissions
 VALUES ('school-b', 'teacher-b', 'students.view', true, 'global');
 
 -- Apply the production function and subsequent hardening migrations, not a mock RPC.
-\ir ../../supabase/migrations/20261003070000_teacher_access_superadmin_guard.sql
+\ir ../../supabase/migrations/20261003070001_teacher_access_superadmin_guard.sql
 \ir ../../supabase/migrations/20261005260000_manage_teacher_access_permission_gate.sql
 -- Apply the follow-up migration that fixes expression-index upsert behavior in live RPC.
 \ir ../../supabase/migrations/20261006230000_fix_teacher_permission_upsert_conflict.sql

@@ -102,7 +102,7 @@ test('sensitive teacher management actions block non-super-admin access to super
 });
 
 test('teacher access management blocks non-super-admin changes to super_admin targets', () => {
-  const source = read('supabase/migrations/20261003070000_teacher_access_superadmin_guard.sql');
+  const source = read('supabase/migrations/20261003070001_teacher_access_superadmin_guard.sql');
   assert.match(source, /create or replace function public\.rpc_manage_teacher_access/i);
   assert.match(source, /if v_admin\.role <> 'super_admin' and v_teacher\.role='super_admin'/);
   assert.match(source, /'insufficient_role'/);
@@ -160,7 +160,7 @@ test('health profile RPC returns only health-domain fields and preserves school/
 
 
 test('admission detail RPC returns explicit admission fields without serializing the full row', () => {
-  const source = read('supabase/migrations/20261003110000_harden_admission_detail_rpc_response.sql');
+  const source = read('supabase/migrations/20261003110001_harden_admission_detail_rpc_response.sql');
   assert.match(source, /create\s+or\s+replace\s+function\s+public\.rpc_get_admission_detail/);
   assert.match(source, /private\.web_has_permission\(p_session_token,\s*'admissions\.view'/);
   assert.match(source, /school_id\s*=\s*v_sess\.school_id/);
