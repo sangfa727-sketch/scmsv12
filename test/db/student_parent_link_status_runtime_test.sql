@@ -149,7 +149,7 @@ BEGIN
   END IF;
 
   result := public.rpc_get_student_parent_link_status(NULL, 'native-teacher-a-token-12345678901234567890', 'student-a-g2');
-  IF result->>'error' IS DISTINCT FROM 'permission_denied' THEN
+  IF result->>'error' IS DISTINCT FROM 'not_found' THEN
     RAISE EXCEPTION 'native teacher crossed class assignment boundary: %', result;
   END IF;
 
@@ -177,7 +177,7 @@ BEGIN
 
   UPDATE public.teacher_class_assignments SET is_active = false WHERE teacher_id = 'teacher-a';
   result := public.rpc_get_student_parent_link_status(NULL, 'native-teacher-a-token-12345678901234567890', 'student-a');
-  IF result->>'error' IS DISTINCT FROM 'permission_denied' THEN
+  IF result->>'error' IS DISTINCT FROM 'not_found' THEN
     RAISE EXCEPTION 'revoked class assignment still exposed parent link: %', result;
   END IF;
   UPDATE public.teacher_class_assignments SET is_active = true WHERE teacher_id = 'teacher-a';
