@@ -35,5 +35,7 @@ test('Admissions list and detail replace public object URLs with signed URLs or 
   assert.match(api, /API\.signAdmissionPhotoUrls\(res\.rows \|\| \[\]\)/);
   assert.match(api, /API\.signAdmissionPhotoUrls\(\[res\.admission\]\)/);
   assert.match(api, /applicant_photo_url = result\.photos\[String\(row\.id\)\] \|\| null/);
-  assert.match(api, /for \(let offset = 0; offset < photoRows\.length; offset \+= 100\)/);\n  assert.match(api, /admission_ids: batch\.map\(row => String\(row\.id\)\)/);\n  assert.match(api, /row\.applicant_photo_url = null/);
+  assert.match(api, /for \(let offset = 0; offset < photoRows\.length; offset \+= 100\)/);
+  assert.match(api, /admission_ids: batch\.map\(row => String\(row\.id\)\)/);
+  assert.match(api, /row\.applicant_photo_url = null/);
 });
