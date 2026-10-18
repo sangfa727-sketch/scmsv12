@@ -105,7 +105,8 @@ INSERT INTO public.app_sessions(token,teacher_id,school_id,telegram_id,status) V
 INSERT INTO public.students(student_id,school_id,class,status,parent_tg_id,parent_name) VALUES
  ('student-a','school-a','G1','active','tg-parent-a','Parent A'),
  ('student-a-g2','school-a','G2','active','tg-parent-a2','Parent A2'),
- ('student-b','school-b','G1','active','tg-parent-b','Parent B');
+ ('student-b','school-b','G1','active','tg-parent-b','Parent B'),
+ ('student-inactive','school-a','G1','inactive','tg-parent-inactive','Inactive Parent');
 INSERT INTO public.teacher_class_assignments(school_id,teacher_id,class_name) VALUES
  ('school-a','teacher-a','G1');
 
@@ -121,6 +122,11 @@ BEGIN
   END IF;
   IF result ?| ARRAY['school_id','class','student_id'] THEN
     RAISE EXCEPTION 'parent link RPC returned unnecessary student fields: %', result;
+  END IF;
+
+  result := public.rpc_get_student_parent_link_status('web-admin-a', NULL, 'student-inactive');
+  IF result->>'error' IS DISTINCT FROM 'not_found' THEN
+    RAISE EXCEPTION 'inactive student parent link was exposed: %', result;
   END IF;
 
   result := public.rpc_get_student_parent_link_status('web-admin-a', NULL, 'student-b');
