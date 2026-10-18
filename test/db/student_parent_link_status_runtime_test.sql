@@ -163,6 +163,31 @@ BEGIN
     RAISE EXCEPTION 'invalid native session was accepted: %', result;
   END IF;
 
+  result := public.rpc_get_student_parent_link_status('web-admin-a', NULL, ' ');
+  IF result->>'error' IS DISTINCT FROM 'student_id_required' THEN
+    RAISE EXCEPTION 'blank student ID was accepted: %', result;
+  END IF;
+
+  INSERT INTO public.app_web_sessions(session_token,teacher_id,school_id,role,expires_at)
+  VALUES ('web-stale-role','admin-a','school-a','super_admin',now()+interval '1 day');
+  result := public.rpc_get_student_parent_link_status('web-stale-role', NULL, 'student-a');
+  IF result->>'error' IS DISTINCT FROM 'invalid_session' THEN
+    RAISE EXCEPTION 'stale role-bound web session was accepted: %', result;
+  END IF;
+
+  UPDATE public.teacher_class_assignments SET is_active = false WHERE teacher_id = 'teacher-a';
+  result := public.rpc_get_student_parent_link_status(NULL, 'native-teacher-a-token-12345678901234567890', 'student-a');
+  IF result->>'error' IS DISTINCT FROM 'permission_denied' THEN
+    RAISE EXCEPTION 'revoked class assignment still exposed parent link: %', result;
+  END IF;
+  UPDATE public.teacher_class_assignments SET is_active = true WHERE teacher_id = 'teacher-a';
+
+  UPDATE public.schools SET status = 'inactive' WHERE school_id = 'school-b';
+  result := public.rpc_get_student_parent_link_status(NULL, 'native-admin-b-token-12345678901234567890', 'student-b');
+  IF result->>'error' IS DISTINCT FROM 'invalid_session' THEN
+    RAISE EXCEPTION 'inactive school native session was accepted: %', result;
+  END IF;
+
   IF NOT has_function_privilege('anon', 'public.rpc_get_student_parent_link_status(text,text,text)', 'EXECUTE') THEN
     RAISE EXCEPTION 'anon must be able to invoke the scoped RPC through PostgREST';
   END IF;
