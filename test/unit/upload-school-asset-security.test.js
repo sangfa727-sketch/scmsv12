@@ -99,5 +99,5 @@ test('admission photo upload uses server-side permission and tenant authorizatio
 test('Admissions photo failures are not overwritten by generic success toasts', () => {
   assert.match(admissionsPage, /let admissionPhotoFailed = false;[\s\S]*?admissionPhotoFailed = true;[\s\S]*?if \(!admissionPhotoFailed\) showToast\(t\('adm\.added'\)\)/);
   assert.match(admissionsPage, /admissionPhotoFailed = true;[\s\S]*?if \(!admissionPhotoFailed\) showToast\(t\('adm\.saved'\)\)/);
-  assert.match(admissionsPage, /else if \\(_admRemovePhotoRequested\\) \\{[\\s\\S]*?catch \\(photoErr\\) \\{[\\s\\S]*?admissionPhotoFailed = true;[\\s\\S]*?adm\\.savedPhotoFail/);
+  assert.match(admissionsPage, /else if \(_admRemovePhotoRequested\) \{[\s\S]*?catch \(photoErr\) \{[\s\S]*?admissionPhotoFailed = true;[\s\S]*?adm\.savedPhotoFail/);
 });
