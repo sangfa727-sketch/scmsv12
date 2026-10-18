@@ -88,7 +88,7 @@ BEGIN
        AND (
          qual IS NULL
          OR qual ILIKE '%student-photos%'
-         OR qual !~* '^[[:space:]()]*(bucket_id[[:space:]]*=[[:space:]]*''[^'']+''(::text)?)[[:space:]()]*
+         OR qual !~* $bucket_eq$^[[:space:]()]*(bucket_id[[:space:]]*=[[:space:]]*'[^']+'(::text)?)[[:space:]()]*$bucket_eq$
   LOOP
     RAISE EXCEPTION 'Potential broad browser Storage read policy remains: % (%). Review manually before rollout',
       v_policy.policyname, coalesce(v_policy.qual, '<no predicate>');
@@ -119,7 +119,7 @@ BEGIN
        AND (
          qual IS NULL
          OR qual ILIKE '%student-photos%'
-         OR qual !~* '^[[:space:]()]*(bucket_id[[:space:]]*=[[:space:]]*''[^'']+''(::text)?)[[:space:]()]*
+         OR qual !~* $bucket_eq$^[[:space:]()]*(bucket_id[[:space:]]*=[[:space:]]*'[^']+'(::text)?)[[:space:]()]*$bucket_eq$
   ) THEN
     RAISE EXCEPTION 'Potential broad browser Storage read policy remains after rollout';
   END IF;
