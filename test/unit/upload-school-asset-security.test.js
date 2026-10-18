@@ -7,6 +7,7 @@ const authorizationMigration = fs.readFileSync('supabase/migrations/202610141360
 const rolloutScript = fs.readFileSync('scripts/rollouts/enforce_student_photo_upload_endpoint.sql', 'utf8');
 const api = fs.readFileSync('js/02C_api_students.js', 'utf8');
 const admissionsApi = fs.readFileSync('js/02G_api_admissions.js', 'utf8');
+const admissionsPage = fs.readFileSync('js/22_admissions.js', 'utf8');
 const admissionAuthorizationMigration = fs.readFileSync('supabase/migrations/20261018110000_harden_admission_photo_upload.sql', 'utf8');
 const runtimeTest = fs.readFileSync('test/db/non_ai_tenant_crud_security_runtime_test.sql', 'utf8');
 
@@ -93,4 +94,9 @@ test('admission photo upload uses server-side permission and tenant authorizatio
   assert.match(admissionsApi, /'Authorization': 'Bearer ' \+ SCMS_CONFIG\.SUPABASE_ANON/);
   assert.match(admissionsApi, /form\.append\('admission_id', String\(admissionId\)\)/);
   assert.doesNotMatch(admissionsApi, /storage\/v1\/object\/student-photos/);
+});
+
+test('Admissions photo failures are not overwritten by generic success toasts', () => {
+  assert.match(admissionsPage, /let admissionPhotoFailed = false;[\s\S]*?admissionPhotoFailed = true;[\s\S]*?if \(!admissionPhotoFailed\) showToast\(t\('adm\.added'\)\)/);
+  assert.match(admissionsPage, /admissionPhotoFailed = true;[\s\S]*?if \(!admissionPhotoFailed\) showToast\(t\('adm\.saved'\)\)/);
 });
