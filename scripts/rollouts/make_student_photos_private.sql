@@ -156,7 +156,11 @@ BEGIN
        AND tablename = 'objects'
        AND cmd = 'SELECT'
        AND roles && ARRAY['public', 'anon', 'authenticated']::name[]
-       AND (qual IS NULL OR qual ILIKE '%student-photos%' OR qual !~* 'bucket_id')
+       AND (
+         qual IS NULL
+         OR qual ILIKE '%student-photos%'
+         OR qual !~* $bucket_eq$^[[:space:]()]*(bucket_id[[:space:]]*=[[:space:]]*'[^']+'(::text)?)[[:space:]()]*$bucket_eq$
+       )
   ) THEN
     RAISE EXCEPTION 'Potential broad browser Storage read policy remains after rollout';
   END IF;
