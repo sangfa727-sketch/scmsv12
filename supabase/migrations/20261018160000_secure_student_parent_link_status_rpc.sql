@@ -105,7 +105,8 @@ BEGIN
            AND a.class_name = trim(v_student.class)
            AND a.is_active = true
       ) THEN
-        RETURN jsonb_build_object('ok', false, 'error', 'permission_denied');
+        -- Do not reveal whether an out-of-scope class/student ID exists.
+        RETURN jsonb_build_object('ok', false, 'error', 'not_found');
       END IF;
     ELSE
       RETURN jsonb_build_object('ok', false, 'error', 'permission_denied');
