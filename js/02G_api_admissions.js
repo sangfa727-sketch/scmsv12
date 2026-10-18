@@ -31,32 +31,35 @@ Object.assign(API, {
         photoRows.forEach(row => { row.applicant_photo_url = null; });
         return output;
       }
-      try {
-        const resp = await fetch(
-          `${SCMS_CONFIG.SUPABASE_URL}/functions/v1/admission-photo-signed-urls`,
-          {
-            method: 'POST',
-            headers: {
-              'apikey': SCMS_CONFIG.SUPABASE_ANON,
-              'Authorization': 'Bearer ' + SCMS_CONFIG.SUPABASE_ANON,
-              'Content-Type': 'application/json',
-            },
-            body: JSON.stringify({
-              session_token: sessionToken,
-              admission_ids: photoRows.map(row => String(row.id)),
-            }),
+      for (let offset = 0; offset < photoRows.length; offset += 100) {
+        const batch = photoRows.slice(offset, offset + 100);
+        try {
+          const resp = await fetch(
+            `${SCMS_CONFIG.SUPABASE_URL}/functions/v1/admission-photo-signed-urls`,
+            {
+              method: 'POST',
+              headers: {
+                'apikey': SCMS_CONFIG.SUPABASE_ANON,
+                'Authorization': 'Bearer ' + SCMS_CONFIG.SUPABASE_ANON,
+                'Content-Type': 'application/json',
+              },
+              body: JSON.stringify({
+                session_token: sessionToken,
+                admission_ids: batch.map(row => String(row.id)),
+              }),
+            }
+          );
+          const result = await resp.json().catch(() => ({}));
+          if (!resp.ok || !result?.ok || !result.photos || typeof result.photos !== 'object') {
+            batch.forEach(row => { row.applicant_photo_url = null; });
+            continue;
           }
-        );
-        const result = await resp.json().catch(() => ({}));
-        if (!resp.ok || !result?.ok || !result.photos || typeof result.photos !== 'object') {
-          photoRows.forEach(row => { row.applicant_photo_url = null; });
-          return output;
+          batch.forEach(row => {
+            row.applicant_photo_url = result.photos[String(row.id)] || null;
+          });
+        } catch (_) {
+          batch.forEach(row => { row.applicant_photo_url = null; });
         }
-        photoRows.forEach(row => {
-          row.applicant_photo_url = result.photos[String(row.id)] || null;
-        });
-      } catch (_) {
-        photoRows.forEach(row => { row.applicant_photo_url = null; });
       }
       return output;
     },
