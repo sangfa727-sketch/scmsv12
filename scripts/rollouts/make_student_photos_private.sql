@@ -9,12 +9,18 @@
 -- 3. Staff Student CRUD/photo flows, Parent Portal photo flow, and Admissions
 --    photo flow pass end-to-end checks with valid and invalid sessions.
 -- 4. Frontend callers use only the signed-URL endpoints for displaying photos.
--- 5. The operator accepts that previously downloaded/cached copies cannot be recalled.
+-- 5. Review CDN and browser cache behavior before rollout. Bucket privacy changes
+--    are not a guarantee that an already-cached public response disappears immediately.
+--    Purge CDN cache if the plan supports it; otherwise delay the rollout until the
+--    applicable cache lifetime has elapsed and verify anonymous fetches from outside
+--    the application. Browser-downloaded/cached copies cannot be remotely recalled.
 --
 -- This script does not deploy functions, rewrite photo_url values, or delete objects.
 -- Uploads still store canonical /object/public/... URLs as identifiers; the trusted
 -- authorization RPCs extract paths and the Edge Functions issue signed URLs.
--- A private bucket makes those old URLs stop serving new unauthenticated requests.
+-- Making the bucket private denies new origin reads through public URLs, but cached
+-- CDN/browser copies may remain available until invalidated or expired. Do not treat
+-- this script as immediate revocation of every previously exposed copy.
 --
 -- Rollback is intentionally not automated: restoring public access would re-expose
 -- student/applicant images. Reassess privacy impact before any rollback.
