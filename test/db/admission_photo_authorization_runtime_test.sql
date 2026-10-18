@@ -35,10 +35,10 @@ CREATE TABLE public.admissions (
 );
 
 CREATE OR REPLACE FUNCTION private.web_has_permission(
-  p_session_token text, p_permission text, p_scope_id text, p_scope_type text
+  p_session_token text, p_permission_key text, p_class_name text, p_subject_id bigint
 ) RETURNS boolean
 LANGUAGE sql STABLE AS $function$
-  SELECT p_permission = 'admissions.manage'
+  SELECT p_permission_key = 'admissions.manage'
      AND p_session_token IN (
        'session-admin-a', 'session-admin-b', 'session-expired',
        'session-inactive-teacher', 'session-inactive-school'
