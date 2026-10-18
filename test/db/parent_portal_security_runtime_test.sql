@@ -322,17 +322,17 @@ BEGIN
   IF COALESCE((public.rpc_parent_logout(session_token)->>'ok')::boolean, false) IS NOT TRUE THEN
     RAISE EXCEPTION 'parent logout RPC should succeed idempotently';
   END IF;
-  IF EXISTS (SELECT 1 FROM public.parent_sessions WHERE session_token <> 'other-session-token') THEN
+  IF EXISTS (SELECT 1 FROM public.parent_sessions AS ps WHERE ps.session_token <> 'other-session-token') THEN
     RAISE EXCEPTION 'parent logout did not revoke the requested session only';
   END IF;
-  IF NOT EXISTS (SELECT 1 FROM public.parent_sessions WHERE session_token = 'other-session-token') THEN
+  IF NOT EXISTS (SELECT 1 FROM public.parent_sessions AS ps WHERE ps.session_token = 'other-session-token') THEN
     RAISE EXCEPTION 'parent logout incorrectly revoked a different device session';
   END IF;
   dashboard_result := public.rpc_parent_get_dashboard(session_token);
   IF dashboard_result->>'error' IS DISTINCT FROM 'invalid_session' THEN
     RAISE EXCEPTION 'revoked parent session still accesses dashboard: %', dashboard_result;
   END IF;
-  DELETE FROM public.parent_sessions WHERE session_token = 'other-session-token';
+  DELETE FROM public.parent_sessions AS ps WHERE ps.session_token = 'other-session-token';
 END
 $test$;
 
