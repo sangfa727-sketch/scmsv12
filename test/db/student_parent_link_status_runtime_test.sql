@@ -69,7 +69,7 @@ AS $function$
       JOIN public.students st
         ON st.student_id = p_student_id
        AND st.school_id = ws.school_id
-       AND st.status = 'Active'
+       AND st.status = 'active'
      WHERE ws.session_token = p_session_token
        AND ws.expires_at > now()
        AND p_permission_key = 'students.view'
@@ -103,9 +103,9 @@ INSERT INTO public.app_sessions(token,teacher_id,school_id,telegram_id,status) V
  ('native-teacher-a-token-12345678901234567890','teacher-a','school-a','tg-teacher-a','linked'),
  ('native-admin-b-token-12345678901234567890','admin-b','school-b','tg-admin-b','linked');
 INSERT INTO public.students(student_id,school_id,class,status,parent_tg_id,parent_name) VALUES
- ('student-a','school-a','G1','Active','tg-parent-a','Parent A'),
- ('student-a-g2','school-a','G2','Active','tg-parent-a2','Parent A2'),
- ('student-b','school-b','G1','Active','tg-parent-b','Parent B');
+ ('student-a','school-a','G1','active','tg-parent-a','Parent A'),
+ ('student-a-g2','school-a','G2','active','tg-parent-a2','Parent A2'),
+ ('student-b','school-b','G1','active','tg-parent-b','Parent B');
 INSERT INTO public.teacher_class_assignments(school_id,teacher_id,class_name) VALUES
  ('school-a','teacher-a','G1');
 
