@@ -125,7 +125,9 @@ BEGIN
   END IF;
 
   result := public.rpc_get_student_parent_link_status('web-admin-a', NULL, 'student-inactive');
-  IF result->>'error' IS DISTINCT FROM 'not_found' THEN
+  IF result->>'ok' IS DISTINCT FROM 'false'
+     OR result ? 'parent_tg_id'
+     OR result ? 'parent_name' THEN
     RAISE EXCEPTION 'inactive student parent link was exposed: %', result;
   END IF;
 
