@@ -89,6 +89,8 @@ test('admission photo upload uses server-side permission and tenant authorizatio
   assert.match(admissionAuthorizationMigration, /REVOKE ALL ON FUNCTION public\.rpc_authorize_admission_photo_upload\(text, bigint\) FROM PUBLIC, anon, authenticated/);
   assert.match(admissionAuthorizationMigration, /GRANT EXECUTE ON FUNCTION public\.rpc_authorize_admission_photo_upload\(text, bigint\) TO service_role/);
   assert.match(admissionsApi, /functions\/v1\/upload-school-asset/);
+  assert.match(admissionsApi, /'apikey': SCMS_CONFIG\.SUPABASE_ANON/);
+  assert.match(admissionsApi, /'Authorization': 'Bearer ' \+ SCMS_CONFIG\.SUPABASE_ANON/);
   assert.match(admissionsApi, /form\.append\('admission_id', String\(admissionId\)\)/);
   assert.doesNotMatch(admissionsApi, /storage\/v1\/object\/student-photos/);
 });
