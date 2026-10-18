@@ -9,6 +9,35 @@ const CORS = {
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: CORS });
 
+async function readRequestBodyBounded(req: Request, maxBytes: number): Promise<string | null> {
+  const reader = req.body?.getReader();
+  if (!reader) return "";
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel().catch(() => {});
+        return null;
+      }
+      chunks.push(value);
+    }
+  } catch {
+    await reader.cancel().catch(() => {});
+    throw new Error("request_body_read_failed");
+  }
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return new TextDecoder().decode(bytes);
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
@@ -21,8 +50,8 @@ Deno.serve(async (req: Request) => {
 
   let body: { session_token?: unknown; admission_ids?: unknown };
   try {
-    const raw = await req.text();
-    if (new TextEncoder().encode(raw).byteLength > 32 * 1024) return json({ error: "Request body too large" }, 413);
+    const raw = await readRequestBodyBounded(req, 32 * 1024);
+    if (raw === null) return json({ error: "Request body too large" }, 413);
     const parsed: unknown = JSON.parse(raw);
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return json({ error: "Invalid JSON body" }, 400);
     body = parsed as { session_token?: unknown; admission_ids?: unknown };
