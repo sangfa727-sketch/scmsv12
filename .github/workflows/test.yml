@@ -364,6 +364,18 @@ jobs:
         run: |
           createdb -h 127.0.0.1 -U scms_non_ai_test private_student_photo_rollout_test
           psql -h 127.0.0.1 -U scms_non_ai_test -d private_student_photo_rollout_test -v ON_ERROR_STOP=1 -f test/db/private_student_photo_rollout_runtime_test.sql
+      - name: Reject broad browser Storage read policies before private-photo rollout
+        env:
+          PGPASSWORD: scms_non_ai_test
+        run: |
+          createdb -h 127.0.0.1 -U scms_non_ai_test private_student_photo_broad_policy_test
+          psql -h 127.0.0.1 -U scms_non_ai_test -d private_student_photo_broad_policy_test -v ON_ERROR_STOP=1 -f test/db/private_student_photo_rollout_broad_policy_fixture.sql
+          if psql -h 127.0.0.1 -U scms_non_ai_test -d private_student_photo_broad_policy_test -v ON_ERROR_STOP=1 -f scripts/rollouts/make_student_photos_private.sql > /tmp/private-photo-broad-policy.log 2>&1; then
+            echo "ERROR: rollout unexpectedly accepted a broad browser Storage read policy"
+            exit 1
+          fi
+          grep -q "Potential broad browser Storage read policy remains" /tmp/private-photo-broad-policy.log
+          psql -h 127.0.0.1 -U scms_non_ai_test -d private_student_photo_broad_policy_test -v ON_ERROR_STOP=1 -c "DO \$assertions\$ BEGIN IF (SELECT public FROM storage.buckets WHERE id = 'student-photos') IS DISTINCT FROM true THEN RAISE EXCEPTION 'failed rollout must leave student-photos public in rolled-back fixture'; END IF; IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'storage' AND tablename = 'objects' AND policyname = 'public read student photos') THEN RAISE EXCEPTION 'failed rollout must restore dropped student-photo policy by rollback'; END IF; IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'storage' AND tablename = 'objects' AND policyname = 'unexpected broad browser read') THEN RAISE EXCEPTION 'broad policy fixture unexpectedly disappeared'; END IF; END \$assertions\$;"
 
   playwright-ci:
     name: Playwright local smoke test (automatic PR/push)
