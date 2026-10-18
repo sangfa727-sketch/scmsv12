@@ -80,7 +80,7 @@ BEGIN
     FROM public.students st
    WHERE st.student_id = p_student_id
      AND st.school_id = v_sess.school_id
-     AND st.status = 'Active'
+     AND lower(st.status) = 'active'
    LIMIT 1;
 
   IF v_student IS NULL THEN
