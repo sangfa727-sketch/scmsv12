@@ -706,7 +706,12 @@ window._saveEditAdmission = async function(id) {
       }
       _admPendingPhotoFile = null;
     } else if (_admRemovePhotoRequested) {
-      try { await API.setAdmissionPhoto(id, null); } catch (photoErr) { /* non-fatal */ }
+      try {
+        await API.setAdmissionPhoto(id, null);
+      } catch (photoErr) {
+        admissionPhotoFailed = true;
+        showToast(t('adm.savedPhotoFail', { err: photoErr.message || t('common.error') }));
+      }
       _admRemovePhotoRequested = false;
     }
 
