@@ -23,6 +23,7 @@ CREATE TABLE storage.objects (
   name text NOT NULL
 );
 ALTER TABLE storage.objects ENABLE ROW LEVEL SECURITY;
+GRANT USAGE ON SCHEMA storage TO anon, authenticated;
 GRANT SELECT ON storage.objects TO anon, authenticated;
 
 CREATE TABLE public.schools (school_id text PRIMARY KEY);
