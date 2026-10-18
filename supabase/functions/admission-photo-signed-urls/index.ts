@@ -33,7 +33,7 @@ Deno.serve(async (req: Request) => {
   const sessionToken = typeof body.session_token === "string" ? body.session_token.trim() : "";
   const admissionIds = Array.isArray(body.admission_ids)
     ? [...new Set(body.admission_ids.filter((id): id is string =>
-        typeof id === "string" && /^\\d+$/.test(id.trim()) && Number(id.trim()) > 0
+        typeof id === "string" && /^\d+$/.test(id.trim()) && Number(id.trim()) > 0
       ).map(id => id.trim()))]
     : [];
   if (!sessionToken || sessionToken.length > 512) return json({ error: "Missing session" }, 401);
