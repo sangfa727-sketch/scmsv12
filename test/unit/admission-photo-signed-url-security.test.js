@@ -8,6 +8,9 @@ const api = fs.readFileSync('js/02G_api_admissions.js', 'utf8');
 
 test('Admissions signed URL endpoint is POST-only, bounded, and limits request batches', () => {
   assert.match(endpoint, /req\.method !== "POST"/);
+  assert.match(endpoint, /async function readRequestBodyBounded/);
+  assert.match(endpoint, /readRequestBodyBounded\(req, 32 \* 1024\)/);
+  assert.match(endpoint, /raw === null/);
   assert.match(endpoint, /32 \* 1024/);
   assert.match(endpoint, /admissionIds\.length > 100/);
   assert.match(endpoint, /body\.admission_ids/);
