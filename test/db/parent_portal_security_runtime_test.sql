@@ -313,17 +313,26 @@ BEGIN
     RAISE EXCEPTION 'parent could submit leave request for inactive student: %', leave_result;
   END IF;
 
-  -- Explicit sign-out must revoke the bearer token server-side, not only in localStorage.
+  -- Explicit sign-out must revoke only the presented bearer token server-side.
+  INSERT INTO public.parent_sessions
+    (session_token, student_id, school_id, parent_email, device_ua, expires_at)
+  VALUES
+    ('other-session-token', 'student-1', 'school-1', 'parent@example.com', 'other-device', now() + interval '1 day');
+
   IF COALESCE((public.rpc_parent_logout(session_token)->>'ok')::boolean, false) IS NOT TRUE THEN
     RAISE EXCEPTION 'parent logout RPC should succeed idempotently';
   END IF;
-  IF (SELECT count(*) FROM public.parent_sessions) <> 0 THEN
-    RAISE EXCEPTION 'parent logout left a server-side session active';
+  IF EXISTS (SELECT 1 FROM public.parent_sessions WHERE session_token <> 'other-session-token') THEN
+    RAISE EXCEPTION 'parent logout did not revoke the requested session only';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.parent_sessions WHERE session_token = 'other-session-token') THEN
+    RAISE EXCEPTION 'parent logout incorrectly revoked a different device session';
   END IF;
   dashboard_result := public.rpc_parent_get_dashboard(session_token);
   IF dashboard_result->>'error' IS DISTINCT FROM 'invalid_session' THEN
     RAISE EXCEPTION 'revoked parent session still accesses dashboard: %', dashboard_result;
   END IF;
+  DELETE FROM public.parent_sessions WHERE session_token = 'other-session-token';
 END
 $test$;
 
