@@ -69,6 +69,7 @@ RETURNS text LANGUAGE sql VOLATILE AS 'SELECT ''school-new''::text';
 \i supabase/migrations/20261014132000_restrict_parent_login_rpc.sql
 \i supabase/migrations/20261014133000_lock_teacher_invite_redemption.sql
 \i supabase/migrations/20261014134000_serialize_school_id_generation.sql
+\i supabase/migrations/20261018150000_parent_session_server_logout.sql
 
 INSERT INTO public.schools(school_id, school_name, status, school_email)
 VALUES ('school-1', 'Test School', 'active', 'school@example.com');
@@ -310,6 +311,18 @@ BEGIN
   leave_result := public.rpc_parent_submit_leave_request(session_token, current_date, current_date, 'Test reason');
   IF leave_result->>'error' IS DISTINCT FROM 'invalid_session' THEN
     RAISE EXCEPTION 'parent could submit leave request for inactive student: %', leave_result;
+  END IF;
+
+  -- Explicit sign-out must revoke the bearer token server-side, not only in localStorage.
+  IF COALESCE((public.rpc_parent_logout(session_token)->>'ok')::boolean, false) IS NOT TRUE THEN
+    RAISE EXCEPTION 'parent logout RPC should succeed idempotently';
+  END IF;
+  IF EXISTS (SELECT 1 FROM public.parent_sessions WHERE session_token = session_token) THEN
+    RAISE EXCEPTION 'parent logout left the server-side session active';
+  END IF;
+  dashboard_result := public.rpc_parent_get_dashboard(session_token);
+  IF dashboard_result->>'error' IS DISTINCT FROM 'invalid_session' THEN
+    RAISE EXCEPTION 'revoked parent session still accesses dashboard: %', dashboard_result;
   END IF;
 END
 $test$;
