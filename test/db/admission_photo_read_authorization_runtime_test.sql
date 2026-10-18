@@ -27,7 +27,7 @@ CREATE OR REPLACE FUNCTION private.web_has_permission(
   p_session_token text, p_permission_key text, p_class_name text, p_subject_id bigint
 ) RETURNS boolean LANGUAGE sql STABLE AS $function$
   SELECT p_permission_key = 'admissions.view'
-     AND p_session_token IN ('session-a', 'session-b', 'session-expired', 'session-inactive-teacher');
+     AND p_session_token IN ('session-a', 'session-b', 'session-expired', 'session-inactive-teacher', 'session-inactive-school');
 $function$;
 
 INSERT INTO public.schools VALUES ('school-a','active'), ('school-b','active'), ('school-inactive','inactive');
