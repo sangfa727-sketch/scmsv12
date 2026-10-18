@@ -431,18 +431,20 @@ window._saveNewAdmission = async function() {
       notes:                document.getElementById('naNotes').value.trim() || null,
     });
 
+    let admissionPhotoFailed = false;
     if (_admPendingPhotoFile && res.admission?.id) {
       try {
         const url = await API.uploadAdmissionPhoto(res.admission.id, _admPendingPhotoFile);
         await API.setAdmissionPhoto(res.admission.id, url);
       } catch (photoErr) {
+        admissionPhotoFailed = true;
         showToast(t('adm.addedPhotoFail', { err: photoErr.message || t('common.error') }));
       }
       _admPendingPhotoFile = null;
     }
 
     closeModal();
-    showToast(t('adm.added'));
+    if (!admissionPhotoFailed) showToast(t('adm.added'));
     await renderAdmissions();
   } catch (e) {
     btn.disabled = false; btn.textContent = t('adm.add');
@@ -693,11 +695,13 @@ window._saveEditAdmission = async function(id) {
       notes:                document.getElementById('eaNotes').value.trim() || null,
     });
 
+    let admissionPhotoFailed = false;
     if (_admPendingPhotoFile) {
       try {
         const url = await API.uploadAdmissionPhoto(id, _admPendingPhotoFile);
         await API.setAdmissionPhoto(id, url);
       } catch (photoErr) {
+        admissionPhotoFailed = true;
         showToast(t('adm.savedPhotoFail', { err: photoErr.message || t('common.error') }));
       }
       _admPendingPhotoFile = null;
@@ -706,7 +710,7 @@ window._saveEditAdmission = async function(id) {
       _admRemovePhotoRequested = false;
     }
 
-    showToast(t('adm.saved'));
+    if (!admissionPhotoFailed) showToast(t('adm.saved'));
     await _loadAdmissionDetail(id);
     await renderAdmissions();
   } catch (e) {
