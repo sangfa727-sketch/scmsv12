@@ -317,8 +317,8 @@ BEGIN
   IF COALESCE((public.rpc_parent_logout(session_token)->>'ok')::boolean, false) IS NOT TRUE THEN
     RAISE EXCEPTION 'parent logout RPC should succeed idempotently';
   END IF;
-  IF EXISTS (SELECT 1 FROM public.parent_sessions WHERE session_token = session_token) THEN
-    RAISE EXCEPTION 'parent logout left the server-side session active';
+  IF (SELECT count(*) FROM public.parent_sessions) <> 0 THEN
+    RAISE EXCEPTION 'parent logout left a server-side session active';
   END IF;
   dashboard_result := public.rpc_parent_get_dashboard(session_token);
   IF dashboard_result->>'error' IS DISTINCT FROM 'invalid_session' THEN
