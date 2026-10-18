@@ -50,6 +50,17 @@ Object.assign(API, {
             }
           );
           const result = await resp.json().catch(() => ({}));
+          // The frontend can publish before the additive Edge Function is
+          // deployed. A specific "Function not found" response means this is
+          // a rollout-order gap, not an authorization denial. Keep the existing
+          // photo URL during that gap; the bucket is still public today. Once
+          // the endpoint exists, every authorization/signing failure remains
+          // fail-closed and clears the photo URL.
+          const endpointMissing = resp.status === 404 &&
+            /function not found|function does not exist/i.test(
+              String(result?.message || result?.error || result?.code || '')
+            );
+          if (endpointMissing) continue;
           if (!resp.ok || !result?.ok || !result.photos || typeof result.photos !== 'object') {
             batch.forEach(row => { row.applicant_photo_url = null; });
             continue;
