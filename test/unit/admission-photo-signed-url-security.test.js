@@ -45,5 +45,5 @@ test('Admissions photo rollout preserves existing URLs only when the signing Edg
   assert.match(api, /function not found/);
   assert.match(api, /function does not exist/);
   assert.match(api, /if \(endpointMissing\) continue/);
-  assert.match(api, /Once the endpoint exists[\s\S]*?fail-closed/);
+  assert.match(api, /Once the signed-URL endpoint exists[\s\S]*?fail-closed/);
 });
