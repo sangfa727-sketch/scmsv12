@@ -67,7 +67,14 @@ Object.assign(API, {
       form.append('file', blob, 'applicant-photo.jpg');
       const resp = await fetch(
         `${SCMS_CONFIG.SUPABASE_URL}/functions/v1/upload-school-asset`,
-        { method: 'POST', body: form }
+        {
+          method: 'POST',
+          headers: {
+            'apikey': SCMS_CONFIG.SUPABASE_ANON,
+            'Authorization': 'Bearer ' + SCMS_CONFIG.SUPABASE_ANON,
+          },
+          body: form,
+        }
       );
       const result = await resp.json().catch(() => ({}));
       if (!resp.ok || !result.ok || typeof result.url !== 'string') {
