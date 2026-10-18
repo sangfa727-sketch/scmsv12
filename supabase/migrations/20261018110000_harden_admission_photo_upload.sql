@@ -42,7 +42,7 @@ BEGIN
     RETURN jsonb_build_object('ok', false, 'error', 'admission_not_found');
   END IF;
 
-  RETURN jsonb_build_object('ok', true, 'school_id', v_school_id, 'admission_id', p_admission_id);
+  RETURN jsonb_build_object('ok', true, 'school_id', v_school_id, 'admission_id', p_admission_id::text);
 END;
 $function$;
 
