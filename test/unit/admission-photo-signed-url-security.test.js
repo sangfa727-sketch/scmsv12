@@ -29,7 +29,7 @@ test('Admissions photo reads use a service-only authorization RPC and short-live
 
 test('Admissions list and detail replace public object URLs with signed URLs or null', () => {
   assert.match(api, /functions\/v1\/admission-photo-signed-urls/);
-  assert.match(api, /API\.signAdmissionPhotoUrls\(res\.rows\)/);
+  assert.match(api, /API\.signAdmissionPhotoUrls\(res\.rows \|\| \[\]\)/);
   assert.match(api, /API\.signAdmissionPhotoUrls\(\[res\.admission\]\)/);
   assert.match(api, /applicant_photo_url = result\.photos\[String\(row\.id\)\] \|\| null/);
   assert.match(api, /row\.applicant_photo_url = null/);
