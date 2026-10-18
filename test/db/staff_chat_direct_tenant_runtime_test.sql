@@ -24,6 +24,8 @@ create table public.app_web_sessions (
 
 \ir ../../supabase/migrations/20261008110000_staff_direct_messaging.sql
 \ir ../../supabase/migrations/20261012100001_staff_direct_conversation_tenant_filters.sql
+-- Exercise the new additive migration as well, mirroring the drift-repair deployment path.
+\ir ../../supabase/migrations/20261018140000_reapply_staff_direct_conversation_tenant_filters.sql
 
 insert into public.teachers(teacher_id, school_id, teacher_name, role, status, classes) values
   ('a-1', 'school-a', 'A One', 'teacher', 'active', array['Grade 1']),
@@ -103,4 +105,4 @@ begin
 end
 $test$;
 
-select 'Staff Chat Direct Chat tenant-isolation runtime tests passed' as result;
+select 'Staff Chat Direct Chat tenant-isolation tests passed for original + drift-repair migrations' as result;
