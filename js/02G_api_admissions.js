@@ -7,11 +7,58 @@ Object.assign(API, {
         p_session_token: _webSessionToken(),
         p_status: filters.status || null, p_class: filters.class || null,
       });
-      return res.rows;
+      return await API.signAdmissionPhotoUrls(res.rows || []);
     },
   
   async getAdmissionDetail(id) {
-      return _webRpc('rpc_get_admission_detail', { p_session_token: _webSessionToken(), p_id: id });
+      const res = await _webRpc('rpc_get_admission_detail', { p_session_token: _webSessionToken(), p_id: id });
+      if (res?.admission) {
+        const [admission] = await API.signAdmissionPhotoUrls([res.admission]);
+        res.admission = admission;
+      }
+      return res;
+    },
+
+  // Replace long-lived public object URLs with short-lived URLs. If signing
+  // fails, preserve admission records but fail closed for the image itself.
+  async signAdmissionPhotoUrls(rows) {
+      if (!Array.isArray(rows) || !rows.length) return rows || [];
+      const output = rows.map(row => ({ ...row }));
+      const photoRows = output.filter(row => row?.id != null && row?.applicant_photo_url);
+      if (!photoRows.length) return output;
+      const sessionToken = _webSessionToken();
+      if (!sessionToken) {
+        photoRows.forEach(row => { row.applicant_photo_url = null; });
+        return output;
+      }
+      try {
+        const resp = await fetch(
+          `${SCMS_CONFIG.SUPABASE_URL}/functions/v1/admission-photo-signed-urls`,
+          {
+            method: 'POST',
+            headers: {
+              'apikey': SCMS_CONFIG.SUPABASE_ANON,
+              'Authorization': 'Bearer ' + SCMS_CONFIG.SUPABASE_ANON,
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+              session_token: sessionToken,
+              admission_ids: photoRows.map(row => String(row.id)),
+            }),
+          }
+        );
+        const result = await resp.json().catch(() => ({}));
+        if (!resp.ok || !result?.ok || !result.photos || typeof result.photos !== 'object') {
+          photoRows.forEach(row => { row.applicant_photo_url = null; });
+          return output;
+        }
+        photoRows.forEach(row => {
+          row.applicant_photo_url = result.photos[String(row.id)] || null;
+        });
+      } catch (_) {
+        photoRows.forEach(row => { row.applicant_photo_url = null; });
+      }
+      return output;
     },
   
   async createAdmission(data) {
