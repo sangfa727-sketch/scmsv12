@@ -48,47 +48,146 @@ CREATE TABLE public.teacher_class_assignments (
   is_active boolean NOT NULL DEFAULT true
 );
 
-CREATE OR REPLACE FUNCTION private.web_has_student_permission(
-  p_session_token text, p_permission_key text, p_student_id text
+CREATE TABLE public.permission_definitions (
+  permission_key text PRIMARY KEY,
+  scope_type text NOT NULL,
+  is_active boolean NOT NULL DEFAULT true
+);
+CREATE TABLE public.role_permissions (
+  role text NOT NULL,
+  permission_key text NOT NULL,
+  allowed boolean NOT NULL
+);
+CREATE TABLE public.teacher_permissions (
+  id bigserial PRIMARY KEY,
+  school_id text NOT NULL,
+  teacher_id text NOT NULL,
+  permission_key text NOT NULL,
+  scope_type text NOT NULL,
+  class_name text,
+  subject_id bigint,
+  allowed boolean NOT NULL,
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+-- Test-only stand-in mirrors the production global permission path, including
+-- explicit teacher-level deny overrides. This is not a replacement for live DB validation.
+CREATE OR REPLACE FUNCTION private.web_has_permission(
+  p_session_token text, p_permission_key text, p_class_name text DEFAULT NULL,
+  p_subject_id bigint DEFAULT NULL
 ) RETURNS boolean
-LANGUAGE sql
+LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path TO 'pg_catalog', 'public', 'pg_temp'
 AS $function$
-  SELECT EXISTS (
-    SELECT 1
-      FROM public.app_web_sessions ws
-      JOIN public.teachers t
-        ON t.teacher_id = ws.teacher_id
-       AND t.school_id = ws.school_id
-       AND t.role = ws.role
-       AND lower(t.status) = 'active'
-      JOIN public.schools sc
-        ON sc.school_id = ws.school_id
-       AND lower(sc.status) = 'active'
-      JOIN public.students st
-        ON st.student_id = p_student_id
-       AND st.school_id = ws.school_id
-       AND st.status = 'active'
-     WHERE ws.session_token = p_session_token
-       AND ws.expires_at > now()
-       AND p_permission_key = 'students.view'
-       AND (
-         lower(t.role) IN ('admin','super_admin','school_coordinator','administrative_assistant')
-         OR (
-           lower(t.role) IN ('teacher','senior_teacher','assistant_teacher')
-           AND EXISTS (
-             SELECT 1 FROM public.teacher_class_assignments a
-              WHERE a.school_id = ws.school_id
-                AND a.teacher_id = ws.teacher_id
-                AND a.class_name = trim(st.class)
-                AND a.is_active = true
-           )
-         )
-       )
-  );
+DECLARE
+  v_teacher_id text;
+  v_school_id text;
+  v_role text;
+  v_scope text;
+  v_role_allowed boolean;
+  v_override boolean;
+BEGIN
+  SELECT s.teacher_id, s.school_id, s.role
+    INTO v_teacher_id, v_school_id, v_role
+    FROM public.app_web_sessions s
+    JOIN public.teachers t
+      ON t.teacher_id = s.teacher_id
+     AND t.school_id = s.school_id
+     AND t.role = s.role
+   WHERE s.session_token = p_session_token
+     AND s.expires_at > now()
+     AND t.status = 'active'
+   LIMIT 1;
+  IF v_teacher_id IS NULL THEN RETURN false; END IF;
+
+  SELECT pd.scope_type INTO v_scope
+    FROM public.permission_definitions pd
+   WHERE pd.permission_key = p_permission_key AND pd.is_active = true;
+  IF v_scope IS NULL THEN RETURN false; END IF;
+
+  SELECT rp.allowed INTO v_role_allowed
+    FROM public.role_permissions rp
+   WHERE rp.role = v_role AND rp.permission_key = p_permission_key
+   LIMIT 1;
+
+  SELECT tp.allowed INTO v_override
+    FROM public.teacher_permissions tp
+   WHERE tp.school_id = v_school_id
+     AND tp.teacher_id = v_teacher_id
+     AND tp.permission_key = p_permission_key
+     AND tp.scope_type = v_scope
+     AND ((v_scope = 'global' AND tp.class_name IS NULL AND tp.subject_id IS NULL)
+       OR (v_scope = 'class' AND tp.class_name = nullif(trim(p_class_name), '') AND tp.subject_id IS NULL)
+       OR (v_scope = 'subject' AND tp.subject_id = p_subject_id AND tp.class_name IS NULL)
+       OR (v_scope = 'class_subject' AND tp.class_name = nullif(trim(p_class_name), '') AND tp.subject_id = p_subject_id))
+   ORDER BY tp.updated_at DESC, tp.id DESC
+   LIMIT 1;
+
+  IF v_override IS FALSE OR coalesce(v_override, v_role_allowed, false) IS FALSE THEN
+    RETURN false;
+  END IF;
+  IF v_role IN ('admin', 'super_admin') THEN RETURN true; END IF;
+  IF v_scope = 'global' THEN RETURN true; END IF;
+  IF v_scope = 'class' THEN
+    RETURN nullif(trim(p_class_name), '') IS NOT NULL AND EXISTS (
+      SELECT 1 FROM public.teacher_class_assignments a
+       WHERE a.school_id = v_school_id AND a.teacher_id = v_teacher_id
+         AND a.class_name = trim(p_class_name) AND a.is_active = true
+    );
+  END IF;
+  RETURN false;
+END
 $function$;
 
+CREATE OR REPLACE FUNCTION private.web_has_student_class_permission(
+  p_session_token text, p_permission_key text, p_class_name text
+) RETURNS boolean
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO 'public', 'pg_temp'
+AS $function$
+DECLARE v_sess record;
+BEGIN
+  IF p_session_token IS NULL OR p_permission_key IS NULL OR nullif(trim(p_class_name), '') IS NULL THEN
+    RETURN false;
+  END IF;
+  SELECT s.teacher_id, s.school_id, s.role INTO v_sess
+    FROM public.app_web_sessions s
+    JOIN public.teachers t ON t.teacher_id=s.teacher_id AND t.school_id=s.school_id AND t.role=s.role
+   WHERE s.session_token=p_session_token AND s.expires_at>now() AND t.status='active'
+   LIMIT 1;
+  IF v_sess IS NULL THEN RETURN false; END IF;
+  IF NOT private.web_has_permission(p_session_token,p_permission_key,NULL,NULL) THEN RETURN false; END IF;
+  IF v_sess.role IN ('admin','super_admin','school_coordinator','administrative_assistant') THEN RETURN true; END IF;
+  IF v_sess.role IN ('teacher','senior_teacher','assistant_teacher') THEN
+    RETURN EXISTS (SELECT 1 FROM public.teacher_class_assignments a
+      WHERE a.school_id=v_sess.school_id AND a.teacher_id=v_sess.teacher_id
+        AND a.class_name=trim(p_class_name) AND a.is_active=true);
+  END IF;
+  RETURN false;
+END
+$function$;
+
+CREATE OR REPLACE FUNCTION private.web_has_student_permission(
+  p_session_token text, p_permission_key text, p_student_id text
+) RETURNS boolean
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO 'public', 'pg_temp'
+AS $function$
+DECLARE v_class text;
+BEGIN
+  SELECT st.class INTO v_class
+    FROM public.students st
+    JOIN public.app_web_sessions ws ON ws.school_id=st.school_id
+   WHERE st.student_id=p_student_id AND ws.session_token=p_session_token
+     AND ws.expires_at>now()
+   LIMIT 1;
+  IF v_class IS NULL THEN RETURN false; END IF;
+  RETURN private.web_has_student_class_permission(p_session_token,p_permission_key,v_class);
+END
+$function$;
 INSERT INTO public.schools(school_id,status) VALUES ('school-a','active'),('school-b','active');
 INSERT INTO public.teachers(teacher_id,school_id,telegram_id,role,status) VALUES
  ('admin-a','school-a','tg-admin-a','admin','active'),
@@ -109,6 +208,11 @@ INSERT INTO public.students(student_id,school_id,class,status,parent_tg_id,paren
  ('student-inactive','school-a','G1','inactive','tg-parent-inactive','Inactive Parent');
 INSERT INTO public.teacher_class_assignments(school_id,teacher_id,class_name) VALUES
  ('school-a','teacher-a','G1');
+INSERT INTO public.permission_definitions(permission_key,scope_type,is_active) VALUES ('students.view','global',true);
+INSERT INTO public.role_permissions(role,permission_key,allowed) VALUES
+ ('admin','students.view',true),('super_admin','students.view',true),
+ ('school_coordinator','students.view',true),('administrative_assistant','students.view',true),
+ ('teacher','students.view',true),('senior_teacher','students.view',true),('assistant_teacher','students.view',true);
 
 \i supabase/migrations/20261018160000_secure_student_parent_link_status_rpc.sql
 
@@ -159,6 +263,23 @@ BEGIN
   result := public.rpc_get_student_parent_link_status(NULL, 'native-teacher-a-token-12345678901234567890', 'student-a-g2');
   IF result->>'error' IS DISTINCT FROM 'not_found' THEN
     RAISE EXCEPTION 'native teacher crossed class assignment boundary: %', result;
+  END IF;
+
+  -- An explicit teacher-level deny must override the role's global allow.
+  INSERT INTO public.teacher_permissions
+    (school_id,teacher_id,permission_key,scope_type,class_name,subject_id,allowed)
+  VALUES ('school-a','teacher-a','students.view','global',NULL,NULL,false);
+  result := public.rpc_get_student_parent_link_status('web-teacher-a', NULL, 'student-a');
+  IF result->>'error' IS DISTINCT FROM 'permission_denied'
+     OR result ? 'parent_tg_id'
+     OR result ? 'parent_name' THEN
+    RAISE EXCEPTION 'explicit teacher deny override was ignored or parent-link data leaked: %', result;
+  END IF;
+  DELETE FROM public.teacher_permissions
+   WHERE school_id='school-a' AND teacher_id='teacher-a' AND permission_key='students.view';
+  result := public.rpc_get_student_parent_link_status('web-teacher-a', NULL, 'student-a');
+  IF result->>'ok' IS DISTINCT FROM 'true' THEN
+    RAISE EXCEPTION 'removing explicit deny should restore role-allowed access: %', result;
   END IF;
 
   result := public.rpc_get_student_parent_link_status('web-admin-a', 'native-admin-a-token-12345678901234567890', 'student-a');
