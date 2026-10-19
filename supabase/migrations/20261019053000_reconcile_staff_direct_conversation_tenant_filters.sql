@@ -1,8 +1,8 @@
--- SCMS v12 — Reconcile Direct Chat tenant-filter hardening under a new migration version.
--- The original tenant-filter migration is absent from the observed production migration ledger,
--- while the live function definition lacks school_id filters in peer membership/message subqueries.
--- This additive, idempotent migration restores the intended tenant boundary without changing tables/data.
--- Do not apply to Production until the repository-vs-production migration ledger is reconciled.
+-- SCMS v12 — Reconcile Direct Chat tenant-filter hardening after live Production drift verification.
+-- Read-only Production checks confirmed this migration's version/name is absent from the ledger,
+-- and the live RPC is missing school_id filters in peer membership, preview, and unread-count subqueries.
+-- This additive, idempotent migration restores those tenant boundaries without changing tables/data.
+-- Apply to Production only after merge and explicit rollout authorization.
 
 create or replace function public.rpc_chat_direct_conversations(p_session_token text)
 returns jsonb
