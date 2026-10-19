@@ -69,7 +69,7 @@ RETURNS text LANGUAGE sql VOLATILE AS 'SELECT ''school-new''::text';
 \i supabase/migrations/20261014132000_restrict_parent_login_rpc.sql
 \i supabase/migrations/20261014133000_lock_teacher_invite_redemption.sql
 \i supabase/migrations/20261014134000_serialize_school_id_generation.sql
-\i supabase/migrations/20261018150000_parent_session_server_logout.sql
+\i supabase/migrations/20261019040741_parent_session_server_logout.sql
 
 INSERT INTO public.schools(school_id, school_name, status, school_email)
 VALUES ('school-1', 'Test School', 'active', 'school@example.com');
