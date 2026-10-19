@@ -21,4 +21,5 @@ test('Parent Portal sign-out calls server revocation before clearing local sessi
   assert.match(portal, /localStorage\.removeItem\(sessionKey\(qrtoken\)\)/);
   assert.match(portal, /server could not revoke the session/i);
   assert.match(portal, /rpc_parent_logout/);
+  assert.match(portal, /<button type="button" class="btn btn-secondary" id="signOutLink">/);
 });
