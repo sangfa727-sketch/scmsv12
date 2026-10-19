@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const ROOT = path.resolve(__dirname, '..', '..');
-const migration = fs.readFileSync(path.join(ROOT, 'supabase/migrations/20261018150000_parent_session_server_logout.sql'), 'utf8');
+const migration = fs.readFileSync(path.join(ROOT, 'supabase/migrations/20261019040741_parent_session_server_logout.sql'), 'utf8');
 const portal = fs.readFileSync(path.join(ROOT, 'parent.html'), 'utf8');
 
 test('parent logout RPC revokes only the presented bearer session and is idempotent', () => {
