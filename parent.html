@@ -440,7 +440,7 @@ async function showDashboard(sessionToken) {
   document.getElementById('signOutLink').onclick = async () => {
     const link = document.getElementById('signOutLink');
     if (link) {
-      link.style.pointerEvents = 'none';
+      link.disabled = true;
       link.textContent = pt('signingOut');
     }
     try {
