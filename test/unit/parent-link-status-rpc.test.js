@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const ROOT = path.resolve(__dirname, '..', '..');
-const migration = fs.readFileSync(path.join(ROOT, 'supabase/migrations/20261019050000_secure_student_parent_link_status_rpc.sql'), 'utf8');
+const migration = fs.readFileSync(path.join(ROOT, 'supabase/migrations/20261019051428_secure_student_parent_link_status_rpc.sql'), 'utf8');
 const api = fs.readFileSync(path.join(ROOT, 'js/02C_api_students.js'), 'utf8');
 
 test('parent link status RPC requires exactly one session and scopes web sessions by permission', () => {

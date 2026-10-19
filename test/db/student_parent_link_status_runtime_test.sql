@@ -214,7 +214,7 @@ INSERT INTO public.role_permissions(role,permission_key,allowed) VALUES
  ('school_coordinator','students.view',true),('administrative_assistant','students.view',true),
  ('teacher','students.view',true),('senior_teacher','students.view',true),('assistant_teacher','students.view',true);
 
-\i supabase/migrations/20261019050000_secure_student_parent_link_status_rpc.sql
+\i supabase/migrations/20261019051428_secure_student_parent_link_status_rpc.sql
 
 DO $test$
 DECLARE
