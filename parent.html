@@ -90,7 +90,7 @@ html[lang="zh-CN"],html[lang="zh-CN"] body{font-family:'Noto Sans SC','Inter Tig
   .leave-date-row > div { flex: 1; }
   .empty { text-align: center; color: var(--muted); font-size: 13.5px; padding: 20px 0; }
   .signout { text-align: center; margin-top: 18px; }
-  .signout a { color: var(--muted); font-size: 12.5px; text-decoration: underline; cursor: pointer; }
+  .signout .btn { width: auto; min-width: 180px; margin-top: 0; }
 </style>
 </head>
 <body>
@@ -426,7 +426,7 @@ async function showDashboard(sessionToken) {
       </div>
     </div>
 
-    <div class="signout"><a id="signOutLink">${pt('signout')}</a></div>
+    <div class="signout"><button type="button" class="btn btn-secondary" id="signOutLink">${pt('signout')}</button></div>
   `;
 
   document.querySelectorAll('.tab').forEach(tab => {
