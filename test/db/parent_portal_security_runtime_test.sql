@@ -69,6 +69,7 @@ RETURNS text LANGUAGE sql VOLATILE AS 'SELECT ''school-new''::text';
 \i supabase/migrations/20261014132000_restrict_parent_login_rpc.sql
 \i supabase/migrations/20261014133000_lock_teacher_invite_redemption.sql
 \i supabase/migrations/20261014134000_serialize_school_id_generation.sql
+\i supabase/migrations/20261019040741_parent_session_server_logout.sql
 
 INSERT INTO public.schools(school_id, school_name, status, school_email)
 VALUES ('school-1', 'Test School', 'active', 'school@example.com');
@@ -311,6 +312,27 @@ BEGIN
   IF leave_result->>'error' IS DISTINCT FROM 'invalid_session' THEN
     RAISE EXCEPTION 'parent could submit leave request for inactive student: %', leave_result;
   END IF;
+
+  -- Explicit sign-out must revoke only the presented bearer token server-side.
+  INSERT INTO public.parent_sessions
+    (session_token, student_id, school_id, parent_email, device_ua, expires_at)
+  VALUES
+    ('other-session-token', 'student-1', 'school-1', 'parent@example.com', 'other-device', now() + interval '1 day');
+
+  IF COALESCE((public.rpc_parent_logout(session_token)->>'ok')::boolean, false) IS NOT TRUE THEN
+    RAISE EXCEPTION 'parent logout RPC should succeed idempotently';
+  END IF;
+  IF EXISTS (SELECT 1 FROM public.parent_sessions AS ps WHERE ps.session_token <> 'other-session-token') THEN
+    RAISE EXCEPTION 'parent logout did not revoke the requested session only';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.parent_sessions AS ps WHERE ps.session_token = 'other-session-token') THEN
+    RAISE EXCEPTION 'parent logout incorrectly revoked a different device session';
+  END IF;
+  dashboard_result := public.rpc_parent_get_dashboard(session_token);
+  IF dashboard_result->>'error' IS DISTINCT FROM 'invalid_session' THEN
+    RAISE EXCEPTION 'revoked parent session still accesses dashboard: %', dashboard_result;
+  END IF;
+  DELETE FROM public.parent_sessions AS ps WHERE ps.session_token = 'other-session-token';
 END
 $test$;
 

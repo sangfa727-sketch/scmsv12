@@ -545,6 +545,13 @@ jobs:
           createdb -h 127.0.0.1 -U scms_session_test parent_portal_security_test
           psql -h 127.0.0.1 -U scms_session_test -d parent_portal_security_test -v ON_ERROR_STOP=1 -f test/db/parent_portal_security_runtime_test.sql
 
+      - name: Run student parent-link status tenant/class runtime harness
+        env:
+          PGPASSWORD: scms_session_test
+        run: |
+          createdb -h 127.0.0.1 -U scms_session_test student_parent_link_status_test
+          psql -h 127.0.0.1 -U scms_session_test -d student_parent_link_status_test -v ON_ERROR_STOP=1 -f test/db/student_parent_link_status_runtime_test.sql
+
   rpc-session-identity-binding-runtime:
     name: School RPC session identity binding runtime test
     runs-on: ubuntu-latest

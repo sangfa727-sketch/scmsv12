@@ -235,25 +235,19 @@ Object.assign(API, {
    *  Returns { parent_tg_id, parent_name } once linked, else { parent_tg_id: null }. */
 
   async checkParentLink(studentId) {
-    const url = `${SCMS_CONFIG.SUPABASE_URL}/rest/v1/students`
-              + `?student_id=eq.${encodeURIComponent(studentId)}`
-              + `&school_id=eq.${encodeURIComponent(window.APP.school_id)}`
-              + `&select=parent_tg_id,parent_name`;
-    const resp = await fetch(url, {
-      headers: {
-        'apikey':        SCMS_CONFIG.SUPABASE_ANON,
-        'Authorization': `Bearer ${SCMS_CONFIG.SUPABASE_ANON}`,
-      },
+    // Never read public.students directly with the anon key. The dedicated RPC
+    // validates the active web/TWA session, school, and student/class scope.
+    if (window.APP.platform === 'web') {
+      return _webRpc('rpc_get_student_parent_link_status', {
+        p_session_token: _webSessionToken(),
+        p_token: null,
+        p_student_id: studentId,
+      });
+    }
+    return _nativeStudentRpc('rpc_get_student_parent_link_status', {
+      p_session_token: null,
+      p_student_id: studentId,
     });
-    if (!resp.ok) return { parent_tg_id: null };
-    const rows = await resp.json();
-    const r = rows[0] || {};
-    const tg = r.parent_tg_id ? String(r.parent_tg_id).trim() : '';
-    return {
-      ok: true,
-      parent_tg_id: tg || null,
-      parent_name:  r.parent_name || null,
-    };
   },
 
   // ─── BRANDING & PROFILE PHOTOS (web only — secure Edge Function upload) ──
