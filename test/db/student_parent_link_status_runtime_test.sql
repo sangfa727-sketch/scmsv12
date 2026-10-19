@@ -265,6 +265,15 @@ BEGIN
     RAISE EXCEPTION 'native teacher crossed class assignment boundary: %', result;
   END IF;
 
+  -- Web sessions must obey the same class-assignment boundary; a global
+  -- students.view role grant must not expose another class's parent link.
+  result := public.rpc_get_student_parent_link_status('web-teacher-a', NULL, 'student-a-g2');
+  IF result->>'error' IS DISTINCT FROM 'permission_denied'
+     OR result ? 'parent_tg_id'
+     OR result ? 'parent_name' THEN
+    RAISE EXCEPTION 'web teacher crossed class assignment boundary or parent-link data leaked: %', result;
+  END IF;
+
   -- An explicit teacher-level deny must override the role's global allow.
   INSERT INTO public.teacher_permissions
     (school_id,teacher_id,permission_key,scope_type,class_name,subject_id,allowed)
