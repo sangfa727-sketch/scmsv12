@@ -15,7 +15,7 @@ BEGIN
     EXECUTE 'REVOKE ALL PRIVILEGES ON TABLE public.tap_funky FROM PUBLIC, anon, authenticated';
     EXECUTE 'GRANT SELECT ON TABLE public.tap_funky TO service_role';
   END IF;
-END
+END;
 $revoke_diagnostic_views$;
 
 COMMIT;
