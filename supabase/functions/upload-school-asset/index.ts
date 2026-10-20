@@ -221,12 +221,19 @@ Deno.serve(async (req: Request) => {
         ? `${authorizedSchoolId}/admissions/${admissionId}/${crypto.randomUUID()}.${ext}`
         : `${authorizedSchoolId}/${kind}/${crypto.randomUUID()}.${ext}`;
     const uploadUrl = `${supabaseUrl}/storage/v1/object/${bucket}/${path}`;
+    // Student/admission photos contain personal data: do not instruct browsers or
+    // shared caches to retain them for a year. Keep long-lived caching for public
+    // school branding assets only. This is defense in depth; bucket privacy is a
+    // separate rollout gate and is intentionally not changed here.
+    const cacheControl = (kind === "student" || kind === "admission")
+      ? "private, no-store"
+      : "public, max-age=31536000, immutable";
     const uploadResp = await fetch(uploadUrl, {
       method: "POST",
       headers: {
         ...headers,
         "Content-Type": file.type,
-        "Cache-Control": "public, max-age=31536000, immutable",
+        "Cache-Control": cacheControl,
         "x-upsert": "false",
       },
       body: file,
