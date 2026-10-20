@@ -17,6 +17,7 @@ test('pgtap diagnostic view grant repair is narrowly scoped and repeatable', () 
   }
   assert.match(migration, /^BEGIN;/m);
   assert.match(migration, /^COMMIT;/m);
+  assert.match(migration, /END;\s*\$revoke_diagnostic_views\$;/, 'PL/pgSQL DO block must terminate with END;');
   assert.doesNotMatch(migration, /ALTER EXTENSION|DROP EXTENSION|ALTER DEFAULT PRIVILEGES|DROP POLICY|TRUNCATE|DELETE FROM/i);
 });
 
