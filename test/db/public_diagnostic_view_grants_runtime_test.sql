@@ -33,13 +33,21 @@ $assert_precondition$;
 \ir ../../supabase/migrations/20261020120000_revoke_public_diagnostic_view_grants.sql
 
 DO $assert_revoked$
+DECLARE
+  diagnostic_view text;
+  browser_role text;
+  privilege_name text;
 BEGIN
-  IF has_table_privilege('anon', 'public.pg_all_foreign_keys', 'SELECT')
-     OR has_table_privilege('authenticated', 'public.pg_all_foreign_keys', 'SELECT')
-     OR has_table_privilege('anon', 'public.tap_funky', 'SELECT')
-     OR has_table_privilege('authenticated', 'public.tap_funky', 'SELECT') THEN
-    RAISE EXCEPTION 'diagnostic views remain accessible to browser roles';
-  END IF;
+  FOREACH diagnostic_view IN ARRAY ARRAY['pg_all_foreign_keys', 'tap_funky'] LOOP
+    FOREACH browser_role IN ARRAY ARRAY['anon', 'authenticated'] LOOP
+      FOREACH privilege_name IN ARRAY ARRAY['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE', 'REFERENCES', 'TRIGGER'] LOOP
+        IF has_table_privilege(browser_role, format('public.%I', diagnostic_view), privilege_name) THEN
+          RAISE EXCEPTION 'diagnostic view public.% remains accessible to browser role % with privilege %',
+            diagnostic_view, browser_role, privilege_name;
+        END IF;
+      END LOOP;
+    END LOOP;
+  END LOOP;
 
   IF NOT has_table_privilege('service_role', 'public.pg_all_foreign_keys', 'SELECT')
      OR NOT has_table_privilege('service_role', 'public.tap_funky', 'SELECT') THEN
