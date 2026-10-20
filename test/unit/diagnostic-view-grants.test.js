@@ -15,9 +15,9 @@ test('pgtap diagnostic view grant repair is narrowly scoped and repeatable', () 
     assert.ok(migration.includes(`REVOKE ALL PRIVILEGES ON TABLE public.${view} FROM PUBLIC, anon, authenticated`), `missing browser grant revocation for ${view}`);
     assert.ok(migration.includes(`GRANT SELECT ON TABLE public.${view} TO service_role`), `service_role access not preserved for ${view}`);
   }
-  assert.match(migration, /^BEGIN;/m);
-  assert.match(migration, /^COMMIT;/m);
-  assert.match(migration, /END;\\s*\\$revoke_diagnostic_views\\$;/, 'PL/pgSQL DO block must terminate with END;');
+  assert.ok(migration.startsWith('BEGIN;'), 'migration must be transactional');
+  assert.ok(migration.trimEnd().endsWith('COMMIT;'), 'migration must commit');
+  assert.ok(migration.includes('END;\n$revoke_diagnostic_views$;'), 'PL/pgSQL DO block must terminate with END;');
   assert.doesNotMatch(migration, /ALTER EXTENSION|DROP EXTENSION|ALTER DEFAULT PRIVILEGES|DROP POLICY|TRUNCATE|DELETE FROM/i);
 });
 
@@ -27,9 +27,9 @@ test('pgtap diagnostic grant repair does not target application views or RPCs', 
 
 test('diagnostic-view PostgreSQL runtime harness tracks the migration filename and asserts least privilege', () => {
   assert.ok(runtimeTest.includes(`\\ir ../../${migrationPath}`), 'runtime harness must include the current migration path');
-  assert.doesNotMatch(runtimeTest, /20261016150000_revoke_public_diagnostic_view_grants\\.sql/, 'runtime harness must not refer to the pre-reconciliation filename');
-  assert.match(runtimeTest, /ARRAY\['anon', 'authenticated'\]/, 'runtime harness must test both browser roles');
-  assert.match(runtimeTest, /ARRAY\['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE', 'REFERENCES', 'TRIGGER'\]/, 'runtime harness must test every table privilege');
-  assert.match(runtimeTest, /has_table_privilege\('service_role', 'public\\.pg_all_foreign_keys', 'SELECT'\)/, 'trusted service_role SELECT must remain available');
-  assert.match(runtimeTest, /-- Re-run to prove idempotence\./);
+  assert.ok(!runtimeTest.includes('20261016150000_revoke_public_diagnostic_view_grants.sql'), 'runtime harness must not refer to the pre-reconciliation filename');
+  assert.ok(runtimeTest.includes("ARRAY['anon', 'authenticated']"), 'runtime harness must test both browser roles');
+  assert.ok(runtimeTest.includes("ARRAY['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE', 'REFERENCES', 'TRIGGER']"), 'runtime harness must test every table privilege');
+  assert.ok(runtimeTest.includes("has_table_privilege('service_role', 'public.pg_all_foreign_keys', 'SELECT')"), 'trusted service_role SELECT must remain available');
+  assert.ok(runtimeTest.includes('-- Re-run to prove idempotence.'));
 });
