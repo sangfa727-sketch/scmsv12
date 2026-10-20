@@ -4,8 +4,10 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const ROOT = path.resolve(__dirname, '..', '..');
+// Reuse the already-existing forward-only migration instead of adding a
+// second migration with the same grants and a later timestamp.
 const migration = fs.readFileSync(
-  path.join(ROOT, 'supabase/migrations/20261019130000_revoke_pgtap_diagnostic_view_client_grants.sql'),
+  path.join(ROOT, 'supabase/migrations/20261016150000_revoke_public_diagnostic_view_grants.sql'),
   'utf8'
 );
 
