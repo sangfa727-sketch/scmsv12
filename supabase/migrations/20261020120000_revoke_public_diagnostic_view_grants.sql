@@ -1,5 +1,6 @@
 -- Forward-only repair for diagnostic views confirmed exposed in Production.
--- Revoke client discovery/access without changing application data or extension schemas.
+-- Version intentionally follows the current Production migration ledger (latest: 20261019053546).
+-- Revoke browser/public discovery/access without changing application data or extension schemas.
 -- These objects may be absent on some installs, so guard each revoke for portability.
 BEGIN;
 
@@ -14,7 +15,7 @@ BEGIN
     EXECUTE 'REVOKE ALL PRIVILEGES ON TABLE public.tap_funky FROM PUBLIC, anon, authenticated';
     EXECUTE 'GRANT SELECT ON TABLE public.tap_funky TO service_role';
   END IF;
-END
+END;
 $revoke_diagnostic_views$;
 
 COMMIT;
