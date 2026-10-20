@@ -4,10 +4,10 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const ROOT = path.resolve(__dirname, '..', '..');
-const migration = fs.readFileSync(
-  path.join(ROOT, 'supabase/migrations/20261020120000_revoke_public_diagnostic_view_grants.sql'),
-  'utf8'
-);
+const migrationPath = 'supabase/migrations/20261020120000_revoke_public_diagnostic_view_grants.sql';
+const runtimeTestPath = 'test/db/public_diagnostic_view_grants_runtime_test.sql';
+const migration = fs.readFileSync(path.join(ROOT, migrationPath), 'utf8');
+const runtimeTest = fs.readFileSync(path.join(ROOT, runtimeTestPath), 'utf8');
 
 test('pgtap diagnostic view grant repair is narrowly scoped and repeatable', () => {
   for (const view of ['pg_all_foreign_keys', 'tap_funky']) {
@@ -17,10 +17,19 @@ test('pgtap diagnostic view grant repair is narrowly scoped and repeatable', () 
   }
   assert.match(migration, /^BEGIN;/m);
   assert.match(migration, /^COMMIT;/m);
-  assert.match(migration, /END;\s*\$revoke_diagnostic_views\$;/, 'PL/pgSQL DO block must terminate with END;');
+  assert.match(migration, /END;\\s*\\$revoke_diagnostic_views\\$;/, 'PL/pgSQL DO block must terminate with END;');
   assert.doesNotMatch(migration, /ALTER EXTENSION|DROP EXTENSION|ALTER DEFAULT PRIVILEGES|DROP POLICY|TRUNCATE|DELETE FROM/i);
 });
 
 test('pgtap diagnostic grant repair does not target application views or RPCs', () => {
   assert.doesNotMatch(migration, /v_students_full|v_today_attendance|CREATE OR REPLACE FUNCTION|REVOKE EXECUTE/i);
+});
+
+test('diagnostic-view PostgreSQL runtime harness tracks the migration filename and asserts least privilege', () => {
+  assert.ok(runtimeTest.includes(`\\ir ../../${migrationPath}`), 'runtime harness must include the current migration path');
+  assert.doesNotMatch(runtimeTest, /20261016150000_revoke_public_diagnostic_view_grants\\.sql/, 'runtime harness must not refer to the pre-reconciliation filename');
+  assert.match(runtimeTest, /has_table_privilege\('anon', 'public\\.pg_all_foreign_keys', 'SELECT'\)/);
+  assert.match(runtimeTest, /has_table_privilege\('authenticated', 'public\\.tap_funky', 'SELECT'\)/);
+  assert.match(runtimeTest, /has_table_privilege\('service_role', 'public\\.pg_all_foreign_keys', 'SELECT'\)/);
+  assert.match(runtimeTest, /-- Re-run to prove idempotence\./);
 });
