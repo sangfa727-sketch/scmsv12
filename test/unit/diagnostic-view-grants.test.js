@@ -28,8 +28,8 @@ test('pgtap diagnostic grant repair does not target application views or RPCs', 
 test('diagnostic-view PostgreSQL runtime harness tracks the migration filename and asserts least privilege', () => {
   assert.ok(runtimeTest.includes(`\\ir ../../${migrationPath}`), 'runtime harness must include the current migration path');
   assert.doesNotMatch(runtimeTest, /20261016150000_revoke_public_diagnostic_view_grants\\.sql/, 'runtime harness must not refer to the pre-reconciliation filename');
-  assert.match(runtimeTest, /has_table_privilege\('anon', 'public\\.pg_all_foreign_keys', 'SELECT'\)/);
-  assert.match(runtimeTest, /has_table_privilege\('authenticated', 'public\\.tap_funky', 'SELECT'\)/);
-  assert.match(runtimeTest, /has_table_privilege\('service_role', 'public\\.pg_all_foreign_keys', 'SELECT'\)/);
+  assert.match(runtimeTest, /ARRAY\['anon', 'authenticated'\]/, 'runtime harness must test both browser roles');
+  assert.match(runtimeTest, /ARRAY\['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE', 'REFERENCES', 'TRIGGER'\]/, 'runtime harness must test every table privilege');
+  assert.match(runtimeTest, /has_table_privilege\('service_role', 'public\\.pg_all_foreign_keys', 'SELECT'\)/, 'trusted service_role SELECT must remain available');
   assert.match(runtimeTest, /-- Re-run to prove idempotence\./);
 });
