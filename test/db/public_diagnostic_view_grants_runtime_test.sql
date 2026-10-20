@@ -9,6 +9,9 @@ BEGIN
 END
 $roles$;
 
+-- Portability: migration must safely no-op before optional diagnostic views exist.
+\ir ../../supabase/migrations/20261020120000_revoke_public_diagnostic_view_grants.sql
+
 CREATE TABLE public.diagnostic_view_test_source(id integer PRIMARY KEY);
 CREATE OR REPLACE VIEW public.pg_all_foreign_keys AS SELECT id FROM public.diagnostic_view_test_source;
 CREATE OR REPLACE VIEW public.tap_funky AS SELECT id FROM public.diagnostic_view_test_source;
@@ -27,7 +30,7 @@ BEGIN
 END
 $assert_precondition$;
 
-\ir ../../supabase/migrations/20261016150000_revoke_public_diagnostic_view_grants.sql
+\ir ../../supabase/migrations/20261020120000_revoke_public_diagnostic_view_grants.sql
 
 DO $assert_revoked$
 BEGIN
@@ -46,4 +49,6 @@ END
 $assert_revoked$;
 
 -- Re-run to prove idempotence.
-\ir ../../supabase/migrations/20261016150000_revoke_public_diagnostic_view_grants.sql
+\ir ../../supabase/migrations/20261020120000_revoke_public_diagnostic_view_grants.sql
+
+SELECT 'PASS: diagnostic-view grants revoked, service_role preserved, absent-object guard and idempotence verified' AS result;
