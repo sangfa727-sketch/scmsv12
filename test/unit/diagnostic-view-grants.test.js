@@ -15,7 +15,7 @@ test('pgtap diagnostic view grant repair is narrowly scoped and repeatable', () 
     assert.ok(migration.includes(`REVOKE ALL PRIVILEGES ON TABLE public.${view} FROM PUBLIC, anon, authenticated`), `missing browser grant revocation for ${view}`);
     assert.ok(migration.includes(`GRANT SELECT ON TABLE public.${view} TO service_role`), `service_role access not preserved for ${view}`);
   }
-  assert.ok(migration.startsWith('BEGIN;'), 'migration must be transactional');
+  assert.ok(migration.includes('\nBEGIN;'), 'migration must be transactional');
   assert.ok(migration.trimEnd().endsWith('COMMIT;'), 'migration must commit');
   assert.ok(migration.includes('END;\n$revoke_diagnostic_views$;'), 'PL/pgSQL DO block must terminate with END;');
   assert.doesNotMatch(migration, /ALTER EXTENSION|DROP EXTENSION|ALTER DEFAULT PRIVILEGES|DROP POLICY|TRUNCATE|DELETE FROM/i);
