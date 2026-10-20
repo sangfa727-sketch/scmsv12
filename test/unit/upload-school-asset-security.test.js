@@ -101,3 +101,10 @@ test('Admissions photo failures are not overwritten by generic success toasts', 
   assert.match(admissionsPage, /admissionPhotoFailed = true;[\s\S]*?if \(!admissionPhotoFailed\) showToast\(t\('adm\.saved'\)\)/);
   assert.match(admissionsPage, /else if \(_admRemovePhotoRequested\) \{[\s\S]*?catch \(photoErr\) \{[\s\S]*?admissionPhotoFailed = true;[\s\S]*?adm\.savedPhotoFail/);
 });
+
+test('student and admission photos are not marked publicly cacheable while branding assets retain long-lived caching', () => {
+  assert.match(source, /const cacheControl = \(kind === "student" \|\| kind === "admission"\)\s*\? "private, no-store"\s*:\s*"public, max-age=31536000, immutable"/);
+  assert.match(source, /"Cache-Control": cacheControl/);
+  assert.match(source, /const bucket = \(kind === "student" \|\| kind === "admission"\) \? "student-photos" : "school-assets"/);
+  assert.match(source, /This is defense in depth; bucket privacy is a/);
+});
