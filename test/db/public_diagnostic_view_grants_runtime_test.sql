@@ -6,7 +6,7 @@ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') THEN CREATE ROLE anon NOLOGIN; END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticated') THEN CREATE ROLE authenticated NOLOGIN; END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'service_role') THEN CREATE ROLE service_role NOLOGIN; END IF;
-END
+END;
 $roles$;
 
 -- Portability: migration must safely no-op before optional diagnostic views exist.
@@ -27,7 +27,7 @@ BEGIN
      OR NOT has_table_privilege('authenticated', 'public.tap_funky', 'SELECT') THEN
     RAISE EXCEPTION 'test precondition failed: diagnostic views must be exposed before repair';
   END IF;
-END
+END;
 $assert_precondition$;
 
 \ir ../../supabase/migrations/20261020120000_revoke_public_diagnostic_view_grants.sql
@@ -45,7 +45,7 @@ BEGIN
      OR NOT has_table_privilege('service_role', 'public.tap_funky', 'SELECT') THEN
     RAISE EXCEPTION 'trusted service_role SELECT access was not preserved';
   END IF;
-END
+END;
 $assert_revoked$;
 
 -- Re-run to prove idempotence.
