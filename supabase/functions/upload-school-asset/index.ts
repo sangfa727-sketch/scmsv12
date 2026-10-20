@@ -226,7 +226,11 @@ Deno.serve(async (req: Request) => {
       headers: {
         ...headers,
         "Content-Type": file.type,
-        "Cache-Control": "public, max-age=31536000, immutable",
+        // Student/admission photos use short browser TTLs aligned with signed URLs.
+        // Public school branding assets retain long caching for performance.
+        "Cache-Control": (kind === "student" || kind === "admission")
+          ? "max-age=300"
+          : "public, max-age=31536000, immutable",
         "x-upsert": "false",
       },
       body: file,
