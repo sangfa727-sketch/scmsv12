@@ -12,6 +12,7 @@ const avatars = fs.readFileSync('js/03_utils.js', 'utf8');
 const studentUi = fs.readFileSync('js/04_students.js', 'utf8');
 
 test('signed photo endpoint is POST-only, bounded, and limits batch size', () => {
+  assert.match(endpoint, /"Cache-Control": "private, no-store"/);
   assert.match(endpoint, /req\.method !== "POST"/);
   assert.match(endpoint, /32 \* 1024/);
   assert.match(endpoint, /studentIds\.length > 100/);
