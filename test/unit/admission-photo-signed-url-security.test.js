@@ -7,6 +7,7 @@ const migration = fs.readFileSync('supabase/migrations/20261018130000_authorize_
 const api = fs.readFileSync('js/02G_api_admissions.js', 'utf8');
 
 test('Admissions signed URL endpoint is POST-only, bounded, and limits request batches', () => {
+  assert.match(endpoint, /"Cache-Control": "private, no-store"/);
   assert.match(endpoint, /req\.method !== "POST"/);
   assert.match(endpoint, /async function readRequestBodyBounded/);
   assert.match(endpoint, /readRequestBodyBounded\(req, 32 \* 1024\)/);
