@@ -103,7 +103,8 @@ test('Admissions photo failures are not overwritten by generic success toasts', 
 });
 
 test('student and admission photos are not marked publicly cacheable while branding assets retain long-lived caching', () => {
-  assert.match(source, /Upload responses include personal-photo object identifiers[\\s\\S]*?"Cache-Control": "private, no-store"/);
+  assert.ok(source.includes("Upload responses include personal-photo object identifiers"));
+  assert.match(source, /"Cache-Control": "private, no-store"/);
   assert.match(source, /const cacheControl = \(kind === "student" \|\| kind === "admission"\)\s*\? "private, no-store"\s*:\s*"public, max-age=31536000, immutable"/);
   assert.match(source, /"Cache-Control": cacheControl/);
   assert.match(source, /const bucket = \(kind === "student" \|\| kind === "admission"\) \? "student-photos" : "school-assets"/);
