@@ -7,6 +7,7 @@ const migration = fs.readFileSync('supabase/migrations/20261018130000_authorize_
 const api = fs.readFileSync('js/02G_api_admissions.js', 'utf8');
 
 test('Admissions signed URL endpoint is POST-only, bounded, and limits request batches', () => {
+  assert.match(endpoint, /"Cache-Control": "private, no-store"/);
   assert.match(endpoint, /req\.method !== "POST"/);
   assert.match(endpoint, /async function readRequestBodyBounded/);
   assert.match(endpoint, /readRequestBodyBounded\(req, 32 \* 1024\)/);
@@ -40,10 +41,11 @@ test('Admissions list and detail replace public object URLs with signed URLs or 
   assert.match(api, /row\.applicant_photo_url = null/);
 });
 
-test('Admissions photo rollout preserves existing URLs only when the signing Edge Function is missing', () => {
+test('Admissions photo signing fails closed when the signed-URL Edge Function is missing', () => {
   assert.match(api, /resp\.status === 404/);
   assert.match(api, /function not found/);
   assert.match(api, /function does not exist/);
-  assert.match(api, /if \(endpointMissing\) continue/);
-  assert.match(api, /endpoint exists,[\s\S]*?fail-closed/);
+  assert.match(api, /if \(endpointMissing\) \{\s*batch\.forEach\(row => \{ row\.applicant_photo_url = null; \}\);\s*continue;\s*\}/);
+  assert.match(api, /Never fall back to the stored public object URL/);
+  assert.doesNotMatch(api, /if \(endpointMissing\) continue/);
 });

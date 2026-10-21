@@ -5,6 +5,8 @@ const CORS = {
   "Access-Control-Allow-Headers": "apikey, authorization, content-type",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
   "Content-Type": "application/json",
+  // Signed URLs are bearer credentials; never cache the response that contains them.
+  "Cache-Control": "private, no-store",
 };
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: CORS });
