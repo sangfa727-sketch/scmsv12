@@ -13,10 +13,18 @@ This is the canonical coverage ledger for automated and manual verification. A t
 
 ## Latest CI evidence
 
-- Workflow run: [SCMS tests run #3072](https://github.com/sangfa727-sketch/scmsv12/actions/runs/39549021696)
+- Main workflow run: [SCMS tests run #3072](https://github.com/sangfa727-sketch/scmsv12/actions/runs/39549021696)
 - Tested main commit: `ae836930532e2c01b2736d76f6814a84c9010ca9` (PR #342 merged to main).
-- Result: workflow conclusion **SUCCESS**. The run includes the PR #342 student/admission photo cache-control and fail-closed fallback regression checks, along with the repository's current security/runtime checks.
+- Result: workflow conclusion **SUCCESS**. The run includes PR #342's student/admission photo cache-control and fail-closed fallback regression checks, along with the repository's current security/runtime checks.
+- This documentation refresh PR's workflow run: [SCMS tests run #3073](https://github.com/sangfa727-sketch/scmsv12/actions/runs/39565839232), conclusion **SUCCESS** on PR #343's head. This is evidence that the workflow passed for this documentation-only change; it is not new live-Production evidence.
 - Scope caveat: a green workflow is evidence only for jobs/tests that actually ran. It does not prove full live Production E2E, private Storage rollout, complete module coverage, or production readiness. Staging E2E and unconfigured authenticated live flows remain unverified unless a run explicitly records them.
+
+## Live Production drift requiring follow-up
+
+- Read-only Supabase inspection found the `student-photos` bucket still has `public=true` and the Storage policy `public read student photos` still allows public SELECT. Signed-URL endpoints alone do not make these objects private.
+- Both deployed photo-signing Edge Functions are **ACTIVE**, but their live code does not include the repository's `Cache-Control: private, no-store` response header. The repository versions do include it. The CI regression checks validate repository code; they do not establish that the matching code has been deployed.
+- Do not change the bucket, Storage policies, or Edge Functions as part of this test-matrix update. The manual privacy rollout remains gated on migration reconciliation, reviewed function code, authenticated positive/negative E2E checks, and cache/CDN review. Existing cached public copies may not be immediately revocable.
+- Read-only Production inspection also found browser/public grants on `public.pg_all_foreign_keys` and `public.tap_funky`; the later repair migration is not reflected in the last observed ledger version. Reconcile before any rollout; no Production migration has been run as part of this review.
 
 ## Migration and security regression evidence
 
@@ -24,6 +32,7 @@ This is the canonical coverage ledger for automated and manual verification. A t
 - `test/unit/diagnostic-view-grants.test.js` checks the diagnostic-view repair migration's guards, scope, transaction boundaries, and runtime harness linkage.
 - `test/db/public_diagnostic_view_grants_runtime_test.sql` exercises revocation of browser-role privileges on `public.pg_all_foreign_keys` and `public.tap_funky`, preserves `service_role` SELECT, tests absent-object portability, and re-runs the migration for idempotence.
 - These are repository/CI regression checks. They do not establish that the diagnostic grant repair has been applied to Production. The latest Production migration-ledger version previously observed was `20261019053546`; reconcile the live ledger before any migration rollout.
+
 ## Test layers
 
 | Layer | Required coverage | Current status |
