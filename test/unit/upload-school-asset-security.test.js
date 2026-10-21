@@ -108,3 +108,10 @@ test('student and admission photos are not marked publicly cacheable while brand
   assert.match(source, /const bucket = \(kind === "student" \|\| kind === "admission"\) \? "student-photos" : "school-assets"/);
   assert.match(source, /This is defense in depth; bucket privacy is a/);
 });
+
+test('admission photo signing fails closed when the signed-URL endpoint is missing', () => {
+  assert.match(admissionsApi, /const endpointMissing = resp\.status === 404/);
+  assert.match(admissionsApi, /if \(endpointMissing\) \{\s*batch\.forEach\(row => \{ row\.applicant_photo_url = null; \}\);\s*continue;\s*\}/);
+  assert.doesNotMatch(admissionsApi, /if \(endpointMissing\) continue;/);
+  assert.match(admissionsApi, /Never fall back to the stored public object URL/);
+});
