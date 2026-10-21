@@ -40,10 +40,11 @@ test('Admissions list and detail replace public object URLs with signed URLs or 
   assert.match(api, /row\.applicant_photo_url = null/);
 });
 
-test('Admissions photo rollout preserves existing URLs only when the signing Edge Function is missing', () => {
+test('Admissions photo signing fails closed when the signed-URL Edge Function is missing', () => {
   assert.match(api, /resp\.status === 404/);
   assert.match(api, /function not found/);
   assert.match(api, /function does not exist/);
-  assert.match(api, /if \(endpointMissing\) continue/);
-  assert.match(api, /endpoint exists,[\s\S]*?fail-closed/);
+  assert.match(api, /if \(endpointMissing\) \{\s*batch\.forEach\(row => \{ row\.applicant_photo_url = null; \}\);\s*continue;\s*\}/);
+  assert.match(api, /Never fall back to the stored public object URL/);
+  assert.doesNotMatch(api, /if \(endpointMissing\) continue/);
 });
