@@ -5,6 +5,8 @@ const CORS = {
   "Access-Control-Allow-Headers": "apikey, authorization, content-type",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
   "Content-Type": "application/json",
+  // Upload responses include personal-photo object identifiers; do not cache them.
+  "Cache-Control": "private, no-store",
 };
 
 const json = (body: unknown, status = 200) =>
