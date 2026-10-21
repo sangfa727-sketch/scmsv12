@@ -13,11 +13,17 @@ This is the canonical coverage ledger for automated and manual verification. A t
 
 ## Latest CI evidence
 
-- Workflow run: [SCMS tests run #2204](https://github.com/sangfa727-sketch/scmsv12/actions/runs/38023513053)
-- Tested PR head: `4e833bbb37f540b46e7ffb3ae7ca32665a1390f9` (PR #254; merged to main as `a11375d46dc58f014abac16ec6fa018329e8337d`).
-- Result: frontend syntax/regression **PASS**; public Website RLS runtime harness **PASS**; local Playwright smoke **PASS**; scheduled/manual-only Playwright **SKIPPED** for this PR run.
-- Playwright scope: local homepage/page-shell smoke and mocked Staff Smart Chat UI flows. These tests do not prove real message delivery, authenticated module behavior, full database persistence, role/tenant isolation, or production readiness.
+- Workflow run: [SCMS tests run #3072](https://github.com/sangfa727-sketch/scmsv12/actions/runs/39549021696)
+- Tested main commit: `ae836930532e2c01b2736d76f6814a84c9010ca9` (PR #342 merged to main).
+- Result: workflow conclusion **SUCCESS**. The run includes the PR #342 student/admission photo cache-control and fail-closed fallback regression checks, along with the repository's current security/runtime checks.
+- Scope caveat: a green workflow is evidence only for jobs/tests that actually ran. It does not prove full live Production E2E, private Storage rollout, complete module coverage, or production readiness. Staging E2E and unconfigured authenticated live flows remain unverified unless a run explicitly records them.
 
+## Migration and security regression evidence
+
+- `test/unit/migration-version-uniqueness.test.js` checks uniqueness of 14-digit timestamp prefixes for convention-compliant migration filenames.
+- `test/unit/diagnostic-view-grants.test.js` checks the diagnostic-view repair migration's guards, scope, transaction boundaries, and runtime harness linkage.
+- `test/db/public_diagnostic_view_grants_runtime_test.sql` exercises revocation of browser-role privileges on `public.pg_all_foreign_keys` and `public.tap_funky`, preserves `service_role` SELECT, tests absent-object portability, and re-runs the migration for idempotence.
+- These are repository/CI regression checks. They do not establish that the diagnostic grant repair has been applied to Production. The latest Production migration-ledger version previously observed was `20261019053546`; reconcile the live ledger before any migration rollout.
 ## Test layers
 
 | Layer | Required coverage | Current status |
