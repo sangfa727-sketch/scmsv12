@@ -134,14 +134,24 @@
 
   async function loadDashboardData() {
     const tenantKey = _syncTenant();
-    const names = ['dashboard:timetable', 'dashboard:attendance', 'dashboard:homework', 'dashboard:incidents', 'dashboard:comms', 'dashboard:leave'];
+    const names = ['dashboard:students', 'dashboard:timetable', 'dashboard:attendance', 'dashboard:homework', 'dashboard:incidents', 'dashboard:comms', 'dashboard:leave'];
+    // A single denied or failed dashboard request must not replace the whole
+    // dashboard with an error screen. Keep each slice fail-soft and log which
+    // source failed so the remaining cards can still render.
+    const safeDashboardLoad = (name, loader) => () => Promise.resolve()
+      .then(loader)
+      .catch(error => {
+        console.warn('[dashboard] data source failed:', name, error);
+        return [];
+      });
     const loaders = {
-      'dashboard:timetable': () => API.getTimetable(),
-      'dashboard:attendance': () => API.getAttendance(14),
-      'dashboard:homework': () => API.getHomework(14),
-      'dashboard:incidents': () => API.getIncidents(14),
-      'dashboard:comms': () => API.getParentComms(14),
-      'dashboard:leave': () => API.getLeaveRequests(),
+      'dashboard:students': safeDashboardLoad('students', () => API.getStudents()),
+      'dashboard:timetable': safeDashboardLoad('timetable', () => API.getTimetable()),
+      'dashboard:attendance': safeDashboardLoad('attendance', () => API.getAttendance(14)),
+      'dashboard:homework': safeDashboardLoad('homework', () => API.getHomework(14)),
+      'dashboard:incidents': safeDashboardLoad('incidents', () => API.getIncidents(14)),
+      'dashboard:comms': safeDashboardLoad('parentComms', () => API.getParentComms(14)),
+      'dashboard:leave': safeDashboardLoad('leaveRequests', () => API.getLeaveRequests()),
     };
     const values = await Promise.all(names.map(name => {
       const key = _key(name, tenantKey);
@@ -160,15 +170,16 @@
     // If the account changed while dashboard requests were running, discard
     // the whole stale snapshot instead of returning data from the old school.
     if (_tenantKey() !== tenantKey) {
-      return { timetable: [], attendance: [], homework: [], incidents: [], comms: [], leaveRequests: [] };
+      return { students: [], timetable: [], attendance: [], homework: [], incidents: [], comms: [], leaveRequests: [] };
     }
     return {
-      timetable: values[0],
-      attendance: values[1],
-      homework: values[2],
-      incidents: values[3],
-      comms: values[4],
-      leaveRequests: values[5],
+      students: values[0],
+      timetable: values[1],
+      attendance: values[2],
+      homework: values[3],
+      incidents: values[4],
+      comms: values[5],
+      leaveRequests: values[6],
     };
   }
 
