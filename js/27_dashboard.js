@@ -165,6 +165,7 @@ async function _loadDashboardData() {
     const data = await window.SCMSDataLoader.loadDashboardData();
     const safeLeaveRequests = Array.isArray(data.leaveRequests) ? data.leaveRequests : [];
     _dashboardCache = {
+      students: Array.isArray(data.students) ? data.students : [],
       timetable: data.timetable || [],
       attendance: data.attendance || [],
       homework: data.homework || [],
@@ -176,7 +177,8 @@ async function _loadDashboardData() {
     return;
   }
 
-  const [timetable, attendance, homework, incidents, comms, leaveRequests] = await Promise.all([
+  const [students, timetable, attendance, homework, incidents, comms, leaveRequests] = await Promise.all([
+    API.getStudents().catch(() => []),
     API.getTimetable().catch(() => []),
     API.getAttendance(14).catch(() => []),
     API.getHomework(14).catch(() => []),
@@ -185,7 +187,7 @@ async function _loadDashboardData() {
     API.getLeaveRequests().catch(() => []),
   ]);
   const safeLeaveRequests = Array.isArray(leaveRequests) ? leaveRequests : [];
-  _dashboardCache = { timetable: timetable || [], attendance: attendance || [],
+  _dashboardCache = { students: Array.isArray(students) ? students : [], timetable: timetable || [], attendance: attendance || [],
     homework: homework || [], incidents: incidents || [], comms: comms || [], leaveRequests: safeLeaveRequests };
   _syncDashboardLeaveCount(safeLeaveRequests);
 }
@@ -220,6 +222,12 @@ window.setDashboardScope = function(mine) {
 function _paintDashboard(container) {
   const d = _dashboardCache;
   const myClassSet = _dashboardMyClassSet(d);
+  const allStudents = Array.isArray(d.students) ? d.students : [];
+  const activeStudents = allStudents.filter(s => s?.status === 'Active');
+  const summaryStudents = _dashboardScopeMine
+    ? activeStudents.filter(s => myClassSet.has(s?.class))
+    : activeStudents;
+  const summaryClassCount = new Set(summaryStudents.map(s => s?.class).filter(Boolean)).size;
   const scopedTimetable = _dashboardScopedRows(d.timetable, myClassSet);
   const scopedAttendance = _dashboardScopeMine ? d.attendance.filter(a => myClassSet.has(a?.class)) : d.attendance;
   const scopedHomework = _dashboardScopedRows(d.homework, myClassSet);
@@ -262,6 +270,17 @@ function _paintDashboard(container) {
       <button type="button" class="chip${_dashboardScopeMine ? ' active' : ''}" data-scope="mine" aria-pressed="${_dashboardScopeMine}" onclick="setDashboardScope(true)">${t('dash.myClassesOnly')}</button>
     </div>
     ${_dashboardScopeMine && !myClassSet.size ? '<div class="dashboard-scope-empty">' + t('dash.noAssignedClasses') + '</div>' : ''}
+
+    <div class="stats-grid dashboard-school-summary" aria-label="${t('page.dashboard.title')}">
+      <div class="stat-card dashboard-link-card" onclick="window.goToPage('students')" role="button" tabindex="0">
+        <div class="stat-num">${summaryStudents.length}</div>
+        <div class="stat-lbl">${t('students.stat.students')}</div>
+      </div>
+      <div class="stat-card dashboard-link-card" onclick="window.goToPage('students')" role="button" tabindex="0">
+        <div class="stat-num">${summaryClassCount}</div>
+        <div class="stat-lbl">${t('students.stat.classes')}</div>
+      </div>
+    </div>
 
     <div class="stats-grid">
       <div class="stat-card dashboard-link-card" onclick="window.goToPage('attend')" role="button" tabindex="0">
