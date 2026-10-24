@@ -538,6 +538,12 @@ jobs:
         run: |
           createdb -h 127.0.0.1 -U scms_session_test stale_web_session_test
           psql -h 127.0.0.1 -U scms_session_test -d stale_web_session_test -v ON_ERROR_STOP=1 -f test/db/stale_web_session_invalidation_runtime_test.sql
+      - name: Run forward-only session identity reconciliation test in isolated database
+        env:
+          PGPASSWORD: scms_session_test
+        run: |
+          createdb -h 127.0.0.1 -U scms_session_test session_identity_reconciliation_test
+          psql -h 127.0.0.1 -U scms_session_test -d session_identity_reconciliation_test -v ON_ERROR_STOP=1 -f test/db/live_session_identity_reconciliation_runtime_test.sql
       - name: Run parent portal SQL security runtime harness in isolated database
         env:
           PGPASSWORD: scms_session_test
