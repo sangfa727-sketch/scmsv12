@@ -134,8 +134,10 @@
 
   async function loadDashboardData() {
     const tenantKey = _syncTenant();
-    const names = ['dashboard:timetable', 'dashboard:attendance', 'dashboard:homework', 'dashboard:incidents', 'dashboard:comms', 'dashboard:leave'];
+    const names = ['dashboard:students', 'dashboard:timetable', 'dashboard:attendance', 'dashboard:homework', 'dashboard:incidents', 'dashboard:comms', 'dashboard:leave'];
     const loaders = {
+      // Summary metrics need student records, but a student-list failure must not blank the dashboard.
+      'dashboard:students': () => API.getStudents().catch(() => []),
       'dashboard:timetable': () => API.getTimetable(),
       'dashboard:attendance': () => API.getAttendance(14),
       'dashboard:homework': () => API.getHomework(14),
@@ -160,15 +162,16 @@
     // If the account changed while dashboard requests were running, discard
     // the whole stale snapshot instead of returning data from the old school.
     if (_tenantKey() !== tenantKey) {
-      return { timetable: [], attendance: [], homework: [], incidents: [], comms: [], leaveRequests: [] };
+      return { students: [], timetable: [], attendance: [], homework: [], incidents: [], comms: [], leaveRequests: [] };
     }
     return {
-      timetable: values[0],
-      attendance: values[1],
-      homework: values[2],
-      incidents: values[3],
-      comms: values[4],
-      leaveRequests: values[5],
+      students: values[0],
+      timetable: values[1],
+      attendance: values[2],
+      homework: values[3],
+      incidents: values[4],
+      comms: values[5],
+      leaveRequests: values[6],
     };
   }
 
