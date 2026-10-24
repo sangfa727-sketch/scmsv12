@@ -135,15 +135,23 @@
   async function loadDashboardData() {
     const tenantKey = _syncTenant();
     const names = ['dashboard:students', 'dashboard:timetable', 'dashboard:attendance', 'dashboard:homework', 'dashboard:incidents', 'dashboard:comms', 'dashboard:leave'];
+    // A single denied or failed dashboard request must not replace the whole
+    // dashboard with an error screen. Keep each slice fail-soft and log which
+    // source failed so the remaining cards can still render.
+    const safeDashboardLoad = (name, loader) => () => Promise.resolve()
+      .then(loader)
+      .catch(error => {
+        console.warn('[dashboard] data source failed:', name, error);
+        return [];
+      });
     const loaders = {
-      // Summary metrics need student records, but a student-list failure must not blank the dashboard.
-      'dashboard:students': () => API.getStudents().catch(() => []),
-      'dashboard:timetable': () => API.getTimetable(),
-      'dashboard:attendance': () => API.getAttendance(14),
-      'dashboard:homework': () => API.getHomework(14),
-      'dashboard:incidents': () => API.getIncidents(14),
-      'dashboard:comms': () => API.getParentComms(14),
-      'dashboard:leave': () => API.getLeaveRequests(),
+      'dashboard:students': safeDashboardLoad('students', () => API.getStudents()),
+      'dashboard:timetable': safeDashboardLoad('timetable', () => API.getTimetable()),
+      'dashboard:attendance': safeDashboardLoad('attendance', () => API.getAttendance(14)),
+      'dashboard:homework': safeDashboardLoad('homework', () => API.getHomework(14)),
+      'dashboard:incidents': safeDashboardLoad('incidents', () => API.getIncidents(14)),
+      'dashboard:comms': safeDashboardLoad('parentComms', () => API.getParentComms(14)),
+      'dashboard:leave': safeDashboardLoad('leaveRequests', () => API.getLeaveRequests()),
     };
     const values = await Promise.all(names.map(name => {
       const key = _key(name, tenantKey);
