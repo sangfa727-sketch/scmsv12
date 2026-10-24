@@ -31,7 +31,7 @@ INSERT INTO public.teachers (teacher_id, school_id, role, status) VALUES
  ('teacher_moved','school_b','teacher','active'),
  ('teacher_promoted','school_a','admin','active'),
  ('teacher_inactive','school_a','teacher','inactive'),
- ('teacher_deleted','school_a','teacher','active');
+;
 
 INSERT INTO public.app_web_sessions (session_token,teacher_id,school_id,role,expires_at) VALUES
  ('ok','teacher_ok','school_a','teacher',now()+interval '1 hour'),
