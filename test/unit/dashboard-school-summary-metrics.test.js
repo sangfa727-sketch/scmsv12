@@ -7,7 +7,11 @@ const loader = fs.readFileSync('js/02M_data_loader.js', 'utf8');
 const html = fs.readFileSync('index.html', 'utf8');
 
 test('dashboard loads student records independently and renders active-student and class totals', () => {
-  assert.match(loader, /'dashboard:students': \(\) => API\.getStudents\(\)\.catch\(\(\) => \[\]\)/);
+  assert.match(loader, /const safeDashboardLoad = \(name, loader\) => \(\) => Promise\.resolve\(\)/);
+  assert.match(loader, /catch\(error => \{/);
+  for (const source of ['students', 'timetable', 'attendance', 'homework', 'incidents', 'parentComms', 'leaveRequests']) {
+    assert.match(loader, new RegExp(`safeDashboardLoad\\('${source}'`));
+  }
   assert.match(loader, /students: values\[0\]/);
   assert.match(dashboard, /students: Array\.isArray\(data\.students\) \? data\.students : \[\]/);
   assert.match(dashboard, /const activeStudents = allStudents\.filter\(s => s\?\.status === 'Active'\)/);
