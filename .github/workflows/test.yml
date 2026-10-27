@@ -377,6 +377,41 @@ jobs:
           grep -q "Potential broad browser Storage read policy remains" /tmp/private-photo-broad-policy.log
           psql -h 127.0.0.1 -U scms_non_ai_test -d private_student_photo_broad_policy_test -v ON_ERROR_STOP=1 -c "DO \$assertions\$ BEGIN IF (SELECT public FROM storage.buckets WHERE id = 'student-photos') IS DISTINCT FROM true THEN RAISE EXCEPTION 'failed rollout must leave student-photos public in rolled-back fixture'; END IF; IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'storage' AND tablename = 'objects' AND policyname = 'public read student photos') THEN RAISE EXCEPTION 'failed rollout must restore dropped student-photo policy by rollback'; END IF; IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'storage' AND tablename = 'objects' AND policyname = 'unexpected broad browser read') THEN RAISE EXCEPTION 'broad policy fixture unexpectedly disappeared'; END IF; END \$assertions\$;"
 
+  dcc-persistence-migration-runtime:
+    name: DCC persistence migration runtime test
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: dcc_persistence_test
+          POSTGRES_PASSWORD: dcc_persistence_test
+          POSTGRES_DB: dcc_persistence_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U dcc_persistence_test -d dcc_persistence_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install PostgreSQL client
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+      - name: Wait for isolated PostgreSQL
+        env:
+          PGPASSWORD: dcc_persistence_test
+        run: |
+          for i in {1..30}; do
+            pg_isready -h 127.0.0.1 -p 5432 -U dcc_persistence_test -d dcc_persistence_test && exit 0
+            sleep 1
+          done
+          exit 1
+      - name: Apply DCC migration and assert runtime constraints in disposable database
+        env:
+          PGPASSWORD: dcc_persistence_test
+        run: psql -h 127.0.0.1 -U dcc_persistence_test -d dcc_persistence_test -v ON_ERROR_STOP=1 -f test/db/dcc_persistence_migration_runtime_test.sql
+
   playwright-ci:
     name: Playwright local smoke test (automatic PR/push)
     if: github.event_name == 'pull_request' || github.event_name == 'push'
