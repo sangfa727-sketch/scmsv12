@@ -82,6 +82,9 @@ INSERT INTO dcc_private.idempotency_records (
   'runtime-test-key-000001', repeat('b', 64), now() + interval '1 hour'
 );
 
+INSERT INTO dcc_private.audit_events (action_id, outcome)
+VALUES ('test.action', 'accepted');
+
 DO $immutability$
 BEGIN
   BEGIN
@@ -103,9 +106,6 @@ BEGIN
   END;
 END
 $immutability$;
-
-INSERT INTO dcc_private.audit_events (action_id, outcome)
-VALUES ('test.action', 'accepted');
 
 DO $constraints$
 BEGIN
