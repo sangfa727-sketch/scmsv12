@@ -52,6 +52,13 @@ begin
     raise exception 'All six Health RPCs must use the dedicated authorization helper; found %', v_rpc_count;
   end if;
 
+  select pg_get_functiondef('public.rpc_upsert_health_profile(text,text,text,text,text,text,text,text,text,text,text)'::regprocedure)
+    into v_definition;
+  if v_definition not ilike '%where public.student_health_profiles.school_id = excluded.school_id%'
+     or v_definition not ilike '%school_scope_conflict%' then
+    raise exception 'Health profile upsert must reject cross-school student_id conflicts';
+  end if;
+
   -- Anon clients may call only the session-bound public RPCs; the internal
   -- authorization helper must remain unavailable to browser roles.
   if has_function_privilege('anon', 'private.web_has_health_student_permission(text,text,text)', 'EXECUTE') then
