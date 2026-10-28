@@ -5,9 +5,10 @@ const assert = require('node:assert/strict');
 const { authorizeDeveloperAction } = require('../../school-website/server/developer-operator-authorization');
 
 const NOW = Date.parse('2026-10-09T07:00:00.000Z');
+const INTENT_SHA256 = 'a'.repeat(64);
 const ACTION_POLICIES = Object.freeze({
-  'schools.read': Object.freeze({ targetRequired: true, requiresApproval: false }),
-  'schools.delete': Object.freeze({ targetRequired: true, requiresApproval: true })
+  'schools.read': Object.freeze({ enabled: true, targetRequired: true, requiresApproval: false }),
+  'schools.delete': Object.freeze({ enabled: true, targetRequired: true, requiresApproval: true })
 });
 
 function context(overrides = {}) {
@@ -35,7 +36,9 @@ function approval(overrides = {}) {
     id: 'approval-1',
     status: 'approved',
     action: 'schools.delete',
+    targetType: 'school',
     targetId: 'school-a',
+    intentSha256: INTENT_SHA256,
     targetSchoolId: 'school-a',
     requestedBy: 'operator-1',
     approvedBy: 'operator-2',
@@ -46,7 +49,7 @@ function approval(overrides = {}) {
 }
 
 function highRiskRequest(overrides = {}) {
-  return request({ action: 'schools.delete', targetId: 'school-a', approvalId: 'approval-1', ...overrides });
+  return request({ action: 'schools.delete', targetType: 'school', targetId: 'school-a', intentSha256: INTENT_SHA256, approvalId: 'approval-1', ...overrides });
 }
 
 function approvedContext(approvalOverrides = {}, contextOverrides = {}) {
