@@ -57,6 +57,9 @@ function _chatIcon(name) {
     send:'<svg viewBox="0 0 24 24" aria-hidden="true"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>',
     bot:'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M8 10h.01M16 10h.01M8 15c1.5 1 6.5 1 8 0M12 5V2M9 2h6"/></svg>',
     calendar:'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M8 14h3M8 17h5"/></svg>',
+    clock:'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
+    checklist:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 6 2 2 4-4M12 7h8M4 14l2 2 4-4M12 15h8M4 21h16"/></svg>',
+    sunrise:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v3M4.93 4.93l2.12 2.12M2 12h3M19 12h3M16.95 7.05l2.12-2.12M4 19h16M6 16a6 6 0 0 1 12 0M12 10v3"/></svg>',
     users:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>'
   };
   return icons[name] || icons.chat;
@@ -494,19 +497,34 @@ window._refreshAdminComposerPreview = function() {
       .smart-chat-hero .page-title{font-size:20px}
       .smart-chat-channel-card{min-width:128px}
     }
-    /* AI mirrors the School Chat two-column workspace, without mixing the two modes. */
-    #page-chat .smart-chat-ai-workspace{display:grid;grid-template-columns:minmax(225px,270px) minmax(0,1fr);gap:18px;width:100%;min-width:0;min-height:clamp(500px,calc(100dvh - 250px),820px)}
-    #page-chat .smart-chat-ai-tools{display:flex;flex-direction:column;gap:14px;min-width:0;padding:16px;border:1px solid var(--border);border-radius:16px;background:var(--surface);box-shadow:var(--shadow)}
-    #page-chat .smart-chat-ai-tools-head{display:flex;align-items:center;gap:10px;padding-bottom:14px;border-bottom:1px solid var(--border)}
-    #page-chat .smart-chat-ai-tools-head strong,#page-chat .smart-chat-ai-tools-head small{display:block}
-    #page-chat .smart-chat-ai-tools-head small{font-size:11px;color:var(--muted);margin-top:3px}
-    #page-chat .smart-chat-ai-tools-label{font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
-    #page-chat .smart-chat-ai-quick-actions{display:flex;flex-direction:column;gap:8px}
-    #page-chat .smart-chat-ai-quick-actions button{display:flex;align-items:center;gap:10px;width:100%;min-height:48px;padding:10px 12px;border:1px solid var(--border);border-radius:11px;background:var(--bg);color:var(--text);text-align:left;font-size:12px;font-weight:700}
-    #page-chat .smart-chat-ai-quick-actions button span{flex:1;min-width:0}
-    #page-chat .smart-chat-ai-quick-actions button b{color:var(--muted);font-size:18px;font-weight:500}
-    #page-chat .smart-chat-ai-tools .smart-chat-schedule-card{margin-top:auto;display:flex;flex-direction:column;align-items:flex-start;gap:8px}
-    #page-chat .smart-chat-ai-workspace>.smart-chat-ai-card{display:flex;flex-direction:column;min-width:0;min-height:0;height:100%;padding:0;overflow:hidden}
+    /* Desktop AI workspace: balanced against School Chat, with explicit icon and type treatment. */
+    #page-chat .smart-chat-ai-workspace{display:grid;grid-template-columns:248px minmax(0,1fr);align-items:stretch;gap:16px;width:min(100%,1200px);min-width:0;height:clamp(500px,calc(100dvh - 330px),650px);min-height:0;margin:0 auto}
+    #page-chat .smart-chat-ai-tools{display:flex;flex-direction:column;gap:16px;min-width:0;min-height:0;padding:18px;border:1px solid var(--border);border-radius:18px;background:var(--surface);box-shadow:var(--shadow)}
+    #page-chat .smart-chat-ai-tools-head{display:flex;align-items:center;gap:12px;padding-bottom:16px;border-bottom:1px solid var(--border)}
+    #page-chat .smart-chat-ai-tools-head strong,#page-chat .smart-chat-ai-tools-head small{display:block;min-width:0}
+    #page-chat .smart-chat-ai-tools-head strong{font-size:14px;line-height:1.35;overflow-wrap:anywhere}
+    #page-chat .smart-chat-ai-tools-head small{font-size:11px;line-height:1.45;color:var(--muted);margin-top:4px}
+    #page-chat .smart-chat-ai-tools-head .smart-chat-ai-icon{display:grid;place-items:center;flex:0 0 42px;width:42px;height:42px;border:1px solid color-mix(in srgb,var(--blue) 22%,var(--border));border-radius:13px;background:color-mix(in srgb,var(--blue) 10%,var(--surface));color:var(--blue)}
+    #page-chat .smart-chat-ai-tools-head .smart-chat-ai-icon svg{width:23px;height:23px;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;fill:none}
+    #page-chat .smart-chat-ai-tools-label{font-size:10px;font-weight:800;letter-spacing:.09em;text-transform:uppercase;color:var(--muted)}
+    #page-chat .smart-chat-ai-quick-actions{display:flex;flex-direction:column;gap:10px}
+    #page-chat .smart-chat-ai-quick-actions button{display:flex;align-items:center;gap:11px;width:100%;min-height:64px;padding:10px 11px;border:1px solid var(--border);border-radius:13px;background:var(--surface);color:var(--text);text-align:left;font-size:12px;font-weight:700;line-height:1.4;box-shadow:0 1px 2px rgb(15 23 42 / 4%);transition:border-color .16s ease,background .16s ease,transform .16s ease}
+    #page-chat .smart-chat-ai-quick-actions button:hover{border-color:color-mix(in srgb,var(--blue) 42%,var(--border));background:color-mix(in srgb,var(--blue) 5%,var(--surface));transform:translateY(-1px)}
+    #page-chat .smart-chat-ai-quick-actions button:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+    #page-chat .smart-chat-ai-quick-actions button>svg{display:block;flex:0 0 36px;width:36px;height:36px;padding:8px;border:1px solid color-mix(in srgb,var(--blue) 22%,var(--border));border-radius:11px;background:color-mix(in srgb,var(--blue) 9%,var(--surface));color:var(--blue);stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;fill:none}
+    #page-chat .smart-chat-ai-quick-actions button span{flex:1;min-width:0;overflow-wrap:anywhere}
+    #page-chat .smart-chat-ai-quick-actions button b{flex:0 0 auto;color:var(--muted);font-size:19px;font-weight:500}
+    #page-chat .smart-chat-ai-tools .smart-chat-schedule-card{margin-top:auto;display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding:14px;border:1px solid var(--border);border-radius:13px;background:var(--bg2);min-width:0}
+    #page-chat .smart-chat-ai-tools .smart-chat-schedule-card strong{display:block;font-size:12px;line-height:1.5;overflow-wrap:anywhere}
+    #page-chat .smart-chat-ai-workspace>.smart-chat-ai-card{display:flex;flex-direction:column;min-width:0;min-height:0;height:100%;padding:0;overflow:hidden;border-radius:18px}
+    #page-chat .smart-chat-ai-card .smart-chat-ai-head{flex:0 0 auto;padding:16px 18px;border-bottom:1px solid var(--border)}
+    #page-chat .smart-chat-ai-card .smart-chat-ai-note{flex:0 0 auto;margin:10px 16px 0}
+    #page-chat .smart-chat-ai-results{flex:1 1 auto;min-height:0;max-height:none;overflow-y:auto;padding:18px;display:flex;flex-direction:column;gap:12px}
+    #page-chat .smart-chat-ai-composer{flex:0 0 auto;display:flex;gap:10px;margin:0 14px 14px;padding:8px;border:1px solid var(--border);border-radius:18px;background:var(--bg2)}
+    #page-chat .smart-chat-ai-composer input{flex:1 1 auto;min-width:0;border:0;background:transparent;color:var(--text);padding:10px 12px;outline:none}
+    #page-chat .smart-chat-ai-composer button{width:42px;height:42px;flex:0 0 42px;display:grid;place-items:center;border-radius:13px;background:var(--text);color:var(--bg)}
+    @media(min-width:761px) and (max-width:1020px){#page-chat .smart-chat-ai-workspace{grid-template-columns:220px minmax(0,1fr);gap:12px}#page-chat .smart-chat-ai-tools{padding:13px}#page-chat .smart-chat-ai-quick-actions button{gap:8px;padding:9px;min-height:58px}}
+
     #page-chat .smart-chat-ai-card .smart-chat-ai-head{flex:0 0 auto;padding:16px 18px;border-bottom:1px solid var(--border)}
     #page-chat .smart-chat-ai-card .smart-chat-ai-note{flex:0 0 auto;margin:10px 16px 0}
     #page-chat .smart-chat-ai-results{flex:1 1 auto;min-height:220px;max-height:none;overflow-y:auto;padding:18px;display:flex;flex-direction:column;gap:12px}
@@ -860,9 +878,9 @@ function _renderChatMode() {
           <div class="smart-chat-ai-tools-label">${t('chat.schedule')}</div>
           <div class="smart-chat-ai-quick-actions">
             <button type="button" onclick="_runAiQuickAction('today')">${_chatIcon('calendar')}<span>${t('chat.todaySchedule')}</span><b>›</b></button>
-            <button type="button" onclick="_runAiQuickAction('task')">${_chatIcon('calendar')}<span>${t('chat.scheduleTask')}</span><b>›</b></button>
-            <button type="button" onclick="_runAiQuickAction('timetable')">${_chatIcon('calendar')}<span>${t('chat.checkTimetable')}</span><b>›</b></button>
-            <button type="button" onclick="_runAiQuickAction('tomorrow')">${_chatIcon('calendar')}<span>${t('chat.planTomorrow')}</span><b>›</b></button>
+            <button type="button" onclick="_runAiQuickAction('task')">${_chatIcon('checklist')}<span>${t('chat.scheduleTask')}</span><b>›</b></button>
+            <button type="button" onclick="_runAiQuickAction('timetable')">${_chatIcon('clock')}<span>${t('chat.checkTimetable')}</span><b>›</b></button>
+            <button type="button" onclick="_runAiQuickAction('tomorrow')">${_chatIcon('sunrise')}<span>${t('chat.planTomorrow')}</span><b>›</b></button>
           </div>
           <div class="smart-chat-schedule-card"><div><span class="smart-chat-kicker">${t('chat.schedule')}</span><strong>${t('chat.aiScheduleHint')}</strong></div><span class="smart-chat-schedule-chip">${t('chat.previewFlow')}</span></div>
         </aside>
