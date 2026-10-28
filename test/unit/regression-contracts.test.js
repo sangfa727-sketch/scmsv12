@@ -833,6 +833,15 @@ test('AI Chat messages use readable theme-aware colors on desktop and mobile', (
   assert.match(html, /style\.css\?v=20261029a/, 'AI contrast fix must bust the cached stylesheet');
 });
 
+test('mobile AI conversation stays full width after leaving fullscreen chat', () => {
+  const source = read('js/16_chat.js');
+  const mobileRules = source.slice(source.indexOf('@media(max-width:760px){', source.indexOf('smart-chat-ai-card .smart-chat-ai-head')), source.indexOf('#page-chat .smart-chat-ai-message'));
+  assert.ok(mobileRules.includes('#page-chat .smart-chat-ai-workspace{display:flex'), 'mobile AI workspace must use full-width flex layout outside fullscreen mode');
+  assert.ok(mobileRules.includes('width:100%;max-width:none'), 'mobile AI workspace and conversation card must not retain a narrow desktop width');
+  assert.ok(mobileRules.includes('#page-chat .smart-chat-ai-workspace>.smart-chat-ai-card{display:flex;flex:1 1 auto;width:100%'), 'AI conversation card must expand to the full available width');
+  assert.ok(!mobileRules.includes('html.scms-chat-workspace #page-chat .smart-chat-ai-workspace{'), 'mobile AI sizing must not depend on the fullscreen workspace class');
+});
+
 test('AI replies show typing feedback and safely render readable Markdown tables and emphasis', () => {
   const source = read('js/16_chat.js');
   for (const token of ['smart-chat-ai-typing','smart-chat-ai-dots','role','status','typingLine?.remove()']) assert.ok(source.includes(token), 'AI typing feedback contract missing: ' + token);
