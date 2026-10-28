@@ -10250,3 +10250,32 @@ html.scms-chat-workspace #pages{overflow:auto}
   background:var(--danger-soft, #fff0f0);
   color:var(--danger, #9b2525);
 }
+
+.smart-chat-ai-confirm-controls {
+  display:flex;
+  flex-wrap:wrap;
+  gap:8px;
+  align-self:flex-start;
+  margin:2px 0 8px;
+}
+.smart-chat-ai-confirm-controls button {
+  min-height:40px;
+  border:1px solid var(--border-color, #d6dce7);
+  border-radius:10px;
+  padding:9px 13px;
+  font:inherit;
+  font-weight:600;
+  cursor:pointer;
+}
+.smart-chat-ai-confirm-controls button:disabled {
+  opacity:.6;
+  cursor:wait;
+}
+.smart-chat-ai-confirm {
+  background:var(--accent, #315caa);
+  color:#fff;
+}
+.smart-chat-ai-cancel {
+  background:var(--surface-raised, #f1f3f7);
+  color:var(--text-primary, #172033);
+}
