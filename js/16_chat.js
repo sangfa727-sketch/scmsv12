@@ -659,12 +659,22 @@ window._toggleChatTypeMenu = function() {
   document.querySelectorAll('.sc-chat-top-action[aria-haspopup="menu"]').forEach(b => b.setAttribute('aria-expanded', String(_chatTypeMenuOpen)));
 };
 function _chatTypeMenuMarkup() {
+  if (_chatMode === 'ai') {
+    const actions = [
+      {id:'today',label:t('chat.todaySchedule')},
+      {id:'task',label:t('chat.scheduleTask')},
+      {id:'timetable',label:t('chat.checkTimetable')},
+      {id:'tomorrow',label:t('chat.planTomorrow')}
+    ];
+    return '<div class="sc-chat-ai-menu-title">' + esc(t('chat.aiAssistant')) + '</div>' +
+      actions.map(action => '<button type="button" class="sc-chat-ai-menu-option" role="menuitem" onclick="_runAiQuickAction(\\'' + action.id + '\\')"><span class="smart-chat-quick-channel-icon" aria-hidden="true">' + _chatIcon('calendar') + '</span><span>' + esc(action.label) + '</span></button>').join('');
+  }
   const hidden = _chatQuickNavChannels().filter(c => _chatVisibleTypes[c.id] === false);
   if (!hidden.length) return '<div class="sc-chat-type-empty">' + esc(t('chat.allChatTypesVisible')) + '</div>';
   return hidden.map(c => '<div class="sc-chat-type-row" role="none">' +
-    '<button type="button" class="sc-chat-type-option" role="menuitem" onclick="_openHiddenChatType(\'' + c.id + '\')">' +
+    '<button type="button" class="sc-chat-type-option" role="menuitem" onclick="_openHiddenChatType(\\'' + c.id + '\\')">' +
     '<span class="smart-chat-quick-channel-icon" aria-hidden="true">' + c.icon + '</span><span class="sc-chat-type-copy"><strong>' + esc(c.name) + '</strong><small>' + esc(t('chat.openChatType')) + '</small></span></button>' +
-    '<button type="button" class="sc-chat-type-enable" role="menuitem" onclick="_showChatType(\'' + c.id + '\')" aria-label="' + esc(t('chat.showTabOnBar')) + ' ' + esc(c.name) + '" title="' + esc(t('chat.showTabOnBar')) + '">＋</button></div>').join('');
+    '<button type="button" class="sc-chat-type-enable" role="menuitem" onclick="_showChatType(\\'' + c.id + '\\')" aria-label="' + esc(t('chat.showTabOnBar')) + ' ' + esc(c.name) + '" title="' + esc(t('chat.showTabOnBar')) + '">＋</button></div>').join('');
 }
 window._openHiddenChatType = function(id) {
   if (!_chatQuickNavChannels().some(channel => channel.id === id) || _chatVisibleTypes[id] !== false) return;
@@ -1537,6 +1547,14 @@ window.sendChat = async function(ev) {
     optimistic.failed=true; delete optimistic.pending; _renderChatStream(window.APP.chatMessages); showToast(t('chat.sendFailed'));
   } finally { btn.disabled=false; input.disabled=false; input.focus(); }
   return false;
+};
+
+window._runAiQuickAction = function(id) {
+  const prompts={today:'Today schedule',task:'Schedule a task',timetable:'Check timetable',tomorrow:'Plan tomorrow'};
+  const prompt=prompts[id];
+  if(!prompt)return;
+  _closeChatTypeMenu();
+  _aiPrompt(prompt);
 };
 
 window._aiPrompt = async function(value) {
