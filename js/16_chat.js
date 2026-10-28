@@ -516,7 +516,7 @@ window._refreshAdminComposerPreview = function() {
     @media(max-width:760px){
       html.scms-chat-workspace #page-chat .smart-chat-ai-workspace{display:flex;flex-direction:column;flex:1 1 auto;width:100%;height:100%;min-height:0;gap:0;overflow:hidden}
       html.scms-chat-workspace #page-chat .smart-chat-ai-tools{display:none!important}
-      html.scms-chat-workspace #page-chat #smartChatQuickNav{display:none!important}
+      /* _renderChatQuickNav hides School Chat navigation in AI mode; keep School mode intact. */
       html.scms-chat-workspace #page-chat .smart-chat-ai-workspace>.smart-chat-ai-card{flex:1 1 auto;width:100%;height:100%;min-height:0;border:0;border-radius:0;box-shadow:none}
       html.scms-chat-workspace #page-chat .smart-chat-ai-card .smart-chat-ai-head{display:none}
       html.scms-chat-workspace #page-chat .smart-chat-ai-card .smart-chat-ai-note{font-size:11px;margin:8px 10px 0}
