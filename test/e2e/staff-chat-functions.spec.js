@@ -419,11 +419,74 @@ test('Grade Chat preserves the draft when sending fails', async ({ page }) => {
   await expect(input).toBeVisible();
 });
 
-test('AI Assistant remains clearly labelled as a preview, not a connected chat', async ({ page }) => {
+test('AI Assistant shows the session-bound connection status and composer', async ({ page }) => {
   await mountSmartChat(page);
   await page.evaluate(() => window.switchChatMode('ai'));
-  await expect(page.locator('.smart-chat-ai-card')).toContainText(/not connected|UI shell only/i);
+  await expect(page.locator('#aiChatStatus')).toContainText(/active SCMS web session/i);
   await expect(page.locator('#aiChatInput')).toBeVisible();
+});
+
+test('AI Assistant confirms a guarded write and reuses the server-issued confirmation', async ({ page }) => {
+  await mountSmartChat(page);
+  const requests = [];
+  await page.route('https://startlight.app.n8n.cloud/webhook/scms/v12/ai', async route => {
+    const request = route.request();
+    const origin = request.headers().origin || '*';
+    const corsHeaders = {
+      'access-control-allow-origin': origin,
+      'access-control-allow-methods': 'POST, OPTIONS',
+      'access-control-allow-headers': 'content-type'
+    };
+    if (request.method() === 'OPTIONS') {
+      await route.fulfill({ status: 204, headers: corsHeaders, body: '' });
+      return;
+    }
+    requests.push(request.postDataJSON());
+    if (requests.length === 1) {
+      await route.fulfill({
+        status: 200,
+        headers: corsHeaders,
+        contentType: 'application/json',
+        body: JSON.stringify({ response: {
+          ok: true,
+          ready: true,
+          confirmation_required: true,
+          confirmation_id: 'cfm-e2e-test',
+          action_digest: 'digest-e2e-test',
+          action: 'update_student',
+          summary: 'Update student record',
+          risk: 'medium'
+        } })
+      });
+      return;
+    }
+    await route.fulfill({
+      status: 200,
+      headers: corsHeaders,
+      contentType: 'application/json',
+      body: JSON.stringify({ response: { ok: true, action: 'update_student', message: 'SCMS action completed.' } })
+    });
+  });
+  await page.evaluate(() => {
+    window.SCMS_CONFIG.N8N_AI_WEBHOOK = 'https://startlight.app.n8n.cloud/webhook/scms/v12/ai';
+    window.SCMS_CONFIG.BACKEND_ENABLED = true;
+    window.switchChatMode('ai');
+  });
+  await page.locator('#aiChatInput').fill('Update Alice name');
+  await page.locator('#aiChatInput').press('Enter');
+  await expect(page.getByRole('button', { name: 'Confirm and execute' })).toBeVisible();
+  await page.getByRole('button', { name: 'Confirm and execute' }).click();
+  await expect.poll(() => requests.length).toBe(2);
+  expect(requests[0]).toMatchObject({ message: 'Update Alice name', channel: 'staff' });
+  expect(requests[0]).not.toHaveProperty('confirmed');
+  expect(requests[1]).toMatchObject({
+    message: 'Update Alice name',
+    channel: 'staff',
+    confirmed: true,
+    confirmation_id: 'cfm-e2e-test',
+    action_digest: 'digest-e2e-test'
+  });
+  await expect(page.locator('#aiChatResults')).toContainText('SCMS action completed.');
 });
 
 test('mobile full-screen chat uses one topbar and persists chat type selection', async ({ page }) => {

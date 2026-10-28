@@ -24,6 +24,7 @@ const _SCMS_PRODUCTION_CONFIG = {
   SUPABASE_ANON:   'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJzemdicnl1Y3F3bXJkYnNnd2JiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzA4MjkzNjcsImV4cCI6MjA4NjQwNTM2N30.uN2cpmL48H3ZEJlZADh6b06bwecANo1mzIwPSBZRI5g',
   N8N_WEBHOOK:     'https://stailla.xyz/webhook/scms-twa',
   N8N_BOOTSTRAP:   'https://stailla.xyz/webhook/scms-bootstrap',
+  N8N_AI_WEBHOOK:  'https://startlight.app.n8n.cloud/webhook/scms/v12/ai',
   BOT_USERNAME:    'VavidaISBbot',
   GOOGLE_CLIENT_ID: '71086878167-t6q46hrv5j5n46h9nfmeuk8sdoftb5lt.apps.googleusercontent.com',
   GOOGLE_LOGIN_URL: 'https://rszgbryucqwmrdbsgwbb.supabase.co/functions/v1/google-login',
@@ -41,6 +42,7 @@ function _scmsEnvironmentConfig() {
       SUPABASE_ANON: '',
       N8N_WEBHOOK: '',
       N8N_BOOTSTRAP: '',
+      N8N_AI_WEBHOOK: '',
       BOT_USERNAME: '',
       GOOGLE_CLIENT_ID: '',
       GOOGLE_LOGIN_URL: '',
@@ -68,6 +70,7 @@ function _scmsEnvironmentConfig() {
     if (cfg.SUPABASE_URL === _SCMS_PRODUCTION_CONFIG.SUPABASE_URL ||
         cfg.N8N_WEBHOOK === _SCMS_PRODUCTION_CONFIG.N8N_WEBHOOK ||
         cfg.N8N_BOOTSTRAP === _SCMS_PRODUCTION_CONFIG.N8N_BOOTSTRAP ||
+        cfg.N8N_AI_WEBHOOK === _SCMS_PRODUCTION_CONFIG.N8N_AI_WEBHOOK ||
         cfg.GOOGLE_LOGIN_URL === _SCMS_PRODUCTION_CONFIG.GOOGLE_LOGIN_URL) {
       throw new Error('SCMS staging configuration points to a production backend.');
     }
@@ -197,6 +200,7 @@ function _normUrl(u) {
 SCMS_CONFIG.SUPABASE_URL    = _normUrl(SCMS_CONFIG.SUPABASE_URL);
 SCMS_CONFIG.N8N_WEBHOOK     = _normUrl(SCMS_CONFIG.N8N_WEBHOOK);
 SCMS_CONFIG.N8N_BOOTSTRAP   = _normUrl(SCMS_CONFIG.N8N_BOOTSTRAP);
+SCMS_CONFIG.N8N_AI_WEBHOOK  = _normUrl(SCMS_CONFIG.N8N_AI_WEBHOOK);
 SCMS_CONFIG.GOOGLE_LOGIN_URL = _normUrl(SCMS_CONFIG.GOOGLE_LOGIN_URL);
 
 /** Post to n8n TWA webhook. Always injects school_id + teacher_id. */

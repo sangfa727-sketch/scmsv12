@@ -801,7 +801,7 @@ function _renderChatMode() {
           <div><span class="smart-chat-kicker">${t('chat.schedule')}</span><strong>${t('chat.aiScheduleHint')}</strong></div>
           <span class="smart-chat-schedule-chip">${t('chat.previewFlow')}</span>
         </div>
-        <div class="smart-chat-ai-note"><strong>${t('chat.uiShellOnly')}</strong><br>${t('chat.aiNotConnected')}</div>
+        <div class="smart-chat-ai-note" id="aiChatStatus" role="status">AI connection is being prepared. Requests require your active SCMS web session.</div><div id="aiChatResults" class="smart-chat-ai-results" aria-live="polite"></div>
         <div class="smart-chat-ai-composer">
           <input id="aiChatInput" placeholder="${t('chat.aiPlaceholder')}" onkeydown="if(event.key==='Enter')_aiPrompt(this.value)">
           <button onclick="_aiPrompt(document.getElementById('aiChatInput')?.value)">${_chatIcon('send')}</button>
@@ -1508,12 +1508,131 @@ window.sendChat = async function(ev) {
   return false;
 };
 
-window._aiPrompt = function(value) {
+window._aiPrompt = async function(value) {
   const input=document.getElementById('aiChatInput');
-  const v=String(value||'').trim();
-  if(!v) return;
-  if(input) input.value='';
-  showToast(t('chat.aiPreview') + ': ' + v);
+  const button=input?.parentElement?.querySelector('button');
+  const status=document.getElementById('aiChatStatus');
+  const results=document.getElementById('aiChatResults');
+  const message=String(value||'').trim();
+  if(!message || window._aiPromptBusy) return;
+  const endpoint=window.SCMS_CONFIG?.N8N_AI_WEBHOOK;
+  const session=typeof getWebSession==='function' ? getWebSession() : null;
+  const sessionToken=session?.session_token;
+  if(!endpoint || !window.SCMS_CONFIG?.BACKEND_ENABLED) {
+    if(status) status.textContent='AI connection is not enabled in this environment.';
+    return;
+  }
+  if(!sessionToken) {
+    if(status) status.textContent='Your SCMS web session is missing or expired. Sign in again.';
+    return;
+  }
+  window._aiPromptBusy=true;
+  if(input) { input.value=''; input.disabled=true; }
+  if(button) button.disabled=true;
+  if(status) status.textContent='Connecting to SCMS AI…';
+  const addLine=(kind,text)=>{
+    if(!results) return;
+    const line=document.createElement('div');
+    line.className='smart-chat-ai-message '+kind;
+    line.textContent=String(text||'');
+    results.appendChild(line);
+    results.scrollTop=results.scrollHeight;
+  };
+  addLine('user',message);
+  const controller=new AbortController();
+  const timer=setTimeout(()=>controller.abort(),20000);
+  try {
+    const response=await fetch(endpoint,{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({message,session_token:sessionToken,channel:'staff'}),
+      signal:controller.signal
+    });
+    let payload;
+    try { payload=await response.json(); }
+    catch (_) { throw new Error('AI service returned an invalid response.'); }
+    if(!response.ok) {
+      const reason=payload?.message||payload?.error||('HTTP '+response.status);
+      throw new Error(reason);
+    }
+    const data=payload?.response||payload;
+    if(data?.confirmation_required) {
+      addLine('assistant',(data.summary||'This action needs confirmation.')+' Review the action, then confirm to execute it or cancel it.');
+      if(status) status.textContent='Confirmation required. No business action has run yet.';
+      const controls=document.createElement('div');
+      controls.className='smart-chat-ai-confirm-controls';
+      const confirmButton=document.createElement('button');
+      confirmButton.type='button';
+      confirmButton.className='smart-chat-ai-confirm';
+      confirmButton.textContent='Confirm and execute';
+      const cancelButton=document.createElement('button');
+      cancelButton.type='button';
+      cancelButton.className='smart-chat-ai-cancel';
+      cancelButton.textContent='Cancel';
+      const finishConfirmation=async(confirmed)=>{
+        confirmButton.disabled=true;
+        cancelButton.disabled=true;
+        if(status) status.textContent=confirmed?'Verifying confirmation and executing through SCMS…':'Cancelling confirmation…';
+        const confirmationController=new AbortController();
+        const confirmationTimer=setTimeout(()=>confirmationController.abort(),20000);
+        try {
+          const confirmationResponse=await fetch(endpoint,{
+            method:'POST',
+            headers:{'Content-Type':'application/json'},
+            body:JSON.stringify({
+              message,
+              session_token:sessionToken,
+              channel:'staff',
+              confirmed,
+              confirmation_id:String(data.confirmation_id||''),
+              action_digest:String(data.action_digest||''),
+              cancel_confirmation:!confirmed
+            }),
+            signal:confirmationController.signal
+          });
+          let confirmationPayload;
+          try { confirmationPayload=await confirmationResponse.json(); }
+          catch (_) { throw new Error('SCMS returned an invalid confirmation response.'); }
+          const confirmationData=confirmationPayload?.response||confirmationPayload;
+          if(!confirmationResponse.ok || confirmationData?.ok===false) {
+            throw new Error(confirmationData?.message||confirmationData?.error||('HTTP '+confirmationResponse.status));
+          }
+          controls.remove();
+          addLine('assistant',confirmationData?.message||confirmationData?.reply||(
+            confirmed?'SCMS accepted the confirmed action.':'Confirmation cancelled. No business action was executed.'
+          ));
+          if(status) status.textContent=confirmed?'SCMS action response received.':'Confirmation cancelled.';
+        } catch(confirmationError) {
+          const reason=confirmationError?.name==='AbortError'?'Confirmation request timed out. Please check the SCMS result before retrying.':(confirmationError?.message||'Confirmation request failed.');
+          addLine('error',reason);
+          if(status) status.textContent='Confirmation could not be verified. Do not retry until the result is checked.';
+          confirmButton.disabled=false;
+          cancelButton.disabled=false;
+        } finally {
+          clearTimeout(confirmationTimer);
+        }
+      };
+      confirmButton.addEventListener('click',()=>finishConfirmation(true));
+      cancelButton.addEventListener('click',()=>finishConfirmation(false));
+      controls.append(confirmButton,cancelButton);
+      if(results) results.appendChild(controls);
+    } else {
+      const answer=data?.reply||data?.message||data?.summary||
+        (data?.ready===false?'Please provide more details.':
+        (data?.ok===true?'Request processed.':'The AI service returned no answer.'));
+      addLine('assistant',answer);
+      if(status) status.textContent=data?.ok===false?'Request rejected by SCMS.':'Connected to SCMS AI.';
+    }
+  } catch(error) {
+    const message=error?.name==='AbortError'?'SCMS AI request timed out. Please retry.':(error?.message||'SCMS AI request failed.');
+    addLine('error',message);
+    if(status) status.textContent='AI request failed. The existing school chat is unchanged.';
+  } finally {
+    clearTimeout(timer);
+    window._aiPromptBusy=false;
+    if(input) { input.disabled=false; input.focus(); }
+    if(button) button.disabled=false;
+  }
 };
 
 window.startChatPolling=function(){
