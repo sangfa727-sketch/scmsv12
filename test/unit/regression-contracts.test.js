@@ -803,7 +803,7 @@ test('AI Chat workspace keeps desktop actions beside a large conversation panel'
   for (const token of ['smart-chat-ai-workspace','smart-chat-ai-tools','smart-chat-ai-card','today','task','timetable','tomorrow']) {
     assert.ok(aiRenderer.includes(token), 'AI workspace missing UI contract: ' + token);
   }
-  assert.ok(source.includes('grid-template-columns:minmax(225px,270px) minmax(0,1fr)'), 'desktop AI workspace must reserve a narrow actions rail and wide chat panel');
+  assert.ok(source.includes('grid-template-columns:248px minmax(0,1fr)'), 'desktop AI workspace must reserve a balanced actions rail and wide chat panel');
   assert.ok(source.includes('smart-chat-ai-workspace>.smart-chat-ai-card'), 'large AI conversation panel styling missing');
 });
 
@@ -825,4 +825,27 @@ test('AI replies show typing feedback and safely render readable Markdown tables
   for (const token of ['smart-chat-ai-typing','smart-chat-ai-dots','role','status','typingLine?.remove()']) assert.ok(source.includes(token), 'AI typing feedback contract missing: ' + token);
   for (const token of ['function escapeAiHtml','function _renderAiMarkdown','<strong>','const type=bullet?\'ul\':\'ol\'','smart-chat-ai-table-wrap','smart-chat-ai-table']) assert.ok(source.includes(token), 'AI rich response rendering contract missing: ' + token);
   assert.ok(source.includes("kind==='assistant'?_renderAiMarkdown") && source.includes("escapeAiHtml(String(text||''))"), 'AI response HTML must be escaped before Markdown rendering');
+});
+
+
+test('desktop AI workspace restores distinct action icons and balanced card sizing', () => {
+  const source = read('js/16_chat.js');
+  const rendererStart = source.indexOf("function _renderChatMode()");
+  const aiStart = source.indexOf("if (_chatMode === 'ai') {", rendererStart);
+  const staffStart = source.indexOf("// Put the highest-frequency staff workflows first;", aiStart);
+  const aiRenderer = source.slice(aiStart, staffStart);
+  for (const icon of ["_chatIcon('calendar')","_chatIcon('checklist')","_chatIcon('clock')","_chatIcon('sunrise')"]) {
+    assert.ok(aiRenderer.includes(icon), 'desktop AI quick action icon missing: ' + icon);
+  }
+  for (const token of [
+    'width:min(100%,1200px)',
+    'height:clamp(500px,calc(100dvh - 330px),650px)',
+    'grid-template-columns:248px minmax(0,1fr)',
+    'smart-chat-ai-quick-actions button>svg',
+    'smart-chat-ai-quick-actions button:focus-visible',
+    'overflow-wrap:anywhere'
+  ]) assert.ok(source.includes(token), 'desktop AI visual contract missing: ' + token);
+  assert.ok(source.includes('@media(max-width:760px)'), 'existing mobile AI layout must remain available');
+  assert.ok(source.includes('#page-chat .smart-chat-ai-tools{display:none!important}'), 'mobile AI quick actions must stay out of the assistant workspace');
+  assert.ok(source.includes('class="sc-chat-ai-menu-option"'), 'mobile AI quick actions must remain available in the overflow menu');
 });
