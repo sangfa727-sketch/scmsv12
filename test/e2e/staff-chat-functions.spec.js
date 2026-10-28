@@ -430,10 +430,22 @@ test('AI Assistant confirms a guarded write and reuses the server-issued confirm
   await mountSmartChat(page);
   const requests = [];
   await page.route('https://startlight.app.n8n.cloud/webhook/scms/v12/ai', async route => {
-    requests.push(route.request().postDataJSON());
+    const request = route.request();
+    const origin = request.headers().origin || '*';
+    const corsHeaders = {
+      'access-control-allow-origin': origin,
+      'access-control-allow-methods': 'POST, OPTIONS',
+      'access-control-allow-headers': 'content-type'
+    };
+    if (request.method() === 'OPTIONS') {
+      await route.fulfill({ status: 204, headers: corsHeaders, body: '' });
+      return;
+    }
+    requests.push(request.postDataJSON());
     if (requests.length === 1) {
       await route.fulfill({
         status: 200,
+        headers: corsHeaders,
         contentType: 'application/json',
         body: JSON.stringify({ response: {
           ok: true,
@@ -450,6 +462,7 @@ test('AI Assistant confirms a guarded write and reuses the server-issued confirm
     }
     await route.fulfill({
       status: 200,
+      headers: corsHeaders,
       contentType: 'application/json',
       body: JSON.stringify({ response: { ok: true, action: 'update_student', message: 'SCMS action completed.' } })
     });
