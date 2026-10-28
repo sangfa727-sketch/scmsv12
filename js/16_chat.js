@@ -695,14 +695,14 @@ function _chatTypeMenuMarkup() {
       {id:'tomorrow',label:t('chat.planTomorrow')}
     ];
     return '<div class="sc-chat-ai-menu-title">' + esc(t('chat.aiAssistant')) + '</div>' +
-      actions.map(action => '<button type="button" class="sc-chat-ai-menu-option" role="menuitem" onclick="_runAiQuickAction(\\'' + action.id + '\\')"><span class="smart-chat-quick-channel-icon" aria-hidden="true">' + _chatIcon('calendar') + '</span><span>' + esc(action.label) + '</span></button>').join('');
+      actions.map(action => '<button type="button" class="sc-chat-ai-menu-option" role="menuitem" onclick="_runAiQuickAction(\'' + action.id + '\')"><span class="smart-chat-quick-channel-icon" aria-hidden="true">' + _chatIcon('calendar') + '</span><span>' + esc(action.label) + '</span></button>').join('');
   }
   const hidden = _chatQuickNavChannels().filter(c => _chatVisibleTypes[c.id] === false);
   if (!hidden.length) return '<div class="sc-chat-type-empty">' + esc(t('chat.allChatTypesVisible')) + '</div>';
   return hidden.map(c => '<div class="sc-chat-type-row" role="none">' +
-    '<button type="button" class="sc-chat-type-option" role="menuitem" onclick="_openHiddenChatType(\\'' + c.id + '\\')">' +
+    '<button type="button" class="sc-chat-type-option" role="menuitem" onclick="_openHiddenChatType(\'' + c.id + '\')">' +
     '<span class="smart-chat-quick-channel-icon" aria-hidden="true">' + c.icon + '</span><span class="sc-chat-type-copy"><strong>' + esc(c.name) + '</strong><small>' + esc(t('chat.openChatType')) + '</small></span></button>' +
-    '<button type="button" class="sc-chat-type-enable" role="menuitem" onclick="_showChatType(\\'' + c.id + '\\')" aria-label="' + esc(t('chat.showTabOnBar')) + ' ' + esc(c.name) + '" title="' + esc(t('chat.showTabOnBar')) + '">＋</button></div>').join('');
+    '<button type="button" class="sc-chat-type-enable" role="menuitem" onclick="_showChatType(\'' + c.id + '\')" aria-label="' + esc(t('chat.showTabOnBar')) + ' ' + esc(c.name) + '" title="' + esc(t('chat.showTabOnBar')) + '">＋</button></div>').join('');
 }
 window._openHiddenChatType = function(id) {
   if (!_chatQuickNavChannels().some(channel => channel.id === id) || _chatVisibleTypes[id] !== false) return;
