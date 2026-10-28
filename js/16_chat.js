@@ -870,7 +870,7 @@ function _renderChatMode() {
           <div id="aiChatResults" class="smart-chat-ai-results" aria-live="polite" aria-relevant="additions text"></div>
           <div class="smart-chat-ai-composer">
             <input id="aiChatInput" autocomplete="off" placeholder="${t('chat.aiPlaceholder')}" onkeydown="if(event.key==='Enter')_aiPrompt(this.value)">
-            <button type="button" aria-label="${esc(t('chat.send'))}" onclick="_aiPrompt(document.getElementById('aiChatInput')?.value)">${_chatIcon('send')}</button>
+            <button type="button" aria-label="${esc(t('chat.sendMessageLabel'))}" onclick="_aiPrompt(document.getElementById('aiChatInput')?.value)">${_chatIcon('send')}</button>
           </div>
         </section>
       </section>`;
