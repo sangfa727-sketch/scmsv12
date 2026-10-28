@@ -846,4 +846,6 @@ test('desktop AI workspace restores distinct action icons and balanced card sizi
     'overflow-wrap:anywhere'
   ]) assert.ok(source.includes(token), 'desktop AI visual contract missing: ' + token);
   assert.ok(source.includes('@media(max-width:760px)'), 'existing mobile AI layout must remain available');
+  assert.ok(source.includes('#page-chat .smart-chat-ai-tools{display:none!important}'), 'mobile AI quick actions must stay out of the assistant workspace');
+  assert.ok(source.includes('class="sc-chat-ai-menu-option"'), 'mobile AI quick actions must remain available in the overflow menu');
 });
