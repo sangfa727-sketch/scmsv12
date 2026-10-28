@@ -1640,8 +1640,8 @@ window._aiPrompt = async function(value) {
   };
   const addTyping=()=>{
     if(!results) return null;
-    const line=document.createElement('div');line.className='smart-chat-ai-message assistant smart-chat-ai-typing';line.setAttribute('role','status');line.setAttribute('aria-label','AI is responding');
-    const label=document.createElement('span');label.textContent='AI is thinking';
+    const line=document.createElement('div');line.className='smart-chat-ai-message assistant smart-chat-ai-typing';line.setAttribute('role','status');line.setAttribute('aria-label',t('chat.aiAssistant')+'…');
+    const label=document.createElement('span');label.textContent=t('chat.aiAssistant')+'…';
     const dots=document.createElement('span');dots.className='smart-chat-ai-typing-dots';dots.setAttribute('aria-hidden','true');
     for(let i=0;i<3;i++)dots.appendChild(document.createElement('span'));
     line.append(label,dots);results.appendChild(line);results.scrollTop=results.scrollHeight;return line;
