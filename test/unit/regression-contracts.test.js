@@ -791,3 +791,38 @@ test('billing session helpers bind to current tenant and role and stay internal'
   assert.ok(migration.includes("AND t.role IN ('admin', 'super_admin')"), 'admin helper must enforce current admin role');
   assert.ok(migration.includes('FROM PUBLIC, anon, authenticated'), 'internal helpers must not be directly executable by browser roles');
 });
+
+
+test('AI Chat workspace keeps desktop actions beside a large conversation panel', () => {
+  const source = read('js/16_chat.js');
+  const rendererStart = source.indexOf("function _renderChatMode()");
+  const aiStart = source.indexOf("if (_chatMode === 'ai') {", rendererStart);
+  const staffStart = source.indexOf("// Put the highest-frequency staff workflows first;", aiStart);
+  assert.ok(rendererStart >= 0 && aiStart > rendererStart && staffStart > aiStart, 'AI and School Chat renderers must remain separate');
+  const aiRenderer = source.slice(aiStart, staffStart);
+  for (const token of ['smart-chat-ai-workspace','smart-chat-ai-tools','smart-chat-ai-card','today','task','timetable','tomorrow']) {
+    assert.ok(aiRenderer.includes(token), 'AI workspace missing UI contract: ' + token);
+  }
+  assert.ok(source.includes('grid-template-columns:minmax(225px,270px) minmax(0,1fr)'), 'desktop AI workspace must reserve a narrow actions rail and wide chat panel');
+  assert.ok(source.includes('smart-chat-ai-workspace>.smart-chat-ai-card'), 'large AI conversation panel styling missing');
+});
+
+test('mobile AI menu shows only AI actions and preserves the separate School Chat menu', () => {
+  const source = read('js/16_chat.js');
+  const start = source.indexOf('function _chatTypeMenuMarkup() {');
+  const end = source.indexOf('window._openHiddenChatType = function(id) {', start);
+  assert.ok(start >= 0 && end > start, 'chat mode menu renderer missing');
+  const menu = source.slice(start, end);
+  const aiBranch = menu.slice(menu.indexOf("if (_chatMode === 'ai') {"), menu.indexOf('const hidden = _chatQuickNavChannels()'));
+  for (const action of ["id:'today'","id:'task'","id:'timetable'","id:'tomorrow'"]) assert.ok(aiBranch.includes(action), 'AI menu missing action ' + action);
+  assert.ok(aiBranch.includes('sc-chat-ai-menu-option'), 'AI menu must use its own menu item styling');
+  assert.ok(menu.includes('_chatQuickNavChannels()') && menu.includes('_openHiddenChatType'), 'School Chat must retain its own chat-type menu');
+  assert.ok(!source.includes('html.scms-chat-workspace #page-chat #smartChatQuickNav{display:none!important}'), 'AI mobile CSS must not globally hide School Chat navigation');
+});
+
+test('AI replies show typing feedback and safely render readable Markdown tables and emphasis', () => {
+  const source = read('js/16_chat.js');
+  for (const token of ['smart-chat-ai-typing','smart-chat-ai-dots','role','status','typingLine?.remove()']) assert.ok(source.includes(token), 'AI typing feedback contract missing: ' + token);
+  for (const token of ['function escapeAiHtml','function _renderAiMarkdown','<strong>','const type=bullet?\'ul\':\'ol\'','smart-chat-ai-table-wrap','smart-chat-ai-table']) assert.ok(source.includes(token), 'AI rich response rendering contract missing: ' + token);
+  assert.ok(source.includes("kind==='assistant'?_renderAiMarkdown") && source.includes("escapeAiHtml(String(text||''))"), 'AI response HTML must be escaped before Markdown rendering');
+});
