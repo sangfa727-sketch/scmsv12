@@ -477,7 +477,8 @@ test('AI Assistant confirms a guarded write and reuses the server-issued confirm
   await expect(page.getByRole('button', { name: 'Confirm and execute' })).toBeVisible();
   await page.getByRole('button', { name: 'Confirm and execute' }).click();
   await expect.poll(() => requests.length).toBe(2);
-  expect(requests[0]).toMatchObject({ message: 'Update Alice name', channel: 'staff', confirmed: false });
+  expect(requests[0]).toMatchObject({ message: 'Update Alice name', channel: 'staff' });
+  expect(requests[0]).not.toHaveProperty('confirmed');
   expect(requests[1]).toMatchObject({
     message: 'Update Alice name',
     channel: 'staff',
