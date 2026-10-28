@@ -426,6 +426,55 @@ test('AI Assistant remains clearly labelled as a preview, not a connected chat',
   await expect(page.locator('#aiChatInput')).toBeVisible();
 });
 
+test('AI Assistant confirms a guarded write and reuses the server-issued confirmation', async ({ page }) => {
+  await mountSmartChat(page);
+  const requests = [];
+  await page.route('https://startlight.app.n8n.cloud/webhook/scms/v12/ai', async route => {
+    requests.push(route.request().postDataJSON());
+    if (requests.length === 1) {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ response: {
+          ok: true,
+          ready: true,
+          confirmation_required: true,
+          confirmation_id: 'cfm-e2e-test',
+          action_digest: 'digest-e2e-test',
+          action: 'update_student',
+          summary: 'Update student record',
+          risk: 'medium'
+        } })
+      });
+      return;
+    }
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ response: { ok: true, action: 'update_student', message: 'SCMS action completed.' } })
+    });
+  });
+  await page.evaluate(() => {
+    window.SCMS_CONFIG.N8N_AI_WEBHOOK = 'https://startlight.app.n8n.cloud/webhook/scms/v12/ai';
+    window.SCMS_CONFIG.BACKEND_ENABLED = true;
+    window.switchChatMode('ai');
+  });
+  await page.locator('#aiChatInput').fill('Update Alice name');
+  await page.locator('#aiChatInput').press('Enter');
+  await expect(page.getByRole('button', { name: 'Confirm and execute' })).toBeVisible();
+  await page.getByRole('button', { name: 'Confirm and execute' }).click();
+  await expect.poll(() => requests.length).toBe(2);
+  expect(requests[0]).toMatchObject({ message: 'Update Alice name', channel: 'staff', confirmed: false });
+  expect(requests[1]).toMatchObject({
+    message: 'Update Alice name',
+    channel: 'staff',
+    confirmed: true,
+    confirmation_id: 'cfm-e2e-test',
+    action_digest: 'digest-e2e-test'
+  });
+  await expect(page.locator('#aiChatResults')).toContainText('SCMS action completed.');
+});
+
 test('mobile full-screen chat uses one topbar and persists chat type selection', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await mountSmartChat(page);
