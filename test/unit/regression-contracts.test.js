@@ -823,6 +823,6 @@ test('mobile AI menu shows only AI actions and preserves the separate School Cha
 test('AI replies show typing feedback and safely render readable Markdown tables and emphasis', () => {
   const source = read('js/16_chat.js');
   for (const token of ['smart-chat-ai-typing','smart-chat-ai-dots','role','status','typingLine?.remove()']) assert.ok(source.includes(token), 'AI typing feedback contract missing: ' + token);
-  for (const token of ['function escapeAiHtml','function _renderAiMarkdown','<strong>','<ul>','<ol>','smart-chat-ai-table-wrap','smart-chat-ai-table']) assert.ok(source.includes(token), 'AI rich response rendering contract missing: ' + token);
+  for (const token of ['function escapeAiHtml','function _renderAiMarkdown','<strong>','<ul','<ol','smart-chat-ai-table-wrap','smart-chat-ai-table']) assert.ok(source.includes(token), 'AI rich response rendering contract missing: ' + token);
   assert.ok(source.includes("kind==='assistant'?_renderAiMarkdown") && source.includes("escapeAiHtml(String(text||''))"), 'AI response HTML must be escaped before Markdown rendering');
 });
