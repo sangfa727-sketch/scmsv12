@@ -45,6 +45,7 @@ function authorizeDeveloperAction(context, request) {
     ? actionPolicies[request.action]
     : null;
   if (!policy || typeof policy !== 'object') return deny('action_policy_missing');
+  if (policy.enabled !== true) return deny('action_disabled');
 
   const capabilities = Array.isArray(operator.capabilities) ? operator.capabilities : [];
   if (!capabilities.includes(request.action)) return deny('capability_denied');
@@ -66,19 +67,24 @@ function authorizeDeveloperAction(context, request) {
 
   if (policy.requiresApproval === true) {
     // Approval record must be fetched by a trusted adapter using approvalId.
-    // It must bind both the exact resource and its authoritative school scope.
+    // It must bind the exact resource, intent, and authoritative school scope.
     // Never trust a record/object submitted by the caller.
     const approval = context.approval;
     if (!approval || typeof approval !== 'object' ||
         typeof request.approvalId !== 'string' || !request.approvalId ||
         approval.id !== request.approvalId) return deny('approval_required');
     if (approval.status !== 'approved') return deny('approval_not_approved');
-    // High-risk approvals must name the exact resource; a school ID is not a
-    // safe substitute for a resource ID when the action targets a child object.
-    if (typeof request.targetId !== 'string' || !request.targetId.trim()) return deny('target_required');
-    const targetId = request.targetId;
+    if (typeof request.targetType !== 'string' || !request.targetType.trim() ||
+        typeof request.targetId !== 'string' || !request.targetId.trim()) {
+      return deny('target_required');
+    }
+    if (typeof request.intentSha256 !== 'string' || !/^[0-9a-f]{64}$/.test(request.intentSha256)) {
+      return deny('intent_hash_required');
+    }
     if (approval.action !== request.action ||
-        approval.targetId !== targetId ||
+        approval.targetType !== request.targetType ||
+        approval.targetId !== request.targetId ||
+        approval.intentSha256 !== request.intentSha256 ||
         approval.targetSchoolId !== (request.targetSchoolId ?? null)) {
       return deny('approval_binding_mismatch');
     }
