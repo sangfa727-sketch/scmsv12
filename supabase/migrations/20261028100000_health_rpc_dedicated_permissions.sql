@@ -246,7 +246,14 @@ begin
     emergency_contact_phone = excluded.emergency_contact_phone,
     doctor_name = excluded.doctor_name, doctor_phone = excluded.doctor_phone,
     notes = excluded.notes, updated_by = excluded.updated_by
+  where public.student_health_profiles.school_id = excluded.school_id
   returning * into v_row;
+
+  -- A student_id conflict owned by another school must not update that row or
+  -- report a successful write. This is a second tenant-boundary guard.
+  if v_row.student_id is null then
+    return jsonb_build_object('ok', false, 'error', 'school_scope_conflict');
+  end if;
 
   return jsonb_build_object('ok', true, 'profile', jsonb_build_object(
     'student_id', v_row.student_id, 'blood_type', v_row.blood_type,
