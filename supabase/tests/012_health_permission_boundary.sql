@@ -59,6 +59,13 @@ begin
     raise exception 'Health profile upsert must reject cross-school student_id conflicts';
   end if;
 
+  select pg_get_functiondef('public.rpc_add_health_visit(text,text,date,text,text,text)'::regprocedure)
+    into v_definition;
+  if v_definition not ilike '%health_visits%teacher_id%'
+     or v_definition ilike '%health_visits%created_by%' then
+    raise exception 'Health visit insert must use the live health_visits.teacher_id actor column';
+  end if;
+
   -- Anon clients may call only the session-bound public RPCs; the internal
   -- authorization helper must remain unavailable to browser roles.
   if has_function_privilege('anon', 'private.web_has_health_student_permission(text,text,text)', 'EXECUTE') then
