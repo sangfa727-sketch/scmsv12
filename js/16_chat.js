@@ -525,6 +525,35 @@ window._refreshAdminComposerPreview = function() {
       html.scms-chat-workspace #page-chat .smart-chat-ai-composer{margin:8px 10px max(10px,env(safe-area-inset-bottom));border-radius:24px;background:var(--surface)}
     }
 
+
+    #page-chat .smart-chat-ai-message{max-width:min(88%,820px);padding:12px 15px;border:1px solid var(--border);border-radius:14px;background:var(--bg2);line-height:1.65;overflow-wrap:anywhere}
+    #page-chat .smart-chat-ai-message.user{align-self:flex-end;background:color-mix(in srgb,var(--blue) 13%,var(--surface));border-color:color-mix(in srgb,var(--blue) 28%,var(--border))}
+    #page-chat .smart-chat-ai-message.assistant{align-self:flex-start;background:var(--surface)}
+    #page-chat .smart-chat-ai-message.error{align-self:flex-start;border-color:color-mix(in srgb,var(--red) 45%,var(--border));color:var(--red)}
+    #page-chat .smart-chat-ai-message p{margin:0 0 8px}
+    #page-chat .smart-chat-ai-message p:last-child{margin-bottom:0}
+    #page-chat .smart-chat-ai-message h1,#page-chat .smart-chat-ai-message h2,#page-chat .smart-chat-ai-message h3{font-size:1em;font-weight:800;margin:8px 0}
+    #page-chat .smart-chat-ai-message ul,#page-chat .smart-chat-ai-message ol{padding-left:22px;margin:4px 0 8px}
+    #page-chat .smart-chat-ai-message code{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:.92em;padding:2px 5px;border-radius:5px;background:var(--bg2)}
+    #page-chat .smart-chat-ai-message blockquote{border-left:3px solid var(--blue);padding-left:10px;color:var(--text2)}
+    #page-chat .smart-chat-ai-table-wrap{max-width:100%;overflow-x:auto;margin:8px 0;border:1px solid var(--border);border-radius:10px}
+    #page-chat .smart-chat-ai-table{border-collapse:collapse;width:100%;font-size:13px;min-width:320px}
+    #page-chat .smart-chat-ai-table th,#page-chat .smart-chat-ai-table td{padding:9px 11px;text-align:left;vertical-align:top;border-bottom:1px solid var(--border)}
+    #page-chat .smart-chat-ai-table th{font-weight:800;background:var(--bg2)}
+    #page-chat .smart-chat-ai-table tr:last-child td{border-bottom:0}
+    #page-chat .smart-chat-ai-typing{display:flex;align-items:center;gap:10px;min-width:150px}
+    #page-chat .smart-chat-ai-typing-label{font-size:12px;color:var(--muted)}
+    #page-chat .smart-chat-ai-dots{display:inline-flex;align-items:center;gap:4px}
+    #page-chat .smart-chat-ai-dots i{width:6px;height:6px;border-radius:50%;background:var(--blue);animation:scAiTyping 1.1s ease-in-out infinite}
+    #page-chat .smart-chat-ai-dots i:nth-child(2){animation-delay:.15s}
+    #page-chat .smart-chat-ai-dots i:nth-child(3){animation-delay:.3s}
+    @keyframes scAiTyping{0%,60%,100%{transform:translateY(0);opacity:.4}30%{transform:translateY(-5px);opacity:1}}
+    #page-chat .sc-chat-ai-menu-title{padding:7px 10px 9px;color:var(--muted);font-size:10px;font-weight:800;letter-spacing:.08em;text-transform:uppercase}
+    #page-chat .sc-chat-ai-menu-option{display:flex;align-items:center;gap:10px;width:100%;min-height:42px;padding:9px 10px;border:0;border-radius:9px;background:transparent;color:var(--text);text-align:left;font-size:12px;font-weight:650}
+    #page-chat .sc-chat-ai-menu-option:hover,#page-chat .sc-chat-ai-menu-option:focus-visible{background:var(--bg2);outline:none}
+    #page-chat .sc-chat-ai-menu-option .smart-chat-quick-channel-icon{display:grid;place-items:center;width:28px;height:28px;flex:0 0 28px;border:1px solid var(--border);border-radius:8px}
+    #page-chat .sc-chat-ai-menu-option svg{width:15px;height:15px}
+
   document.head.appendChild(s);
 })();
 
@@ -1549,6 +1578,38 @@ window.sendChat = async function(ev) {
   return false;
 };
 
+function escapeAiHtml(value) {
+  return String(value).replace(/[&<>"]/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]));
+}
+function _renderAiMarkdown(source) {
+  const inline = value => escapeAiHtml(value)
+    .replace(/\x60([^\x60]+)\x60/g,'<code>$1</code>')
+    .replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>')
+    .replace(/(^|[^*])\*([^*\n]+)\*(?!\*)/g,'$1<em>$2</em>');
+  const lines=String(source||'').replace(/\r/g,'').split('\n');
+  const out=[];let listType='',items=[],table=[];
+  const flushList=()=>{if(items.length){out.push('<'+listType+'>'+items.map(x=>'<li>'+inline(x)+'</li>').join('')+'</'+listType+'>');items=[];listType='';}};
+  const flushTable=()=>{
+    if(!table.length)return;
+    const rows=table.map(row=>row.split('|').slice(1,-1).map(cell=>cell.trim())).filter(row=>!row.every(cell=>/^:?-{3,}:?$/.test(cell)));
+    if(rows.length){const head=rows.shift();out.push('<div class="smart-chat-ai-table-wrap"><table class="smart-chat-ai-table"><thead><tr>'+head.map(cell=>'<th>'+inline(cell)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+row.map(cell=>'<td>'+inline(cell)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>');}
+    table=[];
+  };
+  for(const raw of lines){
+    const line=raw.trim();
+    if(line.startsWith('|')&&line.endsWith('|')){flushList();table.push(line);continue;}
+    flushTable();
+    if(!line){flushList();continue;}
+    const bullet=line.match(/^[-*]\s+(.+)$/),numbered=line.match(/^\d+[.)]\s+(.+)$/);
+    if(bullet||numbered){const type=bullet?'ul':'ol';if(listType&&listType!==type)flushList();listType=type;items.push((bullet||numbered)[1]);continue;}
+    flushList();
+    const heading=line.match(/^(#{1,3})\s+(.+)$/);
+    if(heading){const level=heading[1].length;out.push('<h'+level+'>'+inline(heading[2])+'</h'+level+'>');continue;}
+    if(/^>\s?/.test(line)){out.push('<blockquote>'+inline(line.replace(/^>\s?/,''))+'</blockquote>');continue;}
+    out.push('<p>'+inline(line)+'</p>');
+  }
+  flushList();flushTable();return out.join('');
+}
 window._runAiQuickAction = function(id) {
   const prompts={today:'Today schedule',task:'Schedule a task',timetable:'Check timetable',tomorrow:'Plan tomorrow'};
   const prompt=prompts[id];
@@ -1580,14 +1641,21 @@ window._aiPrompt = async function(value) {
   if(button) button.disabled=true;
   if(status) status.textContent='Connecting to SCMS AI…';
   const addLine=(kind,text)=>{
-    if(!results) return;
+    if(!results) return null;
     const line=document.createElement('div');
     line.className='smart-chat-ai-message '+kind;
-    line.textContent=String(text||'');
+    line.innerHTML=kind==='assistant'?_renderAiMarkdown(String(text||'')):escapeAiHtml(String(text||''));
     results.appendChild(line);
     results.scrollTop=results.scrollHeight;
+    return line;
   };
   addLine('user',message);
+  const typingLine=document.createElement('div');
+  typingLine.className='smart-chat-ai-message assistant smart-chat-ai-typing';
+  typingLine.setAttribute('role','status');
+  typingLine.setAttribute('aria-label','AI is responding');
+  typingLine.innerHTML='<span class="smart-chat-ai-typing-label">AI is thinking</span><span class="smart-chat-ai-dots" aria-hidden="true"><i></i><i></i><i></i></span>';
+  if(results){results.appendChild(typingLine);results.scrollTop=results.scrollHeight;}
   const controller=new AbortController();
   const timer=setTimeout(()=>controller.abort(),20000);
   try {
@@ -1677,6 +1745,7 @@ window._aiPrompt = async function(value) {
     addLine('error',message);
     if(status) status.textContent='AI request failed. The existing school chat is unchanged.';
   } finally {
+    typingLine?.remove();
     clearTimeout(timer);
     window._aiPromptBusy=false;
     if(input) { input.disabled=false; input.focus(); }
