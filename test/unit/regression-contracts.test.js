@@ -16,7 +16,7 @@ test('AI chat has a conversation-first desktop layout and mode-specific mobile m
   assert.ok(chat.includes('window._runSchoolQuickAction') && chat.includes('_chatQuickNavChannels()'), 'school menu must expose school chat channels only');
   assert.ok(chat.includes('if (isMobile) { nav.hidden = true; nav.innerHTML = \'\'; return; }'), 'mobile quick tabs must be moved out of the workspace into the menu');
   assert.ok(chat.includes('smart-chat-ai-typing-dots') && chat.includes('@keyframes scAiTyping'), 'AI response must show an animated typing indicator');
-  assert.ok(chat.includes('appendRichText') && chat.includes('smart-chat-ai-table') && chat.includes('**[^*]+**'), 'AI answers must support safe bold and table rendering');
+  assert.ok(chat.includes('appendRichText') && chat.includes('smart-chat-ai-table') && chat.includes('part.startsWith(\'**\')'), 'AI answers must support safe bold and table rendering');
   assert.ok(html.includes('js/16_chat.js?v=20261028b'), 'AI chat asset cache key must be refreshed');
 });
 
