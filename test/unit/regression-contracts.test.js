@@ -6,6 +6,20 @@ const path = require('node:path');
 const ROOT = path.resolve(__dirname, '..', '..');
 const read = (file) => fs.readFileSync(path.join(ROOT, file), 'utf8');
 
+test('AI chat has a conversation-first desktop layout and mode-specific mobile menu', () => {
+  const chat = read('js/16_chat.js');
+  const html = read('index.html');
+  assert.ok(chat.includes('smart-chat-ai-tools') && chat.includes('smart-chat-ai-conversation'), 'AI tools and conversation must be separate regions');
+  assert.ok(chat.includes('grid-template-columns:minmax(240px,.78fr) minmax(0,1.65fr)'), 'desktop must give the AI conversation the larger column');
+  assert.ok(chat.includes("if (_chatMode === 'ai')") && chat.includes('window._runAiQuickAction'), 'AI menu must be scoped to AI mode');
+  for (const prompt of ['Today schedule','Schedule a task','Check timetable','Plan tomorrow']) assert.ok(chat.includes("prompt:'" + prompt + "'"), 'missing AI quick action: ' + prompt);
+  assert.ok(chat.includes('window._runSchoolQuickAction') && chat.includes('_chatQuickNavChannels()'), 'school menu must expose school chat channels only');
+  assert.ok(chat.includes('if (isMobile) { nav.hidden = true; nav.innerHTML = \'\'; return; }'), 'mobile quick tabs must be moved out of the workspace into the menu');
+  assert.ok(chat.includes('smart-chat-ai-typing-dots') && chat.includes('@keyframes scAiTyping'), 'AI response must show an animated typing indicator');
+  assert.ok(chat.includes('appendRichText') && chat.includes('smart-chat-ai-table') && chat.includes('**[^*]+**'), 'AI answers must support safe bold and table rendering');
+  assert.ok(html.includes('js/16_chat.js?v=20261028b'), 'AI chat asset cache key must be refreshed');
+});
+
 test('dashboard navigation targets resolve to real app pages', () => {
   const dashboard = read('js/27_dashboard.js');
   const html = read('index.html');
