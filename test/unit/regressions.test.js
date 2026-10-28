@@ -520,5 +520,5 @@ test('app bootstrap runs after FAB page registries initialize', () => {
 test('announcement recipient feedback assets use refreshed cache keys', () => {
   const html = read('index.html');
   assert.match(html, /js\/00f_chat_locales\.js\?v=20261012a/);
-  assert.match(html, /js\/16_chat\.js\?v=20261012a/);
+  assert.match(html, /js\/16_chat\.js\?v=20261028a/);
 });
