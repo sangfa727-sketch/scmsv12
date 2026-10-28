@@ -770,7 +770,7 @@ test('official message recipient modes keep independent verified previews', () =
   assert.match(chat, /smart-chat-send-ready/);
   assert.match(chat, /adminMsgSendHint/);
   assert.match(html, /style\.css\?v=20261009e/);
-  assert.match(html, /js\/16_chat\.js\?v=20261028a/);
+  assert.match(html, /js\/16_chat\.js\?v=20261028b/);
 });
 
 test('web-session sign out delegates to server-side session revocation', () => {
