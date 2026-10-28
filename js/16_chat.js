@@ -532,14 +532,16 @@ window._refreshAdminComposerPreview = function() {
     #page-chat .smart-chat-ai-composer input{flex:1 1 auto;min-width:0;border:0;background:transparent;color:var(--text);padding:10px 12px;outline:none}
     #page-chat .smart-chat-ai-composer button{width:42px;height:42px;flex:0 0 42px;display:grid;place-items:center;border-radius:13px;background:var(--text);color:var(--bg)}
     @media(max-width:760px){
-      html.scms-chat-workspace #page-chat .smart-chat-ai-workspace{display:flex;flex-direction:column;flex:1 1 auto;width:100%;height:100%;min-height:0;gap:0;overflow:hidden}
+      /* Mobile AI must fill the available chat width even after the < Back action
+         exits fullscreen mode. Scope layout to the page, not the fullscreen class. */
+      #page-chat .smart-chat-ai-workspace{display:flex;flex-direction:column;flex:1 1 auto;width:100%;max-width:none;height:100%;min-height:0;gap:0;overflow:hidden;margin:0}
       #page-chat .smart-chat-ai-tools{display:none!important}
       /* _renderChatQuickNav hides School Chat navigation in AI mode; keep School mode intact. */
-      html.scms-chat-workspace #page-chat .smart-chat-ai-workspace>.smart-chat-ai-card{flex:1 1 auto;width:100%;height:100%;min-height:0;border:0;border-radius:0;box-shadow:none}
-      html.scms-chat-workspace #page-chat .smart-chat-ai-card .smart-chat-ai-head{display:none}
-      html.scms-chat-workspace #page-chat .smart-chat-ai-card .smart-chat-ai-note{font-size:11px;margin:8px 10px 0}
-      html.scms-chat-workspace #page-chat .smart-chat-ai-results{min-height:0;padding:12px 10px}
-      html.scms-chat-workspace #page-chat .smart-chat-ai-composer{margin:8px 10px max(10px,env(safe-area-inset-bottom));border-radius:24px;background:var(--surface)}
+      #page-chat .smart-chat-ai-workspace>.smart-chat-ai-card{display:flex;flex:1 1 auto;width:100%;max-width:none;height:100%;min-height:0;min-width:0;border:0;border-radius:0;box-shadow:none}
+      #page-chat .smart-chat-ai-card .smart-chat-ai-head{display:none}
+      #page-chat .smart-chat-ai-card .smart-chat-ai-note{font-size:11px;margin:8px 10px 0}
+      #page-chat .smart-chat-ai-results{flex:1 1 auto;width:100%;box-sizing:border-box;min-width:0;min-height:0;padding:12px 10px}
+      #page-chat .smart-chat-ai-composer{width:auto;min-width:0;box-sizing:border-box;margin:8px 10px max(10px,env(safe-area-inset-bottom));border-radius:24px;background:var(--surface)}
     }
 
 
