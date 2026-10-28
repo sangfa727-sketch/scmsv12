@@ -803,7 +803,7 @@ test('AI Chat workspace keeps desktop actions beside a large conversation panel'
   for (const token of ['smart-chat-ai-workspace','smart-chat-ai-tools','smart-chat-ai-card','today','task','timetable','tomorrow']) {
     assert.ok(aiRenderer.includes(token), 'AI workspace missing UI contract: ' + token);
   }
-  assert.ok(source.includes('grid-template-columns:minmax(225px,270px) minmax(0,1fr)'), 'desktop AI workspace must reserve a narrow actions rail and wide chat panel');
+  assert.ok(source.includes('grid-template-columns:248px minmax(0,1fr)'), 'desktop AI workspace must reserve a balanced actions rail and wide chat panel');
   assert.ok(source.includes('smart-chat-ai-workspace>.smart-chat-ai-card'), 'large AI conversation panel styling missing');
 });
 
