@@ -495,6 +495,36 @@ window._refreshAdminComposerPreview = function() {
       .smart-chat-channel-card{min-width:128px}
     }
   `;
+    /* AI mirrors the School Chat two-column workspace, without mixing the two modes. */
+    #page-chat .smart-chat-ai-workspace{display:grid;grid-template-columns:minmax(225px,270px) minmax(0,1fr);gap:18px;width:100%;min-width:0;min-height:clamp(500px,calc(100dvh - 250px),820px)}
+    #page-chat .smart-chat-ai-tools{display:flex;flex-direction:column;gap:14px;min-width:0;padding:16px;border:1px solid var(--border);border-radius:16px;background:var(--surface);box-shadow:var(--shadow)}
+    #page-chat .smart-chat-ai-tools-head{display:flex;align-items:center;gap:10px;padding-bottom:14px;border-bottom:1px solid var(--border)}
+    #page-chat .smart-chat-ai-tools-head strong,#page-chat .smart-chat-ai-tools-head small{display:block}
+    #page-chat .smart-chat-ai-tools-head small{font-size:11px;color:var(--muted);margin-top:3px}
+    #page-chat .smart-chat-ai-tools-label{font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+    #page-chat .smart-chat-ai-quick-actions{display:flex;flex-direction:column;gap:8px}
+    #page-chat .smart-chat-ai-quick-actions button{display:flex;align-items:center;gap:10px;width:100%;min-height:48px;padding:10px 12px;border:1px solid var(--border);border-radius:11px;background:var(--bg);color:var(--text);text-align:left;font-size:12px;font-weight:700}
+    #page-chat .smart-chat-ai-quick-actions button span{flex:1;min-width:0}
+    #page-chat .smart-chat-ai-quick-actions button b{color:var(--muted);font-size:18px;font-weight:500}
+    #page-chat .smart-chat-ai-tools .smart-chat-schedule-card{margin-top:auto;display:flex;flex-direction:column;align-items:flex-start;gap:8px}
+    #page-chat .smart-chat-ai-workspace>.smart-chat-ai-card{display:flex;flex-direction:column;min-width:0;min-height:0;height:100%;padding:0;overflow:hidden}
+    #page-chat .smart-chat-ai-card .smart-chat-ai-head{flex:0 0 auto;padding:16px 18px;border-bottom:1px solid var(--border)}
+    #page-chat .smart-chat-ai-card .smart-chat-ai-note{flex:0 0 auto;margin:10px 16px 0}
+    #page-chat .smart-chat-ai-results{flex:1 1 auto;min-height:220px;max-height:none;overflow-y:auto;padding:18px;display:flex;flex-direction:column;gap:12px}
+    #page-chat .smart-chat-ai-composer{flex:0 0 auto;display:flex;gap:10px;margin:0 14px 14px;padding:8px;border:1px solid var(--border);border-radius:18px;background:var(--bg2)}
+    #page-chat .smart-chat-ai-composer input{flex:1 1 auto;min-width:0;border:0;background:transparent;color:var(--text);padding:10px 12px;outline:none}
+    #page-chat .smart-chat-ai-composer button{width:42px;height:42px;flex:0 0 42px;display:grid;place-items:center;border-radius:13px;background:var(--text);color:var(--bg)}
+    @media(max-width:760px){
+      html.scms-chat-workspace #page-chat .smart-chat-ai-workspace{display:flex;flex-direction:column;flex:1 1 auto;width:100%;height:100%;min-height:0;gap:0;overflow:hidden}
+      html.scms-chat-workspace #page-chat .smart-chat-ai-tools{display:none!important}
+      html.scms-chat-workspace #page-chat #smartChatQuickNav{display:none!important}
+      html.scms-chat-workspace #page-chat .smart-chat-ai-workspace>.smart-chat-ai-card{flex:1 1 auto;width:100%;height:100%;min-height:0;border:0;border-radius:0;box-shadow:none}
+      html.scms-chat-workspace #page-chat .smart-chat-ai-card .smart-chat-ai-head{display:none}
+      html.scms-chat-workspace #page-chat .smart-chat-ai-card .smart-chat-ai-note{font-size:11px;margin:8px 10px 0}
+      html.scms-chat-workspace #page-chat .smart-chat-ai-results{min-height:0;padding:12px 10px}
+      html.scms-chat-workspace #page-chat .smart-chat-ai-composer{margin:8px 10px max(10px,env(safe-area-inset-bottom));border-radius:24px;background:var(--surface)}
+    }
+
   document.head.appendChild(s);
 })();
 
@@ -786,27 +816,28 @@ function _renderChatMode() {
   _renderChatQuickNav();
   if (_chatMode === 'ai') {
     root.innerHTML = `
-      <section class="smart-chat-ai-card">
-        <div class="smart-chat-ai-head">
-          <div class="smart-chat-ai-icon">${_chatIcon('bot')}</div>
-          <div><strong>${t('chat.aiAssistant')}</strong><span>${t('chat.aiOperations')}</span></div>
-        </div>
-        <div class="smart-chat-quick-grid">
-          <button onclick="_aiPrompt('Today schedule')">${_chatIcon('calendar')}<span>${t('chat.todaySchedule')}</span></button>
-          <button onclick="_aiPrompt('Schedule a task')">${_chatIcon('calendar')}<span>${t('chat.scheduleTask')}</span></button>
-          <button onclick="_aiPrompt('Check timetable')">${_chatIcon('calendar')}<span>${t('chat.checkTimetable')}</span></button>
-          <button onclick="_aiPrompt('Plan tomorrow')">${_chatIcon('calendar')}<span>${t('chat.planTomorrow')}</span></button>
-        </div>
-        <div class="smart-chat-schedule-card">
-          <div><span class="smart-chat-kicker">${t('chat.schedule')}</span><strong>${t('chat.aiScheduleHint')}</strong></div>
-          <span class="smart-chat-schedule-chip">${t('chat.previewFlow')}</span>
-        </div>
-        <div class="smart-chat-ai-note" id="aiChatStatus" role="status">AI connection is being prepared. Requests require your active SCMS web session.</div><div id="aiChatResults" class="smart-chat-ai-results" aria-live="polite"></div>
-        <div class="smart-chat-ai-composer">
-          <input id="aiChatInput" placeholder="${t('chat.aiPlaceholder')}" onkeydown="if(event.key==='Enter')_aiPrompt(this.value)">
-          <button onclick="_aiPrompt(document.getElementById('aiChatInput')?.value)">${_chatIcon('send')}</button>
-        </div>
-      </section>`;
+      <div class="smart-chat-ai-workspace">
+        <aside class="smart-chat-ai-tools" aria-label="${esc(t('chat.aiAssistant'))}">
+          <div class="smart-chat-ai-tools-head"><span class="smart-chat-ai-icon">${_chatIcon('bot')}</span><div><strong>${t('chat.aiAssistant')}</strong><small>${t('chat.aiOperations')}</small></div></div>
+          <div class="smart-chat-ai-tools-label">${t('chat.schedule')}</div>
+          <div class="smart-chat-ai-quick-actions">
+            <button type="button" onclick="_runAiQuickAction('today')">${_chatIcon('calendar')}<span>${t('chat.todaySchedule')}</span><b>›</b></button>
+            <button type="button" onclick="_runAiQuickAction('task')">${_chatIcon('calendar')}<span>${t('chat.scheduleTask')}</span><b>›</b></button>
+            <button type="button" onclick="_runAiQuickAction('timetable')">${_chatIcon('calendar')}<span>${t('chat.checkTimetable')}</span><b>›</b></button>
+            <button type="button" onclick="_runAiQuickAction('tomorrow')">${_chatIcon('calendar')}<span>${t('chat.planTomorrow')}</span><b>›</b></button>
+          </div>
+          <div class="smart-chat-schedule-card"><div><span class="smart-chat-kicker">${t('chat.schedule')}</span><strong>${t('chat.aiScheduleHint')}</strong></div><span class="smart-chat-schedule-chip">${t('chat.previewFlow')}</span></div>
+        </aside>
+        <section class="smart-chat-ai-card">
+          <div class="smart-chat-ai-head"><div class="smart-chat-ai-icon">${_chatIcon('bot')}</div><div><strong>${t('chat.aiAssistant')}</strong><span>${t('chat.aiOperations')}</span></div></div>
+          <div class="smart-chat-ai-note" id="aiChatStatus" role="status">AI connection is being prepared. Requests require your active SCMS web session.</div>
+          <div id="aiChatResults" class="smart-chat-ai-results" aria-live="polite"></div>
+          <div class="smart-chat-ai-composer">
+            <input id="aiChatInput" placeholder="${t('chat.aiPlaceholder')}" onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();_aiPrompt(this.value)}">
+            <button type="button" onclick="_aiPrompt(document.getElementById('aiChatInput')?.value)">${_chatIcon('send')}</button>
+          </div>
+        </section>
+      </div>`;
     return;
   }
 
