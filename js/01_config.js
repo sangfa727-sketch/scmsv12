@@ -60,7 +60,7 @@ function _scmsEnvironmentConfig() {
       throw new Error('SCMS staging deployment is missing its isolated backend configuration.');
     }
 
-    const required = ['SUPABASE_URL', 'SUPABASE_ANON', 'N8N_WEBHOOK', 'N8N_BOOTSTRAP', 'N8N_AI_WEBHOOK'];
+    const required = ['SUPABASE_URL', 'SUPABASE_ANON', 'N8N_WEBHOOK', 'N8N_BOOTSTRAP'];
     for (const key of required) {
       if (!cfg[key] || typeof cfg[key] !== 'string') {
         throw new Error('SCMS staging configuration is incomplete: ' + key);
