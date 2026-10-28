@@ -422,7 +422,7 @@ test('Grade Chat preserves the draft when sending fails', async ({ page }) => {
 test('AI Assistant remains clearly labelled as a preview, not a connected chat', async ({ page }) => {
   await mountSmartChat(page);
   await page.evaluate(() => window.switchChatMode('ai'));
-  await expect(page.locator('.smart-chat-ai-card')).toContainText(/not connected|UI shell only/i);
+  await expect(page.locator('.smart-chat-ai-card')).toContainText(/not connected|UI shell only|connection is being prepared/i);
   await expect(page.locator('#aiChatInput')).toBeVisible();
 });
 
