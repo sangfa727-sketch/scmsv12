@@ -1557,8 +1557,65 @@ window._aiPrompt = async function(value) {
     }
     const data=payload?.response||payload;
     if(data?.confirmation_required) {
-      addLine('assistant',(data.summary||'This action needs confirmation.')+' Confirmation is not yet enabled in this UI; no business action was executed.');
-      if(status) status.textContent='Confirmation required. This request was not executed.';
+      addLine('assistant',(data.summary||'This action needs confirmation.')+' Review the action, then confirm to execute it or cancel it.');
+      if(status) status.textContent='Confirmation required. No business action has run yet.';
+      const controls=document.createElement('div');
+      controls.className='smart-chat-ai-confirm-controls';
+      const confirmButton=document.createElement('button');
+      confirmButton.type='button';
+      confirmButton.className='smart-chat-ai-confirm';
+      confirmButton.textContent='Confirm and execute';
+      const cancelButton=document.createElement('button');
+      cancelButton.type='button';
+      cancelButton.className='smart-chat-ai-cancel';
+      cancelButton.textContent='Cancel';
+      const finishConfirmation=async(confirmed)=>{
+        confirmButton.disabled=true;
+        cancelButton.disabled=true;
+        if(status) status.textContent=confirmed?'Verifying confirmation and executing through SCMS…':'Cancelling confirmation…';
+        const confirmationController=new AbortController();
+        const confirmationTimer=setTimeout(()=>confirmationController.abort(),20000);
+        try {
+          const confirmationResponse=await fetch(endpoint,{
+            method:'POST',
+            headers:{'Content-Type':'application/json'},
+            body:JSON.stringify({
+              message,
+              session_token:sessionToken,
+              channel:'staff',
+              confirmed,
+              confirmation_id:String(data.confirmation_id||''),
+              action_digest:String(data.action_digest||''),
+              cancel_confirmation:!confirmed
+            }),
+            signal:confirmationController.signal
+          });
+          let confirmationPayload;
+          try { confirmationPayload=await confirmationResponse.json(); }
+          catch (_) { throw new Error('SCMS returned an invalid confirmation response.'); }
+          const confirmationData=confirmationPayload?.response||confirmationPayload;
+          if(!confirmationResponse.ok || confirmationData?.ok===false) {
+            throw new Error(confirmationData?.message||confirmationData?.error||('HTTP '+confirmationResponse.status));
+          }
+          controls.remove();
+          addLine('assistant',confirmationData?.message||confirmationData?.reply||(
+            confirmed?'SCMS accepted the confirmed action.':'Confirmation cancelled. No business action was executed.'
+          ));
+          if(status) status.textContent=confirmed?'SCMS action response received.':'Confirmation cancelled.';
+        } catch(confirmationError) {
+          const reason=confirmationError?.name==='AbortError'?'Confirmation request timed out. Please check the SCMS result before retrying.':(confirmationError?.message||'Confirmation request failed.');
+          addLine('error',reason);
+          if(status) status.textContent='Confirmation could not be verified. Do not retry until the result is checked.';
+          confirmButton.disabled=false;
+          cancelButton.disabled=false;
+        } finally {
+          clearTimeout(confirmationTimer);
+        }
+      };
+      confirmButton.addEventListener('click',()=>finishConfirmation(true));
+      cancelButton.addEventListener('click',()=>finishConfirmation(false));
+      controls.append(confirmButton,cancelButton);
+      if(results) results.appendChild(controls);
     } else {
       const answer=data?.reply||data?.message||data?.summary||
         (data?.ready===false?'Please provide more details.':
