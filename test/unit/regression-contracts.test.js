@@ -826,3 +826,24 @@ test('AI replies show typing feedback and safely render readable Markdown tables
   for (const token of ['function escapeAiHtml','function _renderAiMarkdown','<strong>','const type=bullet?\'ul\':\'ol\'','smart-chat-ai-table-wrap','smart-chat-ai-table']) assert.ok(source.includes(token), 'AI rich response rendering contract missing: ' + token);
   assert.ok(source.includes("kind==='assistant'?_renderAiMarkdown") && source.includes("escapeAiHtml(String(text||''))"), 'AI response HTML must be escaped before Markdown rendering');
 });
+
+
+test('desktop AI workspace restores distinct action icons and balanced card sizing', () => {
+  const source = read('js/16_chat.js');
+  const rendererStart = source.indexOf("function _renderChatMode()");
+  const aiStart = source.indexOf("if (_chatMode === 'ai') {", rendererStart);
+  const staffStart = source.indexOf("// Put the highest-frequency staff workflows first;", aiStart);
+  const aiRenderer = source.slice(aiStart, staffStart);
+  for (const icon of ["_chatIcon('calendar')","_chatIcon('checklist')","_chatIcon('clock')","_chatIcon('sunrise')"]) {
+    assert.ok(aiRenderer.includes(icon), 'desktop AI quick action icon missing: ' + icon);
+  }
+  for (const token of [
+    'width:min(100%,1200px)',
+    'height:clamp(500px,calc(100dvh - 330px),650px)',
+    'grid-template-columns:248px minmax(0,1fr)',
+    'smart-chat-ai-quick-actions button>svg',
+    'smart-chat-ai-quick-actions button:focus-visible',
+    'overflow-wrap:anywhere'
+  ]) assert.ok(source.includes(token), 'desktop AI visual contract missing: ' + token);
+  assert.ok(source.includes('@media(max-width:760px)'), 'existing mobile AI layout must remain available');
+});
