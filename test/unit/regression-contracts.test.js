@@ -820,6 +820,19 @@ test('mobile AI menu shows only AI actions and preserves the separate School Cha
   assert.ok(!source.includes('html.scms-chat-workspace #page-chat #smartChatQuickNav{display:none!important}'), 'AI mobile CSS must not globally hide School Chat navigation');
 });
 
+test('AI Chat messages use readable theme-aware colors on desktop and mobile', () => {
+  const style = read('style.css');
+  const html = read('index.html');
+  const userMessage = style.slice(style.indexOf('.smart-chat-ai-message.user {'), style.indexOf('.smart-chat-ai-message.assistant {'));
+  const assistantMessage = style.slice(style.indexOf('.smart-chat-ai-message.assistant {'), style.indexOf('.smart-chat-ai-message.error {'));
+  assert.ok(userMessage.includes('background:color-mix(in srgb,var(--blue) 19%,var(--surface))'), 'user message must use a theme-aware tinted surface, not the light dark-mode accent token');
+  assert.ok(userMessage.includes('color:var(--text)'), 'user message text must use readable theme text color');
+  assert.ok(!userMessage.includes('color:#fff'), 'user message must not force white text on a pale dark-mode accent');
+  assert.ok(assistantMessage.includes('background:var(--bg2)') && assistantMessage.includes('color:var(--text)'), 'assistant message must use theme-aware surface and text tokens');
+  assert.ok(style.includes('@media(max-width:760px) {\n  .smart-chat-ai-results'), 'mobile AI transcript needs a mobile-specific readable viewport');
+  assert.match(html, /style\.css\?v=20261029a/, 'AI contrast fix must bust the cached stylesheet');
+});
+
 test('AI replies show typing feedback and safely render readable Markdown tables and emphasis', () => {
   const source = read('js/16_chat.js');
   for (const token of ['smart-chat-ai-typing','smart-chat-ai-dots','role','status','typingLine?.remove()']) assert.ok(source.includes(token), 'AI typing feedback contract missing: ' + token);
