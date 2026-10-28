@@ -494,7 +494,6 @@ window._refreshAdminComposerPreview = function() {
       .smart-chat-hero .page-title{font-size:20px}
       .smart-chat-channel-card{min-width:128px}
     }
-  `;
     /* AI mirrors the School Chat two-column workspace, without mixing the two modes. */
     #page-chat .smart-chat-ai-workspace{display:grid;grid-template-columns:minmax(225px,270px) minmax(0,1fr);gap:18px;width:100%;min-width:0;min-height:clamp(500px,calc(100dvh - 250px),820px)}
     #page-chat .smart-chat-ai-tools{display:flex;flex-direction:column;gap:14px;min-width:0;padding:16px;border:1px solid var(--border);border-radius:16px;background:var(--surface);box-shadow:var(--shadow)}
@@ -553,7 +552,7 @@ window._refreshAdminComposerPreview = function() {
     #page-chat .sc-chat-ai-menu-option:hover,#page-chat .sc-chat-ai-menu-option:focus-visible{background:var(--bg2);outline:none}
     #page-chat .sc-chat-ai-menu-option .smart-chat-quick-channel-icon{display:grid;place-items:center;width:28px;height:28px;flex:0 0 28px;border:1px solid var(--border);border-radius:8px}
     #page-chat .sc-chat-ai-menu-option svg{width:15px;height:15px}
-
+  `;
   document.head.appendChild(s);
 })();
 
