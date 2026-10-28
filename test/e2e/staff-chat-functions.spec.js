@@ -419,10 +419,10 @@ test('Grade Chat preserves the draft when sending fails', async ({ page }) => {
   await expect(input).toBeVisible();
 });
 
-test('AI Assistant remains clearly labelled as a preview, not a connected chat', async ({ page }) => {
+test('AI Assistant shows the session-bound connection status and composer', async ({ page }) => {
   await mountSmartChat(page);
   await page.evaluate(() => window.switchChatMode('ai'));
-  await expect(page.locator('.smart-chat-ai-card')).toContainText(/not connected|UI shell only|connection is being prepared/i);
+  await expect(page.locator('#aiChatStatus')).toContainText(/active SCMS web session/i);
   await expect(page.locator('#aiChatInput')).toBeVisible();
 });
 
