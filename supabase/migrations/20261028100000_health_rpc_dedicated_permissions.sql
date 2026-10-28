@@ -285,7 +285,7 @@ begin
   if p_reason is null or trim(p_reason) = '' then
     return jsonb_build_object('ok', false, 'error', 'reason_required');
   end if;
-  insert into public.health_visits(student_id, school_id, date, reason, treatment, notes, created_by)
+  insert into public.health_visits(student_id, school_id, date, reason, treatment, notes, teacher_id)
   values (p_student_id, v_sess.school_id, coalesce(p_date, current_date), trim(p_reason),
           nullif(trim(p_treatment), ''), nullif(trim(p_notes), ''), v_sess.teacher_id)
   returning * into v_row;
