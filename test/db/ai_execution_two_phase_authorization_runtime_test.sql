@@ -159,6 +159,10 @@ INSERT INTO public.ai_confirmation_pending(
   ('confirm-digest-check',encode(extensions.digest('token-a','sha256'),'hex'),'teacher-a','school-a',repeat('4',64),
    'delete_student','rpc_delete_student',
    jsonb_build_object('p_student_id',86,'__scms_execution_scope',jsonb_build_object('class_name','Grade 5','subject_id',null)),
+   'high',now(),now()+interval '4 minutes',now(),null),
+  ('confirm-malformed-scope',encode(extensions.digest('token-a','sha256'),'hex'),'teacher-a','school-a',repeat('5',64),
+   'delete_student','rpc_delete_student',
+   jsonb_build_object('p_student_id',87,'__scms_execution_scope',jsonb_build_object('class_name',5,'subject_id',null)),
    'high',now(),now()+interval '4 minutes',now(),null);
 
 CREATE OR REPLACE FUNCTION private.ai_test_execution_key(p_session_token text,p_confirmation_id text,p_action_digest text)
@@ -324,6 +328,12 @@ BEGIN
 
   DELETE FROM private.ai_test_permission_grants
    WHERE session_token='token-a' AND permission_key='students.edit';
+
+  v_result := public.rpc_ai_execution_authorize(
+    'token-a','delete_student','rpc_delete_student','students.edit',
+    'Grade 5',null,true,'confirm-malformed-scope',repeat('5',64),private.ai_test_execution_key('token-a','confirm-malformed-scope',repeat('5',64))
+  );
+  PERFORM private.assert_ai_auth_error(v_result,'confirmation_scope_invalid');
 
   v_result := public.rpc_ai_execution_authorize(
     'token-a','delete_student','rpc_delete_student','students.edit',
