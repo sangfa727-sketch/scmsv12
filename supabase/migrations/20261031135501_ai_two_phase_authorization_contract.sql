@@ -331,6 +331,79 @@ begin
     return jsonb_build_object('ok',false,'error','confirmation_scope_missing');
   end if;
 
+  if jsonb_typeof(v_execution_scope -> 'class_name') not in ('string','null')
+     or jsonb_typeof(v_execution_scope -> 'subject_id') not in ('number','string','null')
+     or (
+       v_execution_scope ->> 'subject_id' is not null
+       and v_execution_scope ->> 'subject_id' !~ '^-?[0-9]+
+    when v_execution_scope -> 'subject_id' is null
+      or v_execution_scope -> 'subject_id' = 'null'::jsonb then null
+    else (v_execution_scope ->> 'subject_id')::bigint
+  end;
+
+  if v_stored_class_name is distinct from nullif(trim(p_class_name),'')
+     or v_stored_subject_id is distinct from p_subject_id then
+    return jsonb_build_object('ok',false,'error','confirmation_scope_mismatch');
+  end if;
+
+  -- Re-check current permission at execution time; a revoked role/assignment blocks resume.
+  if not private.web_has_permission(
+    p_session_token,v_contract.permission_key,
+    nullif(trim(p_class_name),''),p_subject_id
+  ) then
+    return jsonb_build_object('ok',false,'error','permission_denied');
+  end if;
+
+  -- Atomically claim once; the deterministic key makes transport retries safe
+  -- while preventing the same confirmation from authorizing a different attempt.
+  if not v_authorization_replay then
+    update public.ai_confirmation_pending
+       set execution_authorized_at=now(),
+           execution_idempotency_key=trim(p_execution_idempotency_key)
+     where confirmation_id=v_confirmation.confirmation_id
+       and consumed_at is not null
+       and cancelled_at is null
+       and execution_authorized_at is null
+       and expires_at>now()
+     returning * into v_confirmation;
+
+    if not found then
+      return jsonb_build_object('ok',false,'error','confirmation_authorization_conflict');
+    end if;
+  end if;
+
+  return jsonb_build_object(
+    'ok',true,'authorized',true,
+    'action',v_contract.action,'rpc',v_contract.rpc,'risk',v_contract.risk,
+    'permission_key',v_contract.permission_key,'scope_type',v_contract.scope_type,
+    'classification',v_contract.classification,
+    'confirmation_required',v_contract.confirmation_required,
+    'execution_ready',true,
+    'confirmation_consumed',true,
+    'confirmation_id',v_confirmation.confirmation_id,
+    'action_digest',v_confirmation.action_digest,
+    'execution_idempotency_key',v_confirmation.execution_idempotency_key,
+    'execution_authorization_replayed',v_authorization_replay,
+    'execution_authorized_at',v_confirmation.execution_authorized_at,
+    'session_id',v_session_id,'teacher_id',v_sess.teacher_id,'school_id',v_sess.school_id
+  );
+exception when others then
+  return jsonb_build_object('ok',false,'error','execution_authorization_failed');
+end;
+$function$;
+
+revoke all on function public.rpc_ai_execution_authorize(text,text,text,text,text,bigint,boolean) from public,anon,authenticated;
+grant execute on function public.rpc_ai_execution_authorize(text,text,text,text,text,bigint,boolean) to anon,authenticated;
+
+revoke all on function public.rpc_ai_execution_authorize(text,text,text,text,text,bigint,boolean,text,text,text) from public,anon,authenticated;
+grant execute on function public.rpc_ai_execution_authorize(text,text,text,text,text,bigint,boolean,text,text,text) to anon,authenticated;
+
+notify pgrst, 'reload schema';
+
+     ) then
+    return jsonb_build_object('ok',false,'error','confirmation_scope_invalid');
+  end if;
+
   v_stored_class_name := nullif(trim(v_execution_scope ->> 'class_name'),'');
   v_stored_subject_id := case
     when v_execution_scope -> 'subject_id' is null
