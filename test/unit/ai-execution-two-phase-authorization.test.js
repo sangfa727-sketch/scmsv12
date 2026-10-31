@@ -45,6 +45,7 @@ test('execution scope is compared against the immutable stored confirmation payl
   assert.match(sql, /resolved_args -> '__scms_execution_scope'/);
   assert.match(sql, /v_stored_class_name is distinct from nullif\(trim\(p_class_name\),''\)/);
   assert.match(sql, /v_stored_subject_id is distinct from p_subject_id/);
+  assert.match(sql, /confirmation_scope_invalid/);
 });
 
 test('a consumed confirmation can claim execution authorization only once', () => {
