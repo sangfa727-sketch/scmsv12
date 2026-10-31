@@ -47,6 +47,14 @@ test('execution scope is compared against the immutable stored confirmation payl
   assert.match(sql, /v_stored_subject_id is distinct from p_subject_id/);
 });
 
+test('a consumed confirmation can claim execution authorization only once', () => {
+  assert.match(sql, /add column if not exists execution_authorized_at timestamptz/);
+  assert.match(sql, /v_confirmation\.execution_authorized_at is not null/);
+  assert.match(sql, /set execution_authorized_at=now\(\)/);
+  assert.match(sql, /'confirmation_already_authorized'/);
+  assert.match(sql, /'confirmation_authorization_conflict'/);
+});
+
 test('current permission is rechecked after consumed confirmation validation', () => {
   const confirmationLock = sql.indexOf('for update;');
   const permissionCheck = sql.lastIndexOf('if not private.web_has_permission(');
