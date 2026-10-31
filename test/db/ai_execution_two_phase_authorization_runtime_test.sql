@@ -155,6 +155,10 @@ INSERT INTO public.ai_confirmation_pending(
   ('confirm-permission-revoked',encode(extensions.digest('token-a','sha256'),'hex'),'teacher-a','school-a',repeat('3',64),
    'delete_student','rpc_delete_student',
    jsonb_build_object('p_student_id',85,'__scms_execution_scope',jsonb_build_object('class_name','Grade 5','subject_id',null)),
+   'high',now(),now()+interval '4 minutes',now(),null),
+  ('confirm-digest-check',encode(extensions.digest('token-a','sha256'),'hex'),'teacher-a','school-a',repeat('4',64),
+   'delete_student','rpc_delete_student',
+   jsonb_build_object('p_student_id',86,'__scms_execution_scope',jsonb_build_object('class_name','Grade 5','subject_id',null)),
    'high',now(),now()+interval '4 minutes',now(),null);
 
 CREATE OR REPLACE FUNCTION private.assert_ai_auth_error(p_result jsonb,p_expected text)
@@ -242,9 +246,15 @@ BEGIN
 
   v_result := public.rpc_ai_execution_authorize(
     'token-a','delete_student','rpc_delete_student','students.edit',
-    'Grade 5',null,true,'confirm-valid',repeat('b',64)
+    'Grade 5',null,true,'confirm-digest-check',repeat('5',64)
   );
-  PERFORM private.assert_ai_auth_error(v_result,'confirmation_already_authorized');
+  PERFORM private.assert_ai_auth_error(v_result,'confirmation_digest_mismatch');
+
+  v_result := public.rpc_ai_execution_authorize(
+    'token-a','delete_student','rpc_delete_student','students.edit',
+    'Grade 5',null,true,'confirm-valid',''
+  );
+  PERFORM private.assert_ai_auth_error(v_result,'confirmation_execution_proof_missing');
 
   v_result := public.rpc_ai_execution_authorize(
     'token-a','delete_student','rpc_delete_student','students.edit',
