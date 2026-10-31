@@ -273,6 +273,16 @@ BEGIN
     RAISE EXCEPTION 'same-key authorization replay must survive confirmation expiry: %',v_result;
   END IF;
 
+  DELETE FROM private.ai_test_permission_grants
+   WHERE session_token='token-a' AND permission_key='students.edit';
+  v_result := public.rpc_ai_execution_authorize(
+    'token-a','delete_student','rpc_delete_student','students.edit',
+    'Grade 5',null,true,'confirm-valid',v_digest,private.ai_test_execution_key('token-a','confirm-valid',v_digest)
+  );
+  PERFORM private.assert_ai_auth_error(v_result,'permission_denied');
+  INSERT INTO private.ai_test_permission_grants(session_token,permission_key,class_name,subject_id)
+  VALUES('token-a','students.edit','Grade 5',null);
+
   v_result := public.rpc_ai_execution_authorize(
     'token-a','delete_student','rpc_delete_student','students.edit',
     'Grade 5',null,true,'confirm-valid',v_digest,'different-execution-key'
@@ -290,6 +300,12 @@ BEGIN
     'Grade 5',null,true,'missing-id',v_digest,private.ai_test_execution_key('token-a','missing-id',v_digest)
   );
   PERFORM private.assert_ai_auth_error(v_result,'confirmation_not_found');
+
+  v_result := public.rpc_ai_execution_authorize(
+    'token-a','delete_student','rpc_delete_student','students.edit',
+    'Grade 5',null,true,'confirm-expired',repeat('e',64),private.ai_test_execution_key('token-a','confirm-expired',repeat('e',64))
+  );
+  PERFORM private.assert_ai_auth_error(v_result,'confirmation_expired');
 
   v_result := public.rpc_ai_execution_authorize(
     'token-a','delete_student','rpc_delete_student','students.edit',
