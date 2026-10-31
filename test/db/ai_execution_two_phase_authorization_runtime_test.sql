@@ -1,0 +1,336 @@
+\set ON_ERROR_STOP on
+BEGIN;
+
+CREATE SCHEMA IF NOT EXISTS private;
+CREATE SCHEMA IF NOT EXISTS extensions;
+CREATE EXTENSION IF NOT EXISTS pgcrypto WITH SCHEMA extensions;
+
+DO $roles$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='anon') THEN
+    CREATE ROLE anon NOLOGIN;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='authenticated') THEN
+    CREATE ROLE authenticated NOLOGIN;
+  END IF;
+END
+$roles$;
+
+CREATE TABLE public.teachers (
+  teacher_id text PRIMARY KEY,
+  school_id text NOT NULL,
+  role text NOT NULL,
+  status text NOT NULL DEFAULT 'active'
+);
+
+CREATE TABLE public.app_web_sessions (
+  session_token text PRIMARY KEY,
+  teacher_id text NOT NULL,
+  school_id text NOT NULL,
+  role text NOT NULL,
+  expires_at timestamptz NOT NULL
+);
+
+CREATE TABLE public.permission_definitions (
+  permission_key text PRIMARY KEY,
+  scope_type text NOT NULL,
+  is_active boolean NOT NULL DEFAULT true
+);
+
+CREATE TABLE private.ai_action_execution_registry (
+  action text PRIMARY KEY,
+  rpc text NOT NULL UNIQUE,
+  risk text NOT NULL,
+  confirmation_required boolean NOT NULL,
+  permission_key text,
+  scope_type text,
+  classification text,
+  active boolean NOT NULL DEFAULT true
+);
+
+CREATE TABLE public.ai_confirmation_pending (
+  confirmation_id text PRIMARY KEY,
+  session_id text NOT NULL,
+  teacher_id text NOT NULL,
+  school_id text NOT NULL,
+  action_digest text NOT NULL,
+  action text NOT NULL,
+  resolved_rpc text NOT NULL,
+  resolved_args jsonb NOT NULL,
+  risk_class text NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  expires_at timestamptz NOT NULL,
+  consumed_at timestamptz,
+  cancelled_at timestamptz
+);
+
+CREATE TABLE private.ai_test_permission_grants (
+  session_token text NOT NULL,
+  permission_key text NOT NULL,
+  class_name text,
+  subject_id bigint
+);
+
+CREATE OR REPLACE FUNCTION private.web_has_permission(
+  p_session_token text,
+  p_permission_key text,
+  p_class_name text,
+  p_subject_id bigint
+) RETURNS boolean
+LANGUAGE sql
+STABLE
+SET search_path = public, private, pg_temp
+AS $function$
+  SELECT EXISTS (
+    SELECT 1
+      FROM private.ai_test_permission_grants g
+     WHERE g.session_token=p_session_token
+       AND g.permission_key=p_permission_key
+       AND g.class_name IS NOT DISTINCT FROM p_class_name
+       AND g.subject_id IS NOT DISTINCT FROM p_subject_id
+  );
+$function$;
+
+\ir ../../supabase/migrations/20261031135501_ai_two_phase_authorization_contract.sql
+
+INSERT INTO public.teachers(teacher_id,school_id,role,status) VALUES
+  ('teacher-a','school-a','teacher','active'),
+  ('teacher-b','school-b','teacher','active');
+
+INSERT INTO public.app_web_sessions(session_token,teacher_id,school_id,role,expires_at) VALUES
+  ('token-a','teacher-a','school-a','teacher',now()+interval '1 day'),
+  ('token-b','teacher-b','school-b','teacher',now()+interval '1 day');
+
+INSERT INTO public.permission_definitions(permission_key,scope_type,is_active) VALUES
+  ('students.edit','class',true),
+  ('students.view','global',true);
+
+INSERT INTO private.ai_action_execution_registry
+  (action,rpc,risk,confirmation_required,permission_key,scope_type,classification,active)
+VALUES
+  ('delete_student','rpc_delete_student','high',true,'students.edit','class',null,true),
+  ('get_students','rpc_get_students','read',false,'students.view','global',null,true);
+
+INSERT INTO private.ai_test_permission_grants(session_token,permission_key,class_name,subject_id) VALUES
+  ('token-a','students.edit','Grade 5',null),
+  ('token-a','students.view',null,null),
+  ('token-b','students.edit','Grade 5',null);
+
+INSERT INTO public.ai_confirmation_pending(
+  confirmation_id,session_id,teacher_id,school_id,action_digest,action,
+  resolved_rpc,resolved_args,risk_class,created_at,expires_at,consumed_at,cancelled_at
+) VALUES
+  ('confirm-valid',encode(extensions.digest('token-a','sha256'),'hex'),'teacher-a','school-a',repeat('a',64),
+   'delete_student','rpc_delete_student',
+   jsonb_build_object('p_student_id',77,'__scms_execution_scope',jsonb_build_object('class_name','Grade 5','subject_id',null)),
+   'high',now(),now()+interval '4 minutes',now(),null),
+  ('confirm-cross-school',encode(extensions.digest('token-b','sha256'),'hex'),'teacher-b','school-b',repeat('b',64),
+   'delete_student','rpc_delete_student',
+   jsonb_build_object('p_student_id',78,'__scms_execution_scope',jsonb_build_object('class_name','Grade 5','subject_id',null)),
+   'high',now(),now()+interval '4 minutes',now(),null),
+  ('confirm-pending',encode(extensions.digest('token-a','sha256'),'hex'),'teacher-a','school-a',repeat('c',64),
+   'delete_student','rpc_delete_student',
+   jsonb_build_object('p_student_id',79,'__scms_execution_scope',jsonb_build_object('class_name','Grade 5','subject_id',null)),
+   'high',now(),now()+interval '4 minutes',null,null),
+  ('confirm-cancelled',encode(extensions.digest('token-a','sha256'),'hex'),'teacher-a','school-a',repeat('d',64),
+   'delete_student','rpc_delete_student',
+   jsonb_build_object('p_student_id',80,'__scms_execution_scope',jsonb_build_object('class_name','Grade 5','subject_id',null)),
+   'high',now(),now()+interval '4 minutes',null,now()),
+  ('confirm-expired',encode(extensions.digest('token-a','sha256'),'hex'),'teacher-a','school-a',repeat('e',64),
+   'delete_student','rpc_delete_student',
+   jsonb_build_object('p_student_id',81,'__scms_execution_scope',jsonb_build_object('class_name','Grade 5','subject_id',null)),
+   'high',now()-interval '2 minutes',now()-interval '1 second',now()-interval '2 minutes',null),
+  ('confirm-action-mismatch',encode(extensions.digest('token-a','sha256'),'hex'),'teacher-a','school-a',repeat('f',64),
+   'update_student','rpc_update_student',
+   jsonb_build_object('p_student_id',82,'__scms_execution_scope',jsonb_build_object('class_name','Grade 5','subject_id',null)),
+   'high',now(),now()+interval '4 minutes',now(),null),
+  ('confirm-risk-mismatch',encode(extensions.digest('token-a','sha256'),'hex'),'teacher-a','school-a',repeat('1',64),
+   'delete_student','rpc_delete_student',
+   jsonb_build_object('p_student_id',83,'__scms_execution_scope',jsonb_build_object('class_name','Grade 5','subject_id',null)),
+   'medium',now(),now()+interval '4 minutes',now(),null),
+  ('confirm-scope-mismatch',encode(extensions.digest('token-a','sha256'),'hex'),'teacher-a','school-a',repeat('2',64),
+   'delete_student','rpc_delete_student',
+   jsonb_build_object('p_student_id',84,'__scms_execution_scope',jsonb_build_object('class_name','Grade 6','subject_id',null)),
+   'high',now(),now()+interval '4 minutes',now(),null),
+  ('confirm-permission-revoked',encode(extensions.digest('token-a','sha256'),'hex'),'teacher-a','school-a',repeat('3',64),
+   'delete_student','rpc_delete_student',
+   jsonb_build_object('p_student_id',85,'__scms_execution_scope',jsonb_build_object('class_name','Grade 5','subject_id',null)),
+   'high',now(),now()+interval '4 minutes',now(),null);
+
+CREATE OR REPLACE FUNCTION private.assert_ai_auth_error(p_result jsonb,p_expected text)
+RETURNS void LANGUAGE plpgsql AS $function$
+BEGIN
+  IF p_result->>'error' IS DISTINCT FROM p_expected THEN
+    RAISE EXCEPTION 'Expected error %, received %',p_expected,p_result;
+  END IF;
+END;
+$function$;
+
+DO $preflight$
+DECLARE
+  v_result jsonb;
+BEGIN
+  DELETE FROM private.ai_test_permission_grants
+   WHERE session_token='token-a' AND permission_key='students.edit';
+
+  v_result := public.rpc_ai_execution_authorize(
+    'token-a','delete_student','rpc_delete_student','students.edit','Grade 5',null,false
+  );
+  PERFORM private.assert_ai_auth_error(v_result,'permission_denied');
+
+  INSERT INTO private.ai_test_permission_grants(session_token,permission_key,class_name,subject_id)
+  VALUES('token-a','students.edit','Grade 5',null);
+
+  v_result := public.rpc_ai_execution_authorize(
+    'token-a','delete_student','rpc_delete_student','students.edit','Grade 5',null,false
+  );
+  IF v_result->>'ok' IS DISTINCT FROM 'true'
+     OR v_result->>'authorized' IS DISTINCT FROM 'true'
+     OR v_result->>'confirmation_required' IS DISTINCT FROM 'true'
+     OR v_result->>'execution_ready' IS DISTINCT FROM 'false'
+     OR v_result->>'permission_key' IS DISTINCT FROM 'students.edit'
+     OR v_result->>'scope_type' IS DISTINCT FROM 'class' THEN
+    RAISE EXCEPTION 'Preflight contract mismatch: %',v_result;
+  END IF;
+
+  v_result := public.rpc_ai_execution_authorize(
+    'token-a','delete_student','rpc_delete_student','students.edit','Grade 5',null,true
+  );
+  PERFORM private.assert_ai_auth_error(v_result,'confirmation_proof_required');
+
+  v_result := public.rpc_ai_execution_authorize(
+    'token-a','get_students','rpc_get_students','students.view',null,null,false
+  );
+  IF v_result->>'ok' IS DISTINCT FROM 'true'
+     OR v_result->>'execution_ready' IS DISTINCT FROM 'true'
+     OR v_result->>'confirmation_required' IS DISTINCT FROM 'false' THEN
+    RAISE EXCEPTION 'Non-confirmation action should be execution-ready: %',v_result;
+  END IF;
+END
+$preflight$;
+
+DO $execution$
+DECLARE
+  v_result jsonb;
+  v_digest text := repeat('a',64);
+BEGIN
+  v_result := public.rpc_ai_execution_authorize(
+    'token-a','delete_student','rpc_delete_student','students.edit',
+    'Grade 5',null,true,'confirm-valid',v_digest
+  );
+  IF v_result->>'ok' IS DISTINCT FROM 'true'
+     OR v_result->>'authorized' IS DISTINCT FROM 'true'
+     OR v_result->>'execution_ready' IS DISTINCT FROM 'true'
+     OR v_result->>'confirmation_consumed' IS DISTINCT FROM 'true'
+     OR v_result->>'confirmation_id' IS DISTINCT FROM 'confirm-valid'
+     OR v_result->>'action_digest' IS DISTINCT FROM v_digest
+     OR v_result->>'execution_authorized_at' IS NULL THEN
+    RAISE EXCEPTION 'Execution authorization contract mismatch: %',v_result;
+  END IF;
+
+  v_result := public.rpc_ai_execution_authorize(
+    'token-a','delete_student','rpc_delete_student','students.edit',
+    'Grade 5',null,true,'confirm-valid',v_digest
+  );
+  PERFORM private.assert_ai_auth_error(v_result,'confirmation_already_authorized');
+
+  v_result := public.rpc_ai_execution_authorize(
+    'token-a','delete_student','rpc_delete_student','students.edit',
+    'Grade 5',null,true,'missing-id',v_digest
+  );
+  PERFORM private.assert_ai_auth_error(v_result,'confirmation_not_found');
+
+  v_result := public.rpc_ai_execution_authorize(
+    'token-a','delete_student','rpc_delete_student','students.edit',
+    'Grade 5',null,true,'confirm-valid',repeat('b',64)
+  );
+  PERFORM private.assert_ai_auth_error(v_result,'confirmation_already_authorized');
+
+  v_result := public.rpc_ai_execution_authorize(
+    'token-a','delete_student','rpc_delete_student','students.edit',
+    'Grade 5',null,true,'confirm-cross-school',repeat('b',64)
+  );
+  PERFORM private.assert_ai_auth_error(v_result,'confirmation_scope_mismatch');
+
+  v_result := public.rpc_ai_execution_authorize(
+    'token-a','delete_student','rpc_delete_student','students.edit',
+    'Grade 5',null,true,'confirm-pending',repeat('c',64)
+  );
+  PERFORM private.assert_ai_auth_error(v_result,'confirmation_not_consumed');
+
+  v_result := public.rpc_ai_execution_authorize(
+    'token-a','delete_student','rpc_delete_student','students.edit',
+    'Grade 5',null,true,'confirm-cancelled',repeat('d',64)
+  );
+  PERFORM private.assert_ai_auth_error(v_result,'confirmation_cancelled');
+
+  v_result := public.rpc_ai_execution_authorize(
+    'token-a','delete_student','rpc_delete_student','students.edit',
+    'Grade 5',null,true,'confirm-expired',repeat('e',64)
+  );
+  PERFORM private.assert_ai_auth_error(v_result,'confirmation_expired');
+
+  v_result := public.rpc_ai_execution_authorize(
+    'token-a','delete_student','rpc_delete_student','students.edit',
+    'Grade 5',null,true,'confirm-action-mismatch',repeat('f',64)
+  );
+  PERFORM private.assert_ai_auth_error(v_result,'confirmation_action_mismatch');
+
+  v_result := public.rpc_ai_execution_authorize(
+    'token-a','delete_student','rpc_delete_student','students.edit',
+    'Grade 5',null,true,'confirm-risk-mismatch',repeat('1',64)
+  );
+  PERFORM private.assert_ai_auth_error(v_result,'confirmation_risk_changed');
+
+  v_result := public.rpc_ai_execution_authorize(
+    'token-a','delete_student','rpc_delete_student','students.edit',
+    'Grade 5',null,true,'confirm-scope-mismatch',repeat('2',64)
+  );
+  PERFORM private.assert_ai_auth_error(v_result,'confirmation_scope_mismatch');
+
+  DELETE FROM private.ai_test_permission_grants
+   WHERE session_token='token-a' AND permission_key='students.edit';
+
+  v_result := public.rpc_ai_execution_authorize(
+    'token-a','delete_student','rpc_delete_student','students.edit',
+    'Grade 5',null,true,'confirm-permission-revoked',repeat('3',64)
+  );
+  PERFORM private.assert_ai_auth_error(v_result,'permission_denied');
+
+  v_result := public.rpc_ai_execution_authorize(
+    'token-a','delete_student','rpc_delete_student','students.edit',
+    'Grade 5',null,true,'confirm-valid','not-a-digest'
+  );
+  PERFORM private.assert_ai_auth_error(v_result,'confirmation_execution_proof_missing');
+END
+$execution$;
+
+DO $overload$
+DECLARE
+  v_count integer;
+  v_defaults integer;
+BEGIN
+  SELECT count(*) INTO v_count
+    FROM pg_proc p
+    JOIN pg_namespace n ON n.oid=p.pronamespace
+   WHERE n.nspname='public'
+     AND p.proname='rpc_ai_execution_authorize'
+     AND p.pronargs IN (7,9);
+  IF v_count <> 2 THEN
+    RAISE EXCEPTION 'Expected exactly two authorization overloads, found %',v_count;
+  END IF;
+
+  SELECT pronargdefaults INTO v_defaults
+    FROM pg_proc p
+    JOIN pg_namespace n ON n.oid=p.pronamespace
+   WHERE n.nspname='public'
+     AND p.proname='rpc_ai_execution_authorize'
+     AND p.pronargs=9;
+  IF v_defaults <> 0 THEN
+    RAISE EXCEPTION 'Execution overload must not have default arguments; found %',v_defaults;
+  END IF;
+END
+$overload$;
+
+SELECT 'PASS: two-phase AI authorization, permission order, proof binding, one-time claim, scope and tenant isolation' AS result;
+ROLLBACK;
