@@ -311,9 +311,11 @@ begin
     if v_confirmation.execution_idempotency_key is distinct from trim(p_execution_idempotency_key) then
       return jsonb_build_object('ok',false,'error','confirmation_already_authorized');
     end if;
+    -- Once authorization was claimed before expiry, the same key may safely replay
+    -- even if the original confirmation expires while the caller retries transport.
     v_authorization_replay := true;
-  end if;
-  if v_confirmation.expires_at <= now() then
+  elsif v_confirmation.expires_at <= now() then
+    -- Expiry blocks only the first authorization claim.
     return jsonb_build_object('ok',false,'error','confirmation_expired');
   end if;
   if v_confirmation.action_digest <> trim(p_action_digest) then

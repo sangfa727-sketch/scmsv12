@@ -260,6 +260,19 @@ BEGIN
     RAISE EXCEPTION 'same execution attempt must be safely replayable: %',v_result;
   END IF;
 
+  UPDATE public.ai_confirmation_pending
+     SET expires_at=now()-interval '1 second'
+   WHERE confirmation_id='confirm-valid';
+
+  v_result := public.rpc_ai_execution_authorize(
+    'token-a','delete_student','rpc_delete_student','students.edit',
+    'Grade 5',null,true,'confirm-valid',v_digest,private.ai_test_execution_key('token-a','confirm-valid',v_digest)
+  );
+  IF v_result->>'ok' IS DISTINCT FROM 'true'
+     OR v_result->>'execution_authorization_replayed' IS DISTINCT FROM 'true' THEN
+    RAISE EXCEPTION 'same-key authorization replay must survive confirmation expiry: %',v_result;
+  END IF;
+
   v_result := public.rpc_ai_execution_authorize(
     'token-a','delete_student','rpc_delete_student','students.edit',
     'Grade 5',null,true,'confirm-valid',v_digest,'different-execution-key'

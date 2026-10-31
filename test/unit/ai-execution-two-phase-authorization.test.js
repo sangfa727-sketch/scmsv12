@@ -65,6 +65,10 @@ test('execution authorization retry is bound to one deterministic idempotency ke
   assert.match(sql, /rpc_ai_execution_authorize\(text,text,text,text,text,bigint,boolean,text,text,text\)/);
 });
 
+test('same-key authorization replay is not blocked by confirmation expiry', () => {
+  assert.match(sql, /if v_confirmation\.execution_authorized_at is not null then[\s\S]*?v_authorization_replay := true;[\s\S]*?elsif v_confirmation\.expires_at <= now\(\) then/);
+});
+
 test('current permission is rechecked after consumed confirmation validation', () => {
   const confirmationLock = sql.indexOf('for update;');
   const permissionCheck = sql.lastIndexOf('if not private.web_has_permission(');
