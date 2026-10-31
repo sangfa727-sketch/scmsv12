@@ -283,11 +283,11 @@ begin
     return jsonb_build_object('ok',false,'error','confirmation_scope_mismatch');
   end if;
 
-  if v_confirmation.consumed_at is null then
-    return jsonb_build_object('ok',false,'error','confirmation_not_consumed');
-  end if;
   if v_confirmation.cancelled_at is not null then
     return jsonb_build_object('ok',false,'error','confirmation_cancelled');
+  end if;
+  if v_confirmation.consumed_at is null then
+    return jsonb_build_object('ok',false,'error','confirmation_not_consumed');
   end if;
   if v_confirmation.expires_at <= now() then
     return jsonb_build_object('ok',false,'error','confirmation_expired');
