@@ -9,6 +9,10 @@
 --     by the exact request shape without an ambiguous overload.
 --   * A caller-supplied p_confirmed boolean alone can never authorize execution.
 
+-- A consumed confirmation may authorize at most one execution attempt.
+alter table public.ai_confirmation_pending
+  add column if not exists execution_authorized_at timestamptz;
+
 create or replace function public.rpc_ai_execution_authorize(
   p_session_token text,
   p_action text,
@@ -289,6 +293,9 @@ begin
   if v_confirmation.consumed_at is null then
     return jsonb_build_object('ok',false,'error','confirmation_not_consumed');
   end if;
+  if v_confirmation.execution_authorized_at is not null then
+    return jsonb_build_object('ok',false,'error','confirmation_already_authorized');
+  end if;
   if v_confirmation.expires_at <= now() then
     return jsonb_build_object('ok',false,'error','confirmation_expired');
   end if;
@@ -330,6 +337,20 @@ begin
     return jsonb_build_object('ok',false,'error','permission_denied');
   end if;
 
+  -- Atomically claim the one-time execution authorization after every binding passed.
+  update public.ai_confirmation_pending
+     set execution_authorized_at=now()
+   where confirmation_id=v_confirmation.confirmation_id
+     and consumed_at is not null
+     and cancelled_at is null
+     and execution_authorized_at is null
+     and expires_at>now()
+   returning * into v_confirmation;
+
+  if not found then
+    return jsonb_build_object('ok',false,'error','confirmation_authorization_conflict');
+  end if;
+
   return jsonb_build_object(
     'ok',true,'authorized',true,
     'action',v_contract.action,'rpc',v_contract.rpc,'risk',v_contract.risk,
@@ -340,6 +361,7 @@ begin
     'confirmation_consumed',true,
     'confirmation_id',v_confirmation.confirmation_id,
     'action_digest',v_confirmation.action_digest,
+    'execution_authorized_at',v_confirmation.execution_authorized_at,
     'session_id',v_session_id,'teacher_id',v_sess.teacher_id,'school_id',v_sess.school_id
   );
 exception when others then
