@@ -21,7 +21,7 @@ test('preflight checks permission before returning confirmation-required phase',
 });
 
 test('execution overload requires proof fields with no defaults', () => {
-  assert.match(sql, /p_confirmed boolean,\s*p_confirmation_id text,\s*p_action_digest text\s*\) returns jsonb/);
+  assert.match(sql, /p_confirmed boolean,\s*p_confirmation_id text,\s*p_action_digest text,\s*p_execution_idempotency_key text\s*\) returns jsonb/);
   assert.match(sql, /p_action_digest !~ '\^\[a-fA-F0-9\]\{64\}\$'/);
   assert.match(sql, /'confirmation_execution_proof_missing'/);
 });
@@ -55,6 +55,15 @@ test('a consumed confirmation can claim execution authorization only once', () =
   assert.match(sql, /'confirmation_authorization_conflict'/);
 });
 
+test('execution authorization retry is bound to one deterministic idempotency key', () => {
+  assert.match(sql, /add column if not exists execution_idempotency_key text/);
+  assert.match(sql, /v_expected_execution_key := 'ai_confirm_'/);
+  assert.match(sql, /execution_idempotency_binding_mismatch/);
+  assert.match(sql, /v_confirmation\.execution_idempotency_key is distinct from trim\(p_execution_idempotency_key\)/);
+  assert.match(sql, /execution_authorization_replayed/);
+  assert.match(sql, /rpc_ai_execution_authorize\(text,text,text,text,text,bigint,boolean,text,text,text\)/);
+});
+
 test('current permission is rechecked after consumed confirmation validation', () => {
   const confirmationLock = sql.indexOf('for update;');
   const permissionCheck = sql.lastIndexOf('if not private.web_has_permission(');
@@ -65,8 +74,8 @@ test('current permission is rechecked after consumed confirmation validation', (
 
 test('PostgREST overloads are explicit and privileges remain restricted', () => {
   assert.match(sql, /rpc_ai_execution_authorize\(text,text,text,text,text,bigint,boolean\)/);
-  assert.match(sql, /rpc_ai_execution_authorize\(text,text,text,text,text,bigint,boolean,text,text\)/);
-  assert.match(sql, /revoke all on function public\.rpc_ai_execution_authorize\(text,text,text,text,text,bigint,boolean,text,text\) from public,anon,authenticated/);
-  assert.match(sql, /grant execute on function public\.rpc_ai_execution_authorize\(text,text,text,text,text,bigint,boolean,text,text\) to anon,authenticated/);
+  assert.match(sql, /rpc_ai_execution_authorize\(text,text,text,text,text,bigint,boolean,text,text,text\)/);
+  assert.match(sql, /revoke all on function public\.rpc_ai_execution_authorize\(text,text,text,text,text,bigint,boolean,text,text,text\) from public,anon,authenticated/);
+  assert.match(sql, /grant execute on function public\.rpc_ai_execution_authorize\(text,text,text,text,text,bigint,boolean,text,text,text\) to anon,authenticated/);
   assert.match(sql, /notify pgrst, 'reload schema'/);
 });
