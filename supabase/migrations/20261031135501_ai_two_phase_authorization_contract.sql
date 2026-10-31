@@ -340,10 +340,7 @@ begin
        v_execution_scope ->> 'subject_id' is not null
        and v_execution_scope ->> 'subject_id' !~ '^-?[0-9]+$'
      )
-     or (
-       v_execution_scope ->> 'subject_id' is not null
-       and v_execution_scope ->> 'subject_id'::text = ''
-     ) then
+     then
     return jsonb_build_object('ok',false,'error','confirmation_scope_invalid');
   end if;
 
