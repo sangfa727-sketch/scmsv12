@@ -185,8 +185,12 @@ begin
      or nullif(trim(p_permission_key),'') is null
      or nullif(trim(p_confirmation_id),'') is null
      or nullif(trim(p_action_digest),'') is null
-     or p_action_digest !~ '^[a-fA-F0-9]{64} jsonb_build_object('ok',false,'error','confirmation_execution_proof_missing');
+     or p_action_digest !~ '^[a-fA-F0-9]{64}$'
+     or nullif(trim(p_execution_idempotency_key),'') is null
+     or p_confirmed is not true then
+    return jsonb_build_object('ok',false,'error','confirmation_execution_proof_missing');
   end if;
+
 
   select s.teacher_id,s.school_id,s.role
     into v_sess
@@ -334,7 +338,18 @@ begin
      or jsonb_typeof(v_execution_scope -> 'subject_id') not in ('number','string','null')
      or (
        v_execution_scope ->> 'subject_id' is not null
-       and v_execution_scope ->> 'subject_id' !~ '^-?[0-9]+ v_execution_scope -> 'subject_id' is null
+       and v_execution_scope ->> 'subject_id' !~ '^-?[0-9]+$'
+     )
+     or (
+       v_execution_scope ->> 'subject_id' is not null
+       and v_execution_scope ->> 'subject_id'::text = ''
+     ) then
+    return jsonb_build_object('ok',false,'error','confirmation_scope_invalid');
+  end if;
+
+  v_stored_class_name := nullif(trim(v_execution_scope ->> 'class_name'),'');
+  v_stored_subject_id := case
+    when v_execution_scope -> 'subject_id' is null
       or v_execution_scope -> 'subject_id' = 'null'::jsonb then null
     else (v_execution_scope ->> 'subject_id')::bigint
   end;
