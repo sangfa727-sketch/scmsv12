@@ -264,7 +264,7 @@ BEGIN
 
   v_result := public.rpc_ai_execution_authorize(
     'token-a','delete_student','rpc_delete_student','students.edit',
-    'Grade 5',null,true,'missing-id',v_digest
+    'Grade 5',null,true,'missing-id',v_digest,private.ai_test_execution_key('token-a','missing-id',v_digest)
   );
   PERFORM private.assert_ai_auth_error(v_result,'confirmation_not_found');
 
