@@ -7,6 +7,13 @@ const sql = fs.readFileSync(
   'utf8'
 );
 
+test('migration contains one clean preflight and execution overload without duplicated SQL fragments', () => {
+  assert.equal((sql.match(/create or replace function public\\.rpc_ai_execution_authorize\\(/g) || []).length, 2);
+  assert.equal((sql.match(/notify pgrst, 'reload schema';/g) || []).length, 1);
+  assert.ok(sql.trimEnd().endsWith("notify pgrst, 'reload schema';"));
+  assert.ok(!sql.includes('^-[0-9]+'));
+});
+
 test('preflight remains the exact seven-argument compatibility signature', () => {
   assert.match(sql, /rpc_ai_execution_authorize\(\s*p_session_token text,\s*p_action text,\s*p_rpc text,\s*p_permission_key text,\s*p_class_name text default null,\s*p_subject_id bigint default null,\s*p_confirmed boolean default false\s*\)/);
   assert.match(sql, /p_confirmed is true[\s\S]*?'confirmation_proof_required'/);
