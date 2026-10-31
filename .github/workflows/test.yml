@@ -7,7 +7,7 @@ concurrency:
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'draft/ai-two-phase-authorization-contract']
   pull_request:
   workflow_dispatch: {}
   schedule:
