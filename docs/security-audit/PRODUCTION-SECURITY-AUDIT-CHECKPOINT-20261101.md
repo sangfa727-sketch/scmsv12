@@ -220,3 +220,17 @@ Live catalog query returned 34 `rpc_chat_%` signatures:
 - Exact definitions now inspected across the major direct, grade, group, department, announcement, inquiry and recipient paths. This is broader than the prior checkpoint but still requires a final function-by-function reconciliation against all 34 inventory rows and exact grants/overloads.
 - Runtime School A ↔ School B tests, non-member IDOR tests, stale role/session tests and first-login gate tests remain NOT TESTED.
 - Do not mark Chat production security PASS.
+
+
+### Additional exact Chat review — grade and direct conversation paths
+- `rpc_chat_admin_grade_targets`: requires admin/super_admin; active session, school and role parity; returns active student grades only for session school.
+- `rpc_chat_direct_conversations`: requires session parity; lists only conversations where caller is a member, peer member is in same school, peer teacher is active and conversation/message rows match session school.
+- `rpc_chat_grade_list`: validates session parity; grades and unread counts are session-school scoped; non-admin access limited to grades represented by classes with caller's active class assignments.
+- `rpc_chat_grade_open`: validates session parity; requires grade to exist in caller's school and be within caller's active class assignments unless admin; messages are same-school and grade-scoped; limit clamped to 1–100.
+- `rpc_chat_grade_send`: same grade authorization as open; inserts sender identity and school from session, not caller-supplied identity.
+- `rpc_chat_grade_mark_read`: same grade authorization; read-state upsert uses session school and teacher identity.
+- Exact source review corrected an aggregate heuristic: `rpc_chat_grade_targets` and `rpc_chat_recipient_preview` both do enforce school and role parity; the earlier text-pattern scan missed alias/order variants.
+
+### Functional contract candidate
+- `rpc_chat_inquiry_update` always assigns `assigned_teacher_id=p_assigned_teacher_id`. If clients omit this optional argument while only changing status, an existing assignee is cleared. Before changing code, inspect frontend callers and decide whether NULL means “clear assignment” or “leave unchanged”; if both are needed, use an explicit clear flag or distinguish omitted vs explicit NULL.
+- `rpc_chat_group_create` allows any active teacher to create a PROJECT/EVENT group and invite active same-school teachers; no admin/permission gate appears in the exact definition. This may be intended collaboration behavior. Confirm product policy and test that only same-school active teachers can be added.
