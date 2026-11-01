@@ -289,3 +289,27 @@ Read-only index inspection of `teacher_id_cards` found primary key on card_id, u
 
 ### Admin lifecycle status
 These three previously outstanding direct-session Admin functions now have exact static review. They enforce same-school target and role hierarchy in source. First-login password gate remains absent in their definitions; runtime tests and central gate design remain pending.
+
+
+## Follow-up checkpoint — 2026-11-01 (Telegram teacher-link lifecycle)
+
+### Exact definitions inspected
+- `rpc_telegram_connect_start`: checks only that an `app_web_sessions` row exists and is unexpired; it does not join `teachers` to verify active status or session-school/role parity. It creates a 16-byte random hex token in `app_sessions` with status `pending_connect`, but no explicit expiry is stored for that pending token.
+- `rpc_telegram_connect_finish`: checks only session token expiry, then selects `telegram_id,status` from `app_sessions` by connect token. It requires a non-null Telegram ID but does not require `status='pending_connect'`, does not validate token age, does not consume/delete the connect token, and does not join the teacher to validate active status or school/role parity. It prevents linking a Telegram ID already linked to a different teacher, then updates `teachers.telegram_id` by teacher_id only.
+- `rpc_telegram_disconnect`: checks only session token expiry and updates `teachers.telegram_id=NULL` by teacher_id; no active-teacher or session-school/role parity check.
+- `app_sessions` columns include token, telegram_id, teacher_id, teacher_name, school_id, status, created_at, linked_at and last_seen_at. Indexes include token PK and (token,status); no explicit expiry column or one-time-consumption marker was found in the inspected table definition.
+
+### Static security findings
+1. All three RPCs lack the same teacher-active + session-school/role parity validation used by other teacher web RPCs. A still-unexpired stale/mismatched session can reach Telegram link/unlink operations according to the source.
+2. `rpc_telegram_connect_finish` does not bind the supplied token to the expected `pending_connect` status, does not enforce age/expiry, and does not consume it. This creates a token lifecycle/replay candidate. No exploit has been reproduced.
+3. `rpc_telegram_connect_start` can create pending tokens without an explicit expiry field; retention/cleanup behavior needs review.
+4. Teacher target update is by teacher_id only; add explicit `school_id=v_sess.school_id` after validating the session-teacher binding as defense in depth.
+
+### Required remediation design (not implemented)
+- Validate session + teacher active + exact school/role parity in all three functions.
+- In finish, require token row status exactly `pending_connect`, non-null telegram_id, unexpired created_at window, and atomically consume the token (status transition / delete / consumed_at) in the same transaction as linking.
+- Prevent race/replay with row lock and a conditional UPDATE ... WHERE status='pending_connect' RETURNING; require exactly one row.
+- Define pending-connect TTL and cleanup policy; do not overload normal `linked` app_sessions tokens as connect proofs.
+- Verify bot workflow writes the expected pending_connect status and that parent/teacher Telegram flows remain isolated.
+
+Status: **CONFIRMED-STATIC CONTROL GAPS / TOKEN REPLAY CANDIDATE / RUNTIME NOT TESTED / NO LIVE CHANGE**.
