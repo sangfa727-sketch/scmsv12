@@ -333,3 +333,21 @@ Both invoke `private.revoke_web_sessions_on_teacher_identity_change()`, which ex
 - Direct school/role parity checks are still absent in `rpc_get_monthly_summary`, `rpc_set_school_logo`, and `rpc_set_school_cover`; record as defense-in-depth hardening candidates, not confirmed exploitable cross-tenant vulnerabilities while the identity-change trigger is active.
 - Runtime tests should prove a teacher role/school/status change invalidates all existing web sessions before those RPCs can be called.
 - No runtime test or code change performed.
+
+
+## Follow-up checkpoint — 2026-11-01 (legacy staff chat and UI preference RPCs)
+
+### Exact legacy chat definitions
+- `rpc_get_chat_messages`: validates session expiry, active teacher and exact session-school/role parity; returns up to 200 most recent `chat_messages` rows for the session school and fixed `staff` channel. It does not check an explicit communication permission or per-user membership.
+- `rpc_send_chat_message`: validates session expiry, active teacher and exact session-school/role parity; accepts only fixed `staff` channel and non-empty text up to 4,000 chars; writes teacher identity and school from the session. It does not check an explicit communication permission.
+- Repository source confirms the current Staff Chat UI calls both endpoints: `js/02L_api_chat.js` wraps them, and `js/16_chat.js` loads and sends the `staff` channel through those wrappers. These are live UI paths, not dead legacy functions.
+- `permission_definitions` has `communication.view` and `communication.send` (class scope); default role_permissions allow both for the standard teacher/staff roles. The legacy staff channel appears to be school-wide by design, but the RPCs do not evaluate teacher-specific overrides. Product policy must explicitly decide whether staff chat is universally available to all active staff or should honor permission overrides. Do not label this a confirmed bypass until that policy and scope contract are established.
+- Runtime abuse/rate-limit tests for message flooding and large history reads have not been run.
+
+### UI preference endpoint
+- `rpc_set_my_ui_prefs` validates expiry and active teacher, then updates only the current session teacher's own `ui_prefs`; it does not compare session school/role parity. This is a self-preference operation, so no cross-tenant data mutation was identified from the inspected definition. Identity-change trigger revocation remains relevant defense in depth.
+
+### Frontend contract note
+- `js/02L_api_chat.js` sends `p_assigned_teacher_id: assignedTeacherId||null` from `updateInquiryTicket`. Combined with `rpc_chat_inquiry_update` assigning that parameter unconditionally, a status-only frontend update clears an existing assignee. This confirms the earlier functional candidate at the current main source snapshot; fix requires a deliberate API contract change and tests, not an ad hoc DB edit.
+
+Status: LEGACY STAFF CHANNEL STATIC REVIEW COMPLETE / ACCESS POLICY CONFIRMATION AND RATE-LIMIT TESTS PENDING / UI ASSIGNEE-CLEARING REGRESSION CANDIDATE CONFIRMED BY SOURCE CONTRACT.
