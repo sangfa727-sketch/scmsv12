@@ -434,5 +434,93 @@ BEGIN
 END
 $overload$;
 
-SELECT 'PASS: two-phase AI authorization, permission order, proof binding, one-time claim, scope and tenant isolation' AS result;
-ROLLBACK;
+-- Commit fixtures so independent PostgreSQL sessions can contend on the same row.
+COMMIT;
+
+CREATE EXTENSION IF NOT EXISTS dblink;
+
+INSERT INTO public.ai_confirmation_pending(
+  confirmation_id,session_id,teacher_id,school_id,action_digest,action,
+  resolved_rpc,resolved_args,risk_class,created_at,expires_at,consumed_at,cancelled_at
+) VALUES (
+  'confirm-concurrent',encode(extensions.digest('token-a','sha256'),'hex'),'teacher-a','school-a',repeat('6',64),
+  'delete_student','rpc_delete_student',
+  jsonb_build_object('p_student_id',88,'__scms_execution_scope',jsonb_build_object('class_name','Grade 5','subject_id',null)),
+  'high',now(),now()+interval '4 minutes',now(),null
+);
+
+CREATE OR REPLACE FUNCTION private.ai_test_authorize_and_pause()
+RETURNS jsonb
+LANGUAGE plpgsql
+AS $function$
+DECLARE
+  v_digest text := repeat('6',64);
+  v_result jsonb;
+BEGIN
+  v_result := public.rpc_ai_execution_authorize(
+    'token-a','delete_student','rpc_delete_student','students.edit',
+    'Grade 5',null,true,'confirm-concurrent',v_digest,
+    private.ai_test_execution_key('token-a','confirm-concurrent',v_digest)
+  );
+  -- Hold the transaction-level row lock long enough for the second session to contend.
+  PERFORM pg_sleep(3);
+  RETURN v_result;
+END;
+$function$;
+
+CREATE TEMP TABLE ai_concurrent_results (
+  caller text PRIMARY KEY,
+  result jsonb NOT NULL
+);
+
+SELECT dblink_connect('auth_first','dbname=' || current_database());
+SELECT dblink_connect('auth_second','dbname=' || current_database());
+
+SELECT dblink_send_query(
+  'auth_first',
+  'SELECT private.ai_test_authorize_and_pause() AS result'
+);
+SELECT pg_sleep(0.5);
+SELECT dblink_send_query(
+  'auth_second',
+  $query$
+    SELECT public.rpc_ai_execution_authorize(
+      'token-a','delete_student','rpc_delete_student','students.edit',
+      'Grade 5',null,true,'confirm-concurrent',repeat('6',64),
+      private.ai_test_execution_key('token-a','confirm-concurrent',repeat('6',64))
+    ) AS result
+  $query$
+);
+
+INSERT INTO ai_concurrent_results(caller,result)
+SELECT 'first',result
+  FROM dblink_get_result('auth_first') AS t(result jsonb);
+
+INSERT INTO ai_concurrent_results(caller,result)
+SELECT 'second',result
+  FROM dblink_get_result('auth_second') AS t(result jsonb);
+
+DO $concurrency$
+DECLARE
+  v_first jsonb;
+  v_second jsonb;
+BEGIN
+  SELECT result INTO v_first FROM ai_concurrent_results WHERE caller='first';
+  SELECT result INTO v_second FROM ai_concurrent_results WHERE caller='second';
+
+  IF v_first->>'ok' IS DISTINCT FROM 'true'
+     OR v_first->>'execution_authorization_replayed' = 'true' THEN
+    RAISE EXCEPTION 'First concurrent authorization must claim the confirmation exactly once: %',v_first;
+  END IF;
+
+  IF v_second->>'ok' IS DISTINCT FROM 'true'
+     OR v_second->>'execution_authorization_replayed' IS DISTINCT FROM 'true' THEN
+    RAISE EXCEPTION 'Second same-key concurrent authorization must return a replay: %',v_second;
+  END IF;
+END
+$concurrency$;
+
+SELECT dblink_disconnect('auth_first');
+SELECT dblink_disconnect('auth_second');
+
+SELECT 'PASS: two-phase authorization, scope/tenant isolation and concurrent same-key single-claim replay' AS result;
