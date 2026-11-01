@@ -313,3 +313,23 @@ These three previously outstanding direct-session Admin functions now have exact
 - Verify bot workflow writes the expected pending_connect status and that parent/teacher Telegram flows remain isolated.
 
 Status: **CONFIRMED-STATIC CONTROL GAPS / TOKEN REPLAY CANDIDATE / RUNTIME NOT TESTED / NO LIVE CHANGE**.
+
+
+## Follow-up checkpoint — 2026-11-01 (monthly summary and school branding RPCs)
+
+### Exact definitions inspected
+- `rpc_get_monthly_summary`: checks session expiry and active teacher, then returns `monthly_summary` rows filtered by `app_web_sessions.school_id` and requested/default month. It does not directly compare teacher school/role with session school/role.
+- `rpc_set_school_logo` and `rpc_set_school_cover`: check expiry, active teacher and session role admin/super_admin; update only the school identified by session school_id. They do not directly compare teacher school/role with session school/role.
+- `rpc_set_teacher_photo`: joins teacher by ID and session school; updates only the caller teacher row in that school. No direct role parity check, but this is a self-profile operation.
+
+### Mitigating database trigger verified
+The live `teachers` table has:
+- `teachers_revoke_web_sessions_on_identity_change` AFTER UPDATE OF `school_id, role, status`.
+- `teachers_revoke_web_sessions_on_delete` AFTER DELETE.
+
+Both invoke `private.revoke_web_sessions_on_teacher_identity_change()`, which expires all unexpired `app_web_sessions` for the teacher when school, role or status changes, and on teacher deletion. This materially mitigates the stale-school/stale-admin-session scenario for the above RPCs, assuming the trigger remains enabled and all identity mutations occur through normal table updates.
+
+### Assessment
+- Direct school/role parity checks are still absent in `rpc_get_monthly_summary`, `rpc_set_school_logo`, and `rpc_set_school_cover`; record as defense-in-depth hardening candidates, not confirmed exploitable cross-tenant vulnerabilities while the identity-change trigger is active.
+- Runtime tests should prove a teacher role/school/status change invalidates all existing web sessions before those RPCs can be called.
+- No runtime test or code change performed.
