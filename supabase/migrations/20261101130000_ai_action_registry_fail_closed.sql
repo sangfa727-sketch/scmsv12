@@ -69,7 +69,7 @@ BEGIN
   SELECT COALESCE(jsonb_agg(to_jsonb(x) ORDER BY x.display_order), '[]'::jsonb)
     INTO v_rows
     FROM (
-      SELECT id, school_id, subject_name, subject_code, display_order, is_active
+      SELECT *
         FROM public.subjects
        WHERE school_id = v_sess.school_id
          AND is_active = true
@@ -115,8 +115,7 @@ BEGIN
   SELECT COALESCE(jsonb_agg(to_jsonb(x) ORDER BY x.term_order), '[]'::jsonb)
     INTO v_rows
     FROM (
-      SELECT id, school_id, academic_year, term_name, term_order,
-             start_date, end_date, is_current
+      SELECT *
         FROM public.terms
        WHERE school_id = v_sess.school_id
     ) x;
