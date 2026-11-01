@@ -1,0 +1,184 @@
+# SCMS v12 Production Security Audit — Living Checkpoint
+
+- Checkpoint: 2026-11-01
+- Repo: sangfa727-sketch/scmsv12
+- Base inspected: main @ 5d6fa5d3047bcd49ca3342c84fbf350faeabd917 (PR #357 merge)
+- Live Supabase project: rszgbryucqwmrdbsgwbb
+- Mode: read-only Production audit. No live DB, Storage, Edge Function, configuration, migration, or n8n production changes.
+- Purpose: resume future sessions with exact checked / partial / not-tested boundaries. Update this file after each audit session.
+
+## Status vocabulary
+- CONFIRMED-STATIC: exact live definition/catalog/grant inspected; runtime not proven.
+- CONFIRMED-RUNTIME: reproducible runtime evidence saved.
+- CANDIDATE: heuristic/incomplete source indicates a possible issue; not a proven vulnerability.
+- PARTIAL: only representative functions or a subset reviewed.
+- NOT TESTED: no verified test evidence.
+- BLOCKED: environment, fixture, or approval unavailable.
+- PASS is never inferred from matching source text or green CI alone.
+
+## Executive status
+
+| Area | Status | What is known |
+|---|---|---|
+| Live migration baseline | PARTIAL | Observed deployed migrations: 20261101093316 (two-phase authorization), 20261101111851 (active session guard), 20261101131504 (fail-closed action registry). No migrations applied in this audit. |
+| Public RPC inventory | PARTIAL | Prior catalog inventory: 206 distinct rpc_% names / 211 signatures. Not every signature inspected. |
+| Session RPC inventory | PARTIAL | One broad query: 175 signatures reference app_web_sessions; 100 directly matched shared permission/billing guard text in that query. Different query predicates yielded 167/173/175; do not merge counts. |
+| First-login password gate | CONFIRMED-STATIC GAP | Shared permission helpers and billing helpers inspected do not enforce teachers.must_change_password; representative business and Chat RPCs also lack the gate. Runtime proof and full inventory pending. |
+| Chat RPCs | PARTIAL | 34 rpc_chat_% signatures inventoried; 8 exact definitions inspected/rechecked in this checkpoint. No full 34-function review or cross-school runtime tests. |
+| Admin/business RPCs | PARTIAL | Representative admin, student registration, academics and school-settings functions inspected. Candidate functions remain. |
+| AI execution lifecycle | PARTIAL | Authorization overloads and lifecycle helper patterns inspected; lifecycle abuse tests and proof-binding design pending. |
+| RLS/direct grants | PARTIAL | 44 RLS-enabled/no-policy public tables rechecked; sampled tables had no direct anon/authenticated SELECT/INSERT/UPDATE/DELETE grants. SECURITY DEFINER paths are separate. |
+| Cross-school isolation | NOT TESTED | No complete School A ↔ School B runtime E2E evidence. |
+| First-login regression | NOT TESTED | No runtime test yet using must_change_password=true teacher fixture. |
+| CI for this checkpoint | NOT RUN | Documentation PR CI must be checked after creation; CI is not Production proof. |
+
+## 1. Live migration and action registry facts
+
+Observed live migrations:
+- 20261101093316 — two-phase authorization
+- 20261101111851 — active session guard
+- 20261101131504 — fail-closed action registry
+
+Prior AI registry snapshot:
+- 117 total actions; 108 active; 97 active mapped; 11 active unmapped and fail-closed; 9 inactive.
+- One active action classified multi_action_denied.
+- Mapping completeness does not prove manual↔AI permission parity.
+
+Inventory caveats:
+- Prior catalog snapshots: 206 distinct public rpc_% names / 211 signatures; 208 SECURITY DEFINER signatures; 178 with anon EXECUTE.
+- 167/173/175 session-reference counts and 82/100/107 helper counts came from different query predicates. They are separate snapshots, not contradictory totals.
+- 117 RPC values matched the AI registry; 89 distinct RPC names did not. This is not automatically a missing-action defect; auth/session, utility, Chat, Website and internal endpoints may be excluded intentionally.
+
+## 2. First-login password gate — priority gap
+
+Static definitions inspected:
+- private.web_has_permission checks expiry, active teacher, role/permission/overrides and school binding, but not teachers.must_change_password.
+- private.web_has_student_class_permission delegates to web_has_permission; no separate password gate found.
+- private.web_has_student_permission checks session/student school binding but no first-login gate found.
+- private.web_has_health_student_permission checks expiry, active teacher, school binding and health permission, but no first-login gate found.
+- _billing_session and _billing_admin_session do not enforce the first-login gate in inspected definitions.
+- Representative business RPCs rpc_admin_list_teachers, rpc_add_health_visit, rpc_upsert_health_profile, rpc_create_invoice and rpc_record_payment had no gate in inspected source.
+- Chat scan found 0/34 textual mentions of must_change_password. A text mention is not proof of enforcement; a lack of mention is a gap candidate pending helper call-graph/runtime verification.
+- rpc_change_password is an intentional exception. Login, session verify, logout and restricted bootstrap may also need to remain available to reach the password-change UI.
+- Preserve parent/mobile token flows; gate teacher web sessions only after session-class use is proven.
+
+Required policy (not implemented): deny all teacher-web business operations by default until password change. Allow only minimum auth/session lifecycle: login, verify, logout, rpc_change_password and restricted bootstrap. Student, Attendance, Billing, Admin, Chat, Telegram, AI execution and other business operations remain denied until the flag is false.
+
+Required tests: must-change teacher login/verify/restricted bootstrap/password change; deny all business/Chat/AI calls before change; allow only granted role permissions afterward; reject expired/inactive/stale-role/reassigned-school sessions; preserve parent/mobile flows.
+
+Status: CONFIRMED-STATIC GAP / NOT TESTED AT RUNTIME / NOT IMPLEMENTED.
+
+## 3. Chat RPC audit
+
+Inventory: 34 rpc_chat_% signatures:
+rpc_chat_admin_grade_targets, rpc_chat_announcement_create, rpc_chat_announcement_list, rpc_chat_announcement_mark_read, rpc_chat_department_admin_set_members, rpc_chat_department_admin_upsert, rpc_chat_department_list, rpc_chat_department_mark_read, rpc_chat_department_open, rpc_chat_department_send, rpc_chat_direct_conversations, rpc_chat_direct_mark_read, rpc_chat_direct_messages, rpc_chat_direct_open, rpc_chat_direct_send, rpc_chat_grade_list, rpc_chat_grade_mark_read, rpc_chat_grade_open, rpc_chat_grade_send, rpc_chat_grade_targets, rpc_chat_group_create, rpc_chat_group_list, rpc_chat_group_mark_read, rpc_chat_group_open, rpc_chat_group_send, rpc_chat_inquiry_create, rpc_chat_inquiry_list, rpc_chat_inquiry_mark_read, rpc_chat_inquiry_open, rpc_chat_inquiry_send, rpc_chat_inquiry_update, rpc_chat_recipient_preview, rpc_chat_send, rpc_chat_staff_directory.
+
+Aggregate text-pattern query:
+- 33/34 expiry mentions; 33/34 active-status mentions; 31/34 role-parity-pattern matches; 0/34 password-gate mentions.
+- rpc_chat_send is a legacy/service_role-only endpoint, not a normal teacher-session RPC.
+- These counts are triage only, not proof of secure enforcement.
+
+Exact definitions inspected/rechecked:
+- rpc_chat_grade_targets: session joins teacher by teacher ID, matching school and role; non-admin targets limited by active class assignments. Earlier heuristic concern about missing role parity was withdrawn after exact source review.
+- rpc_chat_direct_messages: validates session/active teacher/school/role; requires caller conversation membership; reads only same-conversation, same-school rows; clamps limit to 1–200.
+- rpc_chat_direct_send: validates session and caller membership; checks recipient active; validates reply target in same conversation and school; writes with session school/teacher.
+- rpc_chat_direct_mark_read: updates only caller membership row for the conversation and school.
+- rpc_chat_direct_open: target must be active and same-school; prevents self-message; conversation key is school-scoped.
+- rpc_chat_announcement_mark_read: updates only recipient row matching announcement, teacher and school.
+- rpc_chat_inquiry_update: admin/super_admin only; ticket and assignee same-school.
+- rpc_chat_recipient_preview: grade/teacher-targeted preview is admin-only; returned teachers/classes are same-school.
+- Prior source review suggested group membership and school scoping, department membership/admin scoping, and inquiry creator/member/admin checks. Exact per-function evidence remains incomplete.
+
+Remaining Chat checklist:
+- [ ] Exact definition review for all remaining Chat RPCs and a 34-row evidence matrix.
+- [ ] Trace conversation/group/department/ticket/announcement/message/recipient/teacher IDs for IDOR/BOLA.
+- [ ] Verify group membership mutations and department membership administration are same-school/admin-only.
+- [ ] Verify inquiry creator/member/assignee transitions and state changes.
+- [ ] Runtime School A token + School B IDs; non-member read/send; inactive/expired; wrong reply/message IDs; recipient spoofing; stale role; first-login gate.
+- [ ] Save reproducible SQL/API tests and CI links.
+
+Status: PARTIAL STATIC REVIEW / RUNTIME NOT TESTED / PASSWORD-GATE GAP.
+
+## 4. Admin and business RPC review
+
+Exact definitions previously inspected:
+- Admin: rpc_admin_create_invite, rpc_admin_create_teacher, rpc_admin_create_teacher_v2, rpc_admin_list_invites, rpc_admin_list_teachers, rpc_admin_reset_teacher_password, rpc_admin_revoke_teacher_card, rpc_admin_set_teacher_login_name, rpc_admin_update_teacher_profile.
+- Student/academics: rpc_register_student, rpc_add_subject, rpc_add_term.
+- School settings: rpc_set_school_branding, rpc_update_school_config_web.
+
+Positive static observations:
+- Inspected admin create/list/reset/revoke/login-name functions checked active session, school/role parity, admin role and same-school targets.
+- rpc_admin_update_teacher_profile constrained target to same school and prevented non-super_admin promotion to admin/super_admin or changes to a super_admin target.
+- rpc_register_student checked active teacher, school/role parity and web_has_student_class_permission(..., 'students.edit', p_class); duplicate lookup and insert were school-scoped.
+- rpc_add_subject/rpc_add_term required admin/super_admin and scoped operations to session school.
+- rpc_set_school_branding/rpc_update_school_config_web required admin and scoped settings to session school.
+
+Candidate functions needing exact follow-up (not proven vulnerable):
+- rpc_telegram_connect_start / finish / disconnect: session expiry checked; active teacher and school/role parity appeared insufficient.
+- rpc_get_monthly_summary: active teacher and expiry present; role parity candidate.
+- rpc_set_school_logo / rpc_set_school_cover: admin and school checks present; session-teacher school/role parity candidate.
+
+Status: REPRESENTATIVE STATIC REVIEW / REMAINING INVENTORY NOT COMPLETE / RUNTIME NOT TESTED.
+
+## 5. AI execution lifecycle
+
+Inspected:
+- rpc_ai_execution_authorize has 7-arg preflight and 10-arg execution overloads.
+- 7-arg preflight rejects p_confirmed=true with confirmation_proof_required; simple boolean-confirmation bypass not found.
+- 10-arg path checks persisted confirmation, session, school/teacher scope, action digest, RPC, risk, permission and idempotency.
+- rpc_ai_confirmation_create/consume/cancel and rpc_ai_execution_reserve/complete are SECURITY DEFINER and were executable by anon/authenticated in inspected grant snapshot.
+- Lifecycle helpers do not provide the same complete business permission/first-login enforcement as business execution boundary.
+
+Candidate risk: direct callers with valid session may manipulate confirmation/reservation/completion/audit state or pollute idempotency/audit records. This does not prove business RPC authorization bypass. Sandbox reserve/complete previously created internal idempotency/audit records; that was not a zero-write test.
+
+Hardening direction, not implemented: bind lifecycle helpers to a DB-created authorization receipt/proof; validate session, action, RPC, digest, school, confirmation ID, risk and idempotency. Preserve current n8n anon + session-token contract until a safe replacement exists. Do not blanket revoke anon EXECUTE.
+
+Status: PARTIAL STATIC REVIEW / RUNTIME ABUSE TESTS NOT COMPLETE / NO LIVE CHANGE.
+
+## 6. RLS, grants and SECURITY DEFINER
+
+- Security Advisor previously reported 44 public tables with RLS enabled but no policies.
+- Read-only recheck found no direct anon/authenticated SELECT/INSERT/UPDATE/DELETE grants on those sampled tables. In that sample, RLS with no policies is deny-by-default for direct browser table access; SECURITY DEFINER RPCs remain separate.
+- Prior snapshot: 178 SECURITY DEFINER functions executable by anon. This is not itself a vulnerability because SCMS intentionally exposes some session-token RPCs.
+- Do not blanket revoke EXECUTE. Review caller contract, session, permission, school scope and frontend usage per function.
+- search_path/schema CREATE privilege hardening is not complete.
+
+Status: PARTIAL CATALOG REVIEW / FULL RPC + RUNTIME AUDIT NOT TESTED.
+
+## 7. Not completed / not tested
+
+- [ ] Full source review of all public RPC signatures and overloads.
+- [ ] Full helper call graph, including teacher web vs parent/mobile session classes.
+- [ ] First-login exception allowlist, implementation and runtime regression.
+- [ ] 34/34 Chat exact-definition evidence matrix.
+- [ ] School A ↔ School B runtime E2E for Student, Teacher, Parent, Chat, Billing, Health, Website and AI.
+- [ ] Inactive/deleted teacher, expired/revoked session, stale role, school reassignment, IDOR/BOLA and privilege escalation tests.
+- [ ] Parent/mobile compatibility tests for teacher-web password gate.
+- [ ] Telegram RPC exact follow-up and abuse tests.
+- [ ] Logo/cover and monthly-summary exact follow-up.
+- [ ] AI confirmation/reserve/complete lifecycle abuse tests and proof-binding design.
+- [ ] Storage privacy, signed URL, cache/CDN and legacy URL consumer audit.
+- [ ] Edge Function auth/rate-limit/monitoring audit.
+- [ ] Migration file ↔ live schema/effect reconciliation.
+- [ ] Backup/restore, rollback and operational recovery verification.
+- [ ] CI/E2E evidence for this checkpoint.
+
+## 8. Resume order
+
+1. Read this file first; inspect latest main SHA, active PRs and live migration ledger.
+2. Complete exact-definition review for remaining Chat RPCs; build all 34 evidence rows.
+3. Inventory all shared-helper callers and direct-session business RPCs for first-login gate; classify auth exceptions and preserve parent/mobile.
+4. Build isolated first-login, cross-school IDOR/BOLA, stale session/role/school and Chat membership regression tests.
+5. Inspect remaining Admin/business/Telegram/Settings candidates.
+6. Complete AI lifecycle helper review separately from manual business authorization.
+7. Update this file with exact functions, test IDs, commit SHA, live snapshot, CI run URL and explicit NOT TESTED items.
+8. Only after audit evidence is complete, propose a narrowly scoped implementation PR. No live migrations, Storage/Edge Function changes, n8n production publish or merge without the relevant explicit approval.
+
+## Change log — 2026-11-01
+
+- Reconfirmed deployed migration history: 20261101093316, 20261101111851, 20261101131504.
+- Broad session-function scan: 175 signatures reference app_web_sessions; 100 directly matched shared permission/billing helper text in that query; 13 textual mentions of must_change_password (not 13 proven gates).
+- Chat inventory: 34 rpc_chat_% signatures; aggregate text scan 33 expiry, 33 active-status, 31 role-parity-pattern, zero password-gate mentions.
+- Exact definitions rechecked: rpc_chat_grade_targets, rpc_chat_direct_messages, rpc_chat_direct_send, rpc_chat_direct_mark_read, rpc_chat_direct_open, rpc_chat_announcement_mark_read, rpc_chat_inquiry_update, rpc_chat_recipient_preview.
+- Corrected earlier heuristic: rpc_chat_grade_targets does contain session-teacher school and role parity checks.
+- No live DB changes, migration deployment, code change, n8n production publish or cross-school runtime test performed during this Live DB audit.
