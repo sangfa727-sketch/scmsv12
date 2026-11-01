@@ -51,7 +51,8 @@ test('execution binds confirmation to session, teacher, school, action, RPC and 
 });
 
 test('scope types are allowlisted and subject scope forbids class scope', () => {
-  const subjectOnlyGuard = "if v_contract.scope_type='subject'\\n     and (p_subject_id is null or nullif(trim(p_class_name),'') is not null) then";
+  const subjectOnlyGuard = `if v_contract.scope_type='subject'
+     and (p_subject_id is null or nullif(trim(p_class_name),'') is not null) then`;
   const allowedScopeGuard = "if v_contract.scope_type not in ('global','class','subject','class_subject') then";
   assert.equal(sql.split(subjectOnlyGuard).length - 1, 2);
   assert.equal(sql.split(allowedScopeGuard).length - 1, 2);
