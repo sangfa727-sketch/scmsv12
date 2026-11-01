@@ -120,6 +120,7 @@ test('runtime harness covers lifecycle failures and concurrent same-key authoriz
     'COMMIT;',
     'dblink_send_query',
     'ai_test_authorize_and_pause',
+    "VALUES('token-a','students.edit','Grade 5',null)",
     'pg_sleep(3)',
     'execution_authorization_replayed'
   ]) assert.ok(harness.includes(fragment), 'runtime harness missing: ' + fragment);
