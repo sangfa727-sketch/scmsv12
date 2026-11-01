@@ -1,4 +1,4 @@
-\\set ON_ERROR_STOP on
+\set ON_ERROR_STOP on
 BEGIN;
 
 CREATE SCHEMA IF NOT EXISTS private;
@@ -179,7 +179,7 @@ VALUES ('school-a','web','attendance.save','admin-a',
        ('school-b','web','attendance.save','admin-b',
         '{"class":"G2","date":"2026-10-30","records_count":5}'::jsonb);
 
-\\ir ../../supabase/migrations/20261101130000_ai_action_registry_fail_closed.sql
+\ir ../../supabase/migrations/20261101130000_ai_action_registry_fail_closed.sql
 
 DO $mapping$
 DECLARE
