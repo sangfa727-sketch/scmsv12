@@ -104,6 +104,10 @@ begin
     return jsonb_build_object('ok',false,'error','permission_contract_invalid');
   end if;
 
+  if v_contract.scope_type not in ('global','class','subject','class_subject') then
+    return jsonb_build_object('ok',false,'error','scope_type_invalid');
+  end if;
+
   if v_contract.scope_type='global'
      and (nullif(trim(p_class_name),'') is not null or p_subject_id is not null) then
     return jsonb_build_object('ok',false,'error','scope_input_invalid');
@@ -116,7 +120,8 @@ begin
      and (nullif(trim(p_class_name),'') is null or p_subject_id is null) then
     return jsonb_build_object('ok',false,'error','scope_input_invalid');
   end if;
-  if v_contract.scope_type='subject' and p_subject_id is null then
+  if v_contract.scope_type='subject'
+     and (p_subject_id is null or nullif(trim(p_class_name),'') is not null) then
     return jsonb_build_object('ok',false,'error','scope_input_invalid');
   end if;
 
@@ -268,6 +273,10 @@ begin
     return jsonb_build_object('ok',false,'error','confirmation_not_required');
   end if;
 
+  if v_contract.scope_type not in ('global','class','subject','class_subject') then
+    return jsonb_build_object('ok',false,'error','scope_type_invalid');
+  end if;
+
   if v_contract.scope_type='global'
      and (nullif(trim(p_class_name),'') is not null or p_subject_id is not null) then
     return jsonb_build_object('ok',false,'error','scope_input_invalid');
@@ -280,7 +289,8 @@ begin
      and (nullif(trim(p_class_name),'') is null or p_subject_id is null) then
     return jsonb_build_object('ok',false,'error','scope_input_invalid');
   end if;
-  if v_contract.scope_type='subject' and p_subject_id is null then
+  if v_contract.scope_type='subject'
+     and (p_subject_id is null or nullif(trim(p_class_name),'') is not null) then
     return jsonb_build_object('ok',false,'error','scope_input_invalid');
   end if;
 
