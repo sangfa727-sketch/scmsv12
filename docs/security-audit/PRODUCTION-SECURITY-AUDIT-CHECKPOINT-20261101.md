@@ -275,3 +275,17 @@ A fresh read-only query across public functions whose definitions reference `app
 - Password-change function allows a 6-character minimum through `_scms_hash_password`; review whether current product password policy should be stronger, but do not silently change compatibility requirements.
 
 Status: AUTH EXCEPTION SOURCE REVIEW COMPLETE FOR THE 10 CANDIDATE FUNCTIONS / FULL BOOTSTRAP STATIC GAP CONFIRMED / RUNTIME NOT TESTED / NO IMPLEMENTATION.
+
+
+## Follow-up checkpoint — 2026-11-01 (remaining admin lifecycle RPCs)
+
+### Exact definitions inspected
+- `rpc_admin_create_teacher_card`: requires valid active same-school admin session with session/teacher role parity; target teacher is constrained to session school; non-super_admin cannot issue a card for a super_admin; target must be active and have email. Generates a random 24-byte token, stores SHA-256 hash, revokes prior non-revoked cards for that teacher, returns raw token once.
+- `rpc_admin_deactivate_teacher`: requires active admin/super_admin with session-school/role parity; forbids self-deactivation; target constrained to same school; non-super_admin cannot deactivate super_admin; sets target inactive and expires all that teacher's web sessions in same school; writes audit log.
+- `rpc_admin_reactivate_teacher`: same admin and same-school target constraints; non-super_admin cannot reactivate super_admin; only transitions inactive → active; writes audit log. It does not create a new session for the reactivated teacher.
+
+### Card concurrency candidate
+Read-only index inspection of `teacher_id_cards` found primary key on card_id, unique token_hash, and non-unique teacher/school indexes; no partial unique index enforcing one active card per teacher was found. Because card creation revokes prior active cards and then inserts a new row without an explicit teacher-row/card-row lock in the inspected definition, two concurrent admin requests may race and leave more than one non-revoked card. This is a **concurrency candidate**, not a reproduced defect. Verify intended one-active-card invariant and run concurrent transaction test before proposing a unique index/locking change.
+
+### Admin lifecycle status
+These three previously outstanding direct-session Admin functions now have exact static review. They enforce same-school target and role hierarchy in source. First-login password gate remains absent in their definitions; runtime tests and central gate design remain pending.
