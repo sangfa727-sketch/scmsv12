@@ -2,7 +2,16 @@ name: AI two-phase authorization runtime
 
 on:
   push:
-    branches: [draft/ai-two-phase-authorization-contract]
+    branches:
+      - draft/ai-two-phase-authorization-contract
+      - feat/ai-two-phase-authorization-contract
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/ai-two-phase-authorization.yml'
+      - 'supabase/migrations/20261031135501_ai_two_phase_authorization_contract.sql'
+      - 'test/db/ai_execution_two_phase_authorization_runtime_test.sql'
+      - 'test/unit/ai-execution-two-phase-authorization.test.js'
   workflow_dispatch:
 
 concurrency:
