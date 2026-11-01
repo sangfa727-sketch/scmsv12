@@ -50,6 +50,11 @@ test('execution binds confirmation to session, teacher, school, action, RPC and 
   assert.match(sql, /v_confirmation\.expires_at <= now\(\)/);
 });
 
+test('scope types are allowlisted and subject scope forbids class scope', () => {
+  assert.equal((sql.match(/v_contract\\.scope_type not in \\('global','class','subject','class_subject'\\)/g) || []).length, 2);
+  assert.equal((sql.match(/v_contract\\.scope_type='subject'\\s+and \\(p_subject_id is null or nullif\\(trim\\(p_class_name\\),''\\) is not null\\)/g) || []).length, 2);
+});
+
 test('execution scope is compared against the stored confirmation payload', () => {
   assert.match(sql, /resolved_args -> '__scms_execution_scope'/);
   assert.match(sql, /v_stored_class_name is distinct from nullif\(trim\(p_class_name\),''\)/);
