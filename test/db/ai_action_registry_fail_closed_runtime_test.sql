@@ -19,15 +19,15 @@ $roles$;
 CREATE TABLE public.schools (
   school_id text PRIMARY KEY,
   school_name text NOT NULL,
-  status text NOT NULL,
-  must_change_password boolean NOT NULL DEFAULT false
+  status text NOT NULL
 );
 
 CREATE TABLE public.teachers (
   teacher_id text PRIMARY KEY,
   school_id text NOT NULL,
   role text NOT NULL,
-  status text NOT NULL
+  status text NOT NULL,
+  must_change_password boolean NOT NULL DEFAULT false
 );
 
 CREATE TABLE public.app_web_sessions (
