@@ -182,3 +182,41 @@ Status: PARTIAL CATALOG REVIEW / FULL RPC + RUNTIME AUDIT NOT TESTED.
 - Exact definitions rechecked: rpc_chat_grade_targets, rpc_chat_direct_messages, rpc_chat_direct_send, rpc_chat_direct_mark_read, rpc_chat_direct_open, rpc_chat_announcement_mark_read, rpc_chat_inquiry_update, rpc_chat_recipient_preview.
 - Corrected earlier heuristic: rpc_chat_grade_targets does contain session-teacher school and role parity checks.
 - No live DB changes, migration deployment, code change, n8n production publish or cross-school runtime test performed during this Live DB audit.
+
+
+## Follow-up checkpoint — 2026-11-01 (continued Chat source review)
+
+### GitHub checkpoint integrity
+- Verified branch `docs/production-security-audit-checkpoint-20261101` exists at commit `8a9a6c1d7f6cfd2a8edea4211e29532a55865cc2`.
+- Verified it is exactly 1 commit ahead of `main` and 0 commits behind at time of check; the sole changed file is this audit checkpoint.
+- `main` remains at `5d6fa5d3047bcd49ca3342c84fbf350faeabd917`.
+- No PR was created. Five unrelated Dependabot PRs (#5–#9) were open; follow the one-open-PR-at-a-time rule before opening another PR.
+- Commit status showed a Vercel success context only. No GitHub Actions CI run was confirmed for this docs commit. Do not call CI Green.
+
+### Chat aggregate source-pattern recheck
+Live catalog query returned 34 `rpc_chat_%` signatures:
+- 33 teacher-session RPCs: all 33 contain expiry, active-teacher, session-school parity and session-role parity patterns.
+- 33/33 teacher-session RPCs contain no textual `must_change_password` reference.
+- All 34 signatures are SECURITY DEFINER.
+- 33 signatures grant EXECUTE to anon and authenticated; `rpc_chat_send` is service_role-only and is not a normal teacher-session endpoint.
+- These are catalog/source-pattern counts; exact helper call graph and runtime tests are still required. Pattern scan alone is not a PASS.
+
+### Additional exact definitions inspected
+- `rpc_chat_announcement_create`: verifies session-teacher school/role parity; requires `communication.send` or admin/super_admin; recipient resolution and inserted announcement/recipient rows are scoped to session school.
+- `rpc_chat_department_send`: verifies session, active teacher, school/role parity; admin may send to active same-school department; non-admin must be an active department member.
+- `rpc_chat_group_create`: verifies active session and school/role parity; creates group under session school and only inserts active same-school members. It does not require admin role or a dedicated permission in the inspected definition; confirm intended product policy (candidate, not automatically a vulnerability).
+- `rpc_chat_grade_targets`: exact source confirms session-teacher school and role parity. Earlier regex false negative was caused by alias/order variation; withdrawn.
+- `rpc_chat_recipient_preview`: exact source confirms session-teacher school and role parity; grade/teacher previews require admin/super_admin; returned teachers/classes are same-school.
+- `rpc_chat_inquiry_update`: admin/super_admin only; ticket and assignee are same-school. Functional edge case: when `p_assigned_teacher_id` is omitted/NULL, the update statement sets `assigned_teacher_id=NULL`, which may unintentionally clear an existing assignee during status-only updates. Validate caller behavior and intended contract; not a tenant-isolation finding.
+- `rpc_chat_department_admin_set_members` and `rpc_chat_department_admin_upsert`: admin/super_admin only; department and member targets are scoped to session school.
+- `rpc_chat_inquiry_create`: validates optional student ID belongs to session school, creates ticket/member/message in session school.
+- `rpc_chat_inquiry_list/open/send/mark_read`: same-school ticket constraints plus creator/member/admin rules were visible in inspected definitions; non-admin send requires creator or ticket membership.
+- `rpc_chat_group_list/open/send/mark_read`: same-school group and membership checks were visible in inspected definitions.
+- `rpc_chat_department_list/open/mark_read`: same-school department scope; non-admins require active membership; admin access is limited to active same-school departments.
+- `rpc_chat_announcement_list/mark_read`: same-school recipient membership and caller-specific read-state scope.
+- `rpc_chat_staff_directory`: active teachers only, filtered to session school, excludes caller.
+
+### Remaining Chat status
+- Exact definitions now inspected across the major direct, grade, group, department, announcement, inquiry and recipient paths. This is broader than the prior checkpoint but still requires a final function-by-function reconciliation against all 34 inventory rows and exact grants/overloads.
+- Runtime School A ↔ School B tests, non-member IDOR tests, stale role/session tests and first-login gate tests remain NOT TESTED.
+- Do not mark Chat production security PASS.
