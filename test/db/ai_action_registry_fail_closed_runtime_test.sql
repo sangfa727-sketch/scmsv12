@@ -128,12 +128,20 @@ $function$;
 INSERT INTO public.permission_definitions
   (permission_key,category,description,scope_type,is_sensitive,is_active)
 VALUES
-  ('dashboard.view','dashboard','Dashboard read access','global',false,true);
+  ('dashboard.view','dashboard','Dashboard read access','global',false,true),
+  ('health.view','health','View student health records','class',true,true),
+  ('health.edit','health','Edit student health records','class',true,true);
 
 INSERT INTO public.role_permissions(role,permission_key,allowed)
 VALUES ('teacher','dashboard.view',true),
        ('admin','dashboard.view',true),
-       ('super_admin','dashboard.view',true);
+       ('super_admin','dashboard.view',true),
+       ('teacher','health.view',true),
+       ('admin','health.view',true),
+       ('super_admin','health.view',true),
+       ('teacher','health.edit',true),
+       ('admin','health.edit',true),
+       ('super_admin','health.edit',true);
 
 INSERT INTO private.ai_action_execution_registry
   (action,rpc,risk,confirmation_required,permission_key,scope_type,classification,active)
@@ -141,6 +149,12 @@ VALUES
   ('get_subjects','rpc_get_subjects','read',false,NULL,NULL,NULL,true),
   ('get_terms','rpc_get_terms','read',false,NULL,NULL,NULL,true),
   ('get_attendance_audit','rpc_get_attendance_audit','read',false,NULL,NULL,NULL,true),
+  ('add_health_visit','rpc_add_health_visit','high',true,'students.edit','global','health_mutation',true),
+  ('add_vaccination','rpc_add_vaccination','high',true,'students.edit','global','health_mutation',true),
+  ('delete_health_visit','rpc_delete_health_visit','high',true,'students.edit','global',NULL,true),
+  ('delete_vaccination','rpc_delete_vaccination','high',true,'students.edit','global',NULL,true),
+  ('get_health_profile','rpc_get_health_profile','high',true,'students.view','global','sensitive_read',true),
+  ('upsert_health_profile','rpc_upsert_health_profile','high',true,'students.edit','global','health_mutation',true),
   ('get_my_data','rpc_get_my_data','read',false,NULL,NULL,NULL,true),
   ('get_monthly_summary','rpc_get_monthly_summary','read',false,NULL,NULL,NULL,true),
   ('parent_get_dashboard','rpc_parent_get_dashboard','read',false,NULL,NULL,NULL,true),
@@ -196,6 +210,22 @@ BEGIN
      AND confirmation_required=false;
   IF v_count<>2 THEN
     RAISE EXCEPTION 'Academic catalog actions were not mapped exactly: %',v_count;
+  END IF;
+
+  SELECT count(*) INTO v_count
+    FROM private.ai_action_execution_registry
+   WHERE active=true
+     AND action IN (
+       'add_health_visit','add_vaccination','delete_health_visit',
+       'delete_vaccination','get_health_profile','upsert_health_profile'
+     )
+     AND scope_type='class'
+     AND risk='high'
+     AND confirmation_required=true
+     AND permission_key=CASE WHEN action='get_health_profile' THEN 'health.view' ELSE 'health.edit' END
+     AND classification=CASE WHEN action='get_health_profile' THEN 'sensitive_read' ELSE 'health_mutation' END;
+  IF v_count<>6 THEN
+    RAISE EXCEPTION 'All Health actions must use dedicated class-scoped Health permissions: %',v_count;
   END IF;
 
   IF NOT EXISTS (
