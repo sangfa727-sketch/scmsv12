@@ -1,0 +1,68 @@
+name: AI two-phase authorization runtime
+
+on:
+  push:
+    branches:
+      - draft/ai-two-phase-authorization-contract
+      - feat/ai-two-phase-authorization-contract
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/ai-two-phase-authorization.yml'
+      - 'supabase/migrations/20261031135501_ai_two_phase_authorization_contract.sql'
+      - 'test/db/ai_execution_two_phase_authorization_runtime_test.sql'
+      - 'test/unit/ai-execution-two-phase-authorization.test.js'
+  workflow_dispatch:
+
+concurrency:
+  group: ai-two-phase-authorization-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  authorization-runtime:
+    name: AI two-phase authorization PostgreSQL 16 runtime
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: scms_ai_auth_test
+          POSTGRES_PASSWORD: scms_ai_auth_test
+          POSTGRES_DB: scms_ai_auth_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U scms_ai_auth_test -d scms_ai_auth_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Run authorization contract unit tests
+        run: node --test test/unit/ai-execution-two-phase-authorization.test.js
+
+      - name: Install PostgreSQL client
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+
+      - name: Wait for isolated PostgreSQL
+        env:
+          PGPASSWORD: scms_ai_auth_test
+        run: |
+          for i in {1..30}; do
+            pg_isready -h 127.0.0.1 -p 5432 -U scms_ai_auth_test -d scms_ai_auth_test && exit 0
+            sleep 1
+          done
+          exit 1
+
+      - name: Run two-phase authorization SQL lifecycle harness
+        env:
+          PGPASSWORD: scms_ai_auth_test
+        run: psql -h 127.0.0.1 -U scms_ai_auth_test -d scms_ai_auth_test -v ON_ERROR_STOP=1 -f test/db/ai_execution_two_phase_authorization_runtime_test.sql
