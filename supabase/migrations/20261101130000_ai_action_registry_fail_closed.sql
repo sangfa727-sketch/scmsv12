@@ -18,6 +18,51 @@ SET category = EXCLUDED.category,
     is_sensitive = EXCLUDED.is_sensitive,
     is_active = EXCLUDED.is_active;
 
+-- A first-login session must not reach the AI control plane before the required
+-- password change. Patch the authoritative preflight, confirmed-execution, and
+-- canonical-registry entry points. Fail the migration if their identity predicate
+-- has drifted rather than silently applying a partial guard.
+DO $password_gate$
+DECLARE
+  v_signature text;
+  v_oid regprocedure;
+  v_definition text;
+  v_matches integer;
+  v_signatures text[] := ARRAY[
+    'public.rpc_ai_execution_authorize(text,text,text,text,text,bigint,boolean)',
+    'public.rpc_ai_execution_authorize(text,text,text,text,text,bigint,boolean,text,text,text)',
+    'private.rpc_ai_registry_lookup(text,text)'
+  ];
+BEGIN
+  FOREACH v_signature IN ARRAY v_signatures LOOP
+    v_oid := to_regprocedure(v_signature);
+    IF v_oid IS NULL THEN
+      RAISE EXCEPTION 'Required AI authorization function missing: %', v_signature;
+    END IF;
+
+    SELECT pg_get_functiondef(v_oid) INTO v_definition;
+    v_matches := regexp_count(v_definition, 't\\.status\\s*=\\s*''active''', 'i');
+
+    IF v_matches = 0 THEN
+      IF position('must_change_password' in v_definition) > 0 THEN
+        CONTINUE;
+      END IF;
+      RAISE EXCEPTION 'Active-teacher identity predicate not found in %', v_signature;
+    ELSIF v_matches <> 1 THEN
+      RAISE EXCEPTION 'Expected one active-teacher predicate in %, found %', v_signature, v_matches;
+    END IF;
+
+    v_definition := regexp_replace(
+      v_definition,
+      't\\.status\\s*=\\s*''active''',
+      't.status = ''active'' AND COALESCE(t.must_change_password, false) = false',
+      'i'
+    );
+    EXECUTE v_definition;
+  END LOOP;
+END;
+$password_gate$;
+
 -- Academic catalog visibility follows the existing dashboard visibility role matrix.
 INSERT INTO public.role_permissions(role, permission_key, allowed)
 SELECT rp.role, 'academics.catalog.view', rp.allowed
