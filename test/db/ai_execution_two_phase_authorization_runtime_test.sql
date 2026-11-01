@@ -103,17 +103,20 @@ INSERT INTO public.app_web_sessions(session_token,teacher_id,school_id,role,expi
 
 INSERT INTO public.permission_definitions(permission_key,scope_type,is_active) VALUES
   ('students.edit','class',true),
-  ('students.view','global',true);
+  ('students.view','global',true),
+  ('subjects.edit','subject',true);
 
 INSERT INTO private.ai_action_execution_registry
   (action,rpc,risk,confirmation_required,permission_key,scope_type,classification,active)
 VALUES
   ('delete_student','rpc_delete_student','high',true,'students.edit','class',null,true),
-  ('get_students','rpc_get_students','read',false,'students.view','global',null,true);
+  ('get_students','rpc_get_students','read',false,'students.view','global',null,true),
+  ('delete_subject','rpc_delete_subject','high',true,'subjects.edit','subject',null,true);
 
 INSERT INTO private.ai_test_permission_grants(session_token,permission_key,class_name,subject_id) VALUES
   ('token-a','students.edit','Grade 5',null),
   ('token-a','students.view',null,null),
+  ('token-a','subjects.edit',null,5),
   ('token-b','students.edit','Grade 5',null);
 
 INSERT INTO public.ai_confirmation_pending(
@@ -222,6 +225,20 @@ BEGIN
   PERFORM private.assert_ai_auth_error(v_result,'confirmation_proof_required');
 
   v_result := public.rpc_ai_execution_authorize(
+    'token-a','delete_subject','rpc_delete_subject','subjects.edit','Grade 5',5,false
+  );
+  PERFORM private.assert_ai_auth_error(v_result,'scope_input_invalid');
+
+  v_result := public.rpc_ai_execution_authorize(
+    'token-a','delete_subject','rpc_delete_subject','subjects.edit',null,5,false
+  );
+  IF v_result->>'ok' IS DISTINCT FROM 'true'
+     OR v_result->>'execution_ready' IS DISTINCT FROM 'false'
+     OR v_result->>'scope_type' IS DISTINCT FROM 'subject' THEN
+    RAISE EXCEPTION 'Subject-only preflight scope mismatch: %',v_result;
+  END IF;
+
+  v_result := public.rpc_ai_execution_authorize(
     'token-a','get_students','rpc_get_students','students.view',null,null,false
   );
   IF v_result->>'ok' IS DISTINCT FROM 'true'
@@ -237,6 +254,12 @@ DECLARE
   v_result jsonb;
   v_digest text := repeat('a',64);
 BEGIN
+  v_result := public.rpc_ai_execution_authorize(
+    'token-a','delete_subject','rpc_delete_subject','subjects.edit',
+    'Grade 5',5,true,'missing-id',v_digest,private.ai_test_execution_key('token-a','missing-id',v_digest)
+  );
+  PERFORM private.assert_ai_auth_error(v_result,'scope_input_invalid');
+
   v_result := public.rpc_ai_execution_authorize(
     'token-a','delete_student','rpc_delete_student','students.edit',
     'Grade 5',null,true,'confirm-valid',v_digest,private.ai_test_execution_key('token-a','confirm-valid',v_digest)
