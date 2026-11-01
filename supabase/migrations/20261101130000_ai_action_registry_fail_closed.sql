@@ -41,7 +41,7 @@ BEGIN
     END IF;
 
     SELECT pg_get_functiondef(v_oid) INTO v_definition;
-    v_matches := regexp_count(v_definition, 't\.status\s*=\s*''active''', 'i');
+    v_matches := regexp_count(lower(v_definition), 't\.status\s*=\s*''active''');
 
     IF v_matches = 0 THEN
       IF position('must_change_password' in v_definition) > 0 THEN
