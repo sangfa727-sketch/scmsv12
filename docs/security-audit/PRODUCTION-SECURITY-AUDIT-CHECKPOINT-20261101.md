@@ -233,3 +233,32 @@ Status: PARTIAL CATALOG REVIEW / FULL RPC + RUNTIME AUDIT NOT TESTED.
 - Branch comparison at this check: 9 commits ahead, 0 behind main; main SHA 5d6fa5d3047bcd49ca3342c84fbf350faeabd917; one changed file only (this checkpoint).
 - Commit status on prior checkpoint SHA showed Vercel success only; GitHub Actions CI not verified. No PR created from this audit branch.
 - No live DB writes, migrations, application code changes, n8n publish, or runtime abuse tests performed.
+
+
+## Follow-up checkpoint — 2026-11-02 (AI authorization boundary reconciliation)
+
+Exact live definitions of both rpc_ai_execution_authorize overloads were re-read after reviewing the five lifecycle helpers.
+
+Positive controls confirmed in BOTH overloads:
+- Session join enforces active teacher, matching teacher_id/school_id/role, unexpired web session, AND COALESCE(teachers.must_change_password,false)=false. This is a concrete exception to the broader first-login gap: AI execution authorization itself denies a teacher who must change password.
+- The 7-argument preflight validates action/RPC against active private.ai_action_execution_registry, classification, mapped permission and scope, then calls private.web_has_permission. p_confirmed=true is rejected with confirmation_proof_required.
+- The 10-argument execution overload requires p_confirmed=true, non-empty confirmation ID/digest/idempotency key, 64-hex digest, deterministic execution idempotency key derived from hashed session + confirmation ID + digest, and an active registry contract with confirmation_required=true.
+- It locks the confirmation row, validates session/teacher/school, consumed/not-cancelled/not-expired state, digest, action, resolved RPC and risk class; validates the stored __scms_execution_scope object and exact class/subject equality; re-checks current permission; and atomically claims execution_authorized_at once with deterministic-key replay handling.
+- Both overloads exclude internal auth/session/confirmation RPCs from business-action execution.
+
+Residual candidate clarified:
+- Confirmation helper accepts caller-provided resolved_args and action_digest. The 10-arg authorizer validates the stored class/subject scope fields and action/RPC/risk against registry, but the inspected definition does not recompute action_digest from a canonical serialization of the complete resolved_args nor compare every resolved argument against the eventual business RPC arguments. Therefore digest-to-full-argument binding remains a CANDIDATE requiring end-to-end trace of the AI dispatcher and execution payload; do not call it a confirmed authorization bypass.
+- The helper-created confirmation is not automatically sufficient: consume is required, and the 10-arg authorizer applies the checks above. A runtime attempt to forge helper rows and pass authorization has NOT been run.
+- Lifecycle helper functions still do not check must_change_password directly. They may permit non-business confirmation/idempotency state writes for a must-change teacher, but the execution authorization boundary rejects that session. Record this as lifecycle state-integrity/abuse scope, not proof of business execution.
+
+Corrected interpretation:
+- AI execution authorize is first-login-gated in both overloads; do not include it in a claim that all AI business endpoints lack the gate.
+- First-login gap remains confirmed for shared permission helpers, representative business RPCs, Chat and full rpc_web_bootstrap, but the full public RPC caller matrix is not complete.
+
+Next verification:
+- [ ] Trace frontend/n8n AI flow from canonical resolved args → digest calculation → confirmation create → consume → 10-arg authorize → final RPC invocation.
+- [ ] Prove whether final RPC arguments are exactly those represented in the stored confirmation and digest.
+- [ ] Runtime test arbitrary resolved_args/digest + valid action/RPC/scope; assert no unauthorized or altered-argument execution.
+- [ ] Test lifecycle helper state writes for must_change_password=true session without attempting any production business mutation.
+
+No live writes, runtime tests, migrations, app code changes or n8n publication were performed.
