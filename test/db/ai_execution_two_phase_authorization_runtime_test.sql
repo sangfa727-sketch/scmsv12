@@ -477,8 +477,8 @@ CREATE TEMP TABLE ai_concurrent_results (
   result jsonb NOT NULL
 );
 
-SELECT dblink_connect('auth_first','host=127.0.0.1 port=5432 dbname=' || current_database() || ' user=scms_ai_test password=scms_ai_test');
-SELECT dblink_connect('auth_second','host=127.0.0.1 port=5432 dbname=' || current_database() || ' user=scms_ai_test password=scms_ai_test');
+SELECT dblink_connect('auth_first','host=127.0.0.1 port=5432 dbname=' || current_database() || ' user=scms_ai_auth_test password=scms_ai_auth_test');
+SELECT dblink_connect('auth_second','host=127.0.0.1 port=5432 dbname=' || current_database() || ' user=scms_ai_auth_test password=scms_ai_auth_test');
 
 SELECT dblink_send_query(
   'auth_first',
