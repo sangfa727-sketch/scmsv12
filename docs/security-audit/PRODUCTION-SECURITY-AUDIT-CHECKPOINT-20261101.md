@@ -254,3 +254,24 @@ A fresh read-only query across public functions whose definitions reference `app
 3. Separate the 60 direct-session candidates into (a) business RPCs requiring direct gate, (b) helper-delegating/indirect controls, and (c) intentional auth/AI lifecycle exceptions.
 4. Trace every shared-helper caller before proposing any central helper change.
 5. Do not implement or deploy until the full caller matrix and regression tests are complete.
+
+
+## Follow-up checkpoint — 2026-11-01 (auth lifecycle and bootstrap exact review)
+
+### Auth lifecycle definitions inspected
+- `rpc_email_login`, `rpc_teacher_login`, `rpc_teacher_login_by_login_name`, `rpc_teacher_web_login`: authenticate credentials/challenge, require active teacher, create teacher web session and return `must_change_password`. These are intentional login exceptions; they do not themselves enforce a business-operation gate.
+- `rpc_google_login`: linked Google login creates session and returns `must_change_password`; invite/new-school paths create accounts with the flag false. Preserve the flag for existing linked users.
+- `rpc_email_signup`: invite/new-school registration creates accounts with `must_change_password=false`; not a first-login reset path.
+- `rpc_web_session_verify`: validates expiry, active teacher, session-school parity and session-role parity; returns `must_change_password`. It also refreshes session expiry to 30 days even while the flag is true. Consider shorter/restricted session lifetime during mandatory password change, but do not break the change-password flow.
+- `rpc_change_password`: validates session expiry, active teacher and school/role parity. If `must_change_password=true`, it intentionally skips old-password verification; otherwise it verifies old password. It hashes the new password via `_scms_hash_password`, which enforces minimum length 6, then clears the flag and stamps `password_changed_at`.
+- `rpc_web_logout`: deletes the supplied session token; lifecycle exception.
+- `rpc_web_bootstrap`: **not restricted for first-login**. It validates session/active teacher/school/role parity but does not inspect `must_change_password`. It returns teacher identity/profile fields, school name/config, all active school classes, teacher assigned classes/subjects, computed permission list and admin flag, and extends session expiry by 30 days. Therefore a teacher whose login response says `must_change_password=true` can still call the full bootstrap endpoint according to the static definition. Runtime reproduction is still required, but this is a high-priority confirmed static policy gap.
+  
+### Gate design implications
+- A restricted bootstrap path does not currently exist in the inspected `rpc_web_bootstrap` definition. Add an explicit limited response branch or a separate restricted bootstrap endpoint in a future implementation design; do not simply hide the UI.
+- Login, session verify, logout and password change remain required exceptions.
+- Full bootstrap and all business RPCs must be denied or minimized until password change succeeds.
+- Preserve parent/mobile authentication separately; current findings concern `app_web_sessions` teacher-web sessions.
+- Password-change function allows a 6-character minimum through `_scms_hash_password`; review whether current product password policy should be stronger, but do not silently change compatibility requirements.
+
+Status: AUTH EXCEPTION SOURCE REVIEW COMPLETE FOR THE 10 CANDIDATE FUNCTIONS / FULL BOOTSTRAP STATIC GAP CONFIRMED / RUNTIME NOT TESTED / NO IMPLEMENTATION.
