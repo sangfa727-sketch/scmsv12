@@ -223,6 +223,30 @@ BEGIN
   END IF;
 
   UPDATE private.ai_action_execution_registry
+     SET permission_key = CASE
+           WHEN action = 'get_health_profile' THEN 'health.view'
+           ELSE 'health.edit'
+         END,
+         scope_type = 'class',
+         classification = CASE
+           WHEN action = 'get_health_profile' THEN 'sensitive_read'
+           ELSE 'health_mutation'
+         END
+   WHERE active = true
+     AND (action, rpc) IN (
+       ('add_health_visit', 'rpc_add_health_visit'),
+       ('add_vaccination', 'rpc_add_vaccination'),
+       ('delete_health_visit', 'rpc_delete_health_visit'),
+       ('delete_vaccination', 'rpc_delete_vaccination'),
+       ('get_health_profile', 'rpc_get_health_profile'),
+       ('upsert_health_profile', 'rpc_upsert_health_profile')
+     );
+  GET DIAGNOSTICS v_mapped = ROW_COUNT;
+  IF v_mapped <> 6 THEN
+    RAISE EXCEPTION 'Expected to map 6 Health actions to dedicated class permissions; mapped %', v_mapped;
+  END IF;
+
+  UPDATE private.ai_action_execution_registry
      SET permission_key = 'attendance.audit.view',
          scope_type = 'global',
          risk = 'high',
