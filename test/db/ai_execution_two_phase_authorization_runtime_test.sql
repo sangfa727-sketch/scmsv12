@@ -437,6 +437,10 @@ $overload$;
 -- Commit fixtures so independent PostgreSQL sessions can contend on the same row.
 COMMIT;
 
+-- Restore the grant removed by the permission-revocation negative case.
+INSERT INTO private.ai_test_permission_grants(session_token,permission_key,class_name,subject_id)
+VALUES('token-a','students.edit','Grade 5',null);
+
 CREATE EXTENSION IF NOT EXISTS dblink;
 
 INSERT INTO public.ai_confirmation_pending(
