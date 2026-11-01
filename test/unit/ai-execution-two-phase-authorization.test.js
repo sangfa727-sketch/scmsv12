@@ -103,7 +103,7 @@ test('PostgREST overloads are explicit and privileges remain restricted', () => 
   assert.match(sql, /notify pgrst, 'reload schema'/);
 });
 
-test('runtime harness covers expiry, permission revocation, cross-school and malformed scope', () => {
+test('runtime harness covers lifecycle failures and concurrent same-key authorization replay', () => {
   const harness = fs.readFileSync(
     'test/db/ai_execution_two_phase_authorization_runtime_test.sql',
     'utf8'
@@ -117,6 +117,10 @@ test('runtime harness covers expiry, permission revocation, cross-school and mal
     "'confirmation_scope_invalid'",
     "'confirm-permission-revoked'",
     "'permission_denied'",
-    'ROLLBACK;'
+    'COMMIT;',
+    'dblink_send_query',
+    'ai_test_authorize_and_pause',
+    'pg_sleep(3)',
+    'execution_authorization_replayed'
   ]) assert.ok(harness.includes(fragment), 'runtime harness missing: ' + fragment);
 });
