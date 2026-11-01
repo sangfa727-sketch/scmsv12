@@ -234,3 +234,23 @@ Live catalog query returned 34 `rpc_chat_%` signatures:
 ### Functional contract candidate
 - `rpc_chat_inquiry_update` always assigns `assigned_teacher_id=p_assigned_teacher_id`. If clients omit this optional argument while only changing status, an existing assignee is cleared. Before changing code, inspect frontend callers and decide whether NULL means “clear assignment” or “leave unchanged”; if both are needed, use an explicit clear flag or distinguish omitted vs explicit NULL.
 - `rpc_chat_group_create` allows any active teacher to create a PROJECT/EVENT group and invite active same-school teachers; no admin/permission gate appears in the exact definition. This may be intended collaboration behavior. Confirm product policy and test that only same-school active teachers can be added.
+
+
+## Follow-up checkpoint — 2026-11-01 (first-login gate inventory expansion)
+
+A fresh read-only query across public functions whose definitions reference `app_web_sessions` returned 175 signatures. The query now explicitly counted all four shared web permission helpers plus billing helper calls; therefore its counts supersede only the earlier narrower query where the criteria differed.
+
+- 175 session-function signatures.
+- 102 directly contain a call/pattern for a shared permission/student/health/billing guard.
+- 73 do not contain those shared-helper text patterns.
+- 13 contain a textual `must_change_password` mention (not proof of enforcement).
+- 100 of the 102 shared-guard callers contain no textual `must_change_password` mention.
+- 60 direct-session, no-shared-guard-text, no-password-gate-text functions remain business/security review candidates after excluding 10 auth/session exception candidates. This list includes Admin, Chat, AI lifecycle, legacy Chat, Telegram, Settings and monthly-summary endpoints; it is not a confirmed 60-vulnerability count.
+- The prior “100/175” metric came from a narrower shared-helper query; the current 102/175 metric uses a broader explicit helper set. Keep both as historical query snapshots, and use 102 for this current query definition.
+
+### Next first-login gate work
+1. Inspect exact definitions and caller contracts for the 10 auth/session exception candidates: email/Google/teacher login, session verify/logout, password change and bootstrap-related functions.
+2. Build the teacher-web-only gate contract without affecting parent/mobile tokens.
+3. Separate the 60 direct-session candidates into (a) business RPCs requiring direct gate, (b) helper-delegating/indirect controls, and (c) intentional auth/AI lifecycle exceptions.
+4. Trace every shared-helper caller before proposing any central helper change.
+5. Do not implement or deploy until the full caller matrix and regression tests are complete.
