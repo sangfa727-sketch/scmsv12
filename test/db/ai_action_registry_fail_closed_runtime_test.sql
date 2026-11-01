@@ -19,7 +19,8 @@ $roles$;
 CREATE TABLE public.schools (
   school_id text PRIMARY KEY,
   school_name text NOT NULL,
-  status text NOT NULL
+  status text NOT NULL,
+  must_change_password boolean NOT NULL DEFAULT false
 );
 
 CREATE TABLE public.teachers (
@@ -63,6 +64,91 @@ CREATE TABLE private.ai_action_execution_registry (
   classification text,
   active boolean NOT NULL DEFAULT true
 );
+
+-- Minimal function fixtures let the migration patch the exact active-teacher
+-- predicate used by both authorization phases and canonical registry lookup.
+CREATE OR REPLACE FUNCTION public.rpc_ai_execution_authorize(
+  p_session_token text,
+  p_action text,
+  p_rpc text,
+  p_permission_key text,
+  p_class_name text DEFAULT NULL,
+  p_subject_id bigint DEFAULT NULL,
+  p_confirmed boolean DEFAULT false
+) RETURNS jsonb
+LANGUAGE plpgsql
+AS $function$
+DECLARE v_sess record;
+BEGIN
+  SELECT s.teacher_id,s.school_id,s.role INTO v_sess
+    FROM public.app_web_sessions s
+    JOIN public.teachers t
+      ON t.teacher_id=s.teacher_id AND t.school_id=s.school_id AND t.role=s.role
+   WHERE s.session_token=p_session_token
+     AND s.expires_at>now()
+     AND t.status='active'
+   LIMIT 1;
+  IF NOT FOUND THEN RETURN jsonb_build_object('ok',false,'error','invalid_session'); END IF;
+  RETURN jsonb_build_object('ok',true,'authorized',true);
+END;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.rpc_ai_execution_authorize(
+  p_session_token text,
+  p_action text,
+  p_rpc text,
+  p_permission_key text,
+  p_class_name text,
+  p_subject_id bigint,
+  p_confirmed boolean,
+  p_confirmation_id text,
+  p_action_digest text,
+  p_execution_idempotency_key text
+) RETURNS jsonb
+LANGUAGE plpgsql
+AS $function$
+DECLARE v_sess record;
+BEGIN
+  SELECT s.teacher_id,s.school_id,s.role INTO v_sess
+    FROM public.app_web_sessions s
+    JOIN public.teachers t
+      ON t.teacher_id=s.teacher_id AND t.school_id=s.school_id AND t.role=s.role
+   WHERE s.session_token=p_session_token
+     AND s.expires_at>now()
+     AND t.status='active'
+   LIMIT 1;
+  IF NOT FOUND THEN RETURN jsonb_build_object('ok',false,'error','invalid_session'); END IF;
+  RETURN jsonb_build_object('ok',true,'authorized',true);
+END;
+$function$;
+
+CREATE OR REPLACE FUNCTION private.rpc_ai_registry_lookup(
+  p_session_token text,
+  p_action text
+) RETURNS jsonb
+LANGUAGE plpgsql
+AS $function$
+DECLARE v_session record;
+BEGIN
+  SELECT s.teacher_id,s.school_id,s.role INTO v_session
+    FROM public.app_web_sessions s
+   WHERE s.session_token=p_session_token AND s.expires_at>now()
+   LIMIT 1;
+  IF NOT FOUND THEN RETURN jsonb_build_object('ok',false,'error','auth_required'); END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM public.teachers t
+     WHERE t.teacher_id=v_session.teacher_id
+       AND t.school_id=v_session.school_id
+       AND t.role=v_session.role
+       AND t.status='active'
+  ) THEN
+    RETURN jsonb_build_object('ok',false,'error','teacher_session_invalid');
+  END IF;
+
+  RETURN jsonb_build_object('ok',true,'active',true,'action',p_action);
+END;
+$function$;
 
 CREATE TABLE public.subjects (
   id bigserial PRIMARY KEY,
@@ -177,6 +263,7 @@ VALUES ('teacher-a','school-a','teacher','active'),
 INSERT INTO public.app_web_sessions(session_token,teacher_id,school_id,role,expires_at)
 VALUES ('token-teacher-a','teacher-a','school-a','teacher',now()+interval '1 day'),
        ('token-admin-a','admin-a','school-a','admin',now()+interval '1 day'),
+       ('token-pw-required','teacher-password-change','school-a','admin',now()+interval '1 day'),
        ('token-admin-b','admin-b','school-b','admin',now()+interval '1 day');
 
 INSERT INTO public.subjects(school_id,subject_name,subject_code,display_order,is_active,subject_color)
@@ -249,6 +336,38 @@ BEGIN
    ) AND active=false;
   IF v_count<>9 THEN
     RAISE EXCEPTION 'Expected 9 unsupported actions to fail closed; got %',v_count;
+  END IF;
+
+  v_result := public.rpc_ai_execution_authorize(
+    'token-pw-required','get_students','rpc_get_students','students.view',NULL,NULL,false
+  );
+  IF v_result->>'error' IS DISTINCT FROM 'invalid_session' THEN
+    RAISE EXCEPTION 'AI preflight must reject a session requiring password change: %',v_result;
+  END IF;
+
+  v_result := public.rpc_ai_execution_authorize(
+    'token-teacher-a','get_students','rpc_get_students','students.view',NULL,NULL,false
+  );
+  IF v_result->>'ok' IS DISTINCT FROM 'true' THEN
+    RAISE EXCEPTION 'AI preflight should allow a password-complete active teacher: %',v_result;
+  END IF;
+
+  v_result := public.rpc_ai_execution_authorize(
+    'token-pw-required','get_health_profile','rpc_get_health_profile','health.view',
+    'G1',NULL,true,'cfm-test',repeat('a',64),'ai_confirm_test'
+  );
+  IF v_result->>'error' IS DISTINCT FROM 'invalid_session' THEN
+    RAISE EXCEPTION 'Confirmed execution authorization must reject a session requiring password change: %',v_result;
+  END IF;
+
+  v_result := private.rpc_ai_registry_lookup('token-pw-required','get_students');
+  IF v_result->>'error' IS DISTINCT FROM 'teacher_session_invalid' THEN
+    RAISE EXCEPTION 'Canonical registry lookup must reject a session requiring password change: %',v_result;
+  END IF;
+
+  v_result := private.rpc_ai_registry_lookup('token-teacher-a','get_students');
+  IF v_result->>'ok' IS DISTINCT FROM 'true' THEN
+    RAISE EXCEPTION 'Canonical registry lookup should accept a password-complete teacher: %',v_result;
   END IF;
 
   v_result := public.rpc_get_subjects('token-teacher-a');
