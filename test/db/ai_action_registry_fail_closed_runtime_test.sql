@@ -255,10 +255,11 @@ INSERT INTO public.schools(school_id,school_name,status)
 VALUES ('school-a','Synthetic School A','active'),
        ('school-b','Synthetic School B','active');
 
-INSERT INTO public.teachers(teacher_id,school_id,role,status)
-VALUES ('teacher-a','school-a','teacher','active'),
-       ('admin-a','school-a','admin','active'),
-       ('admin-b','school-b','admin','active');
+INSERT INTO public.teachers(teacher_id,school_id,role,status,must_change_password)
+VALUES ('teacher-a','school-a','teacher','active',false),
+       ('admin-a','school-a','admin','active',false),
+       ('teacher-password-change','school-a','admin','active',true),
+       ('admin-b','school-b','admin','active',false);
 
 INSERT INTO public.app_web_sessions(session_token,teacher_id,school_id,role,expires_at)
 VALUES ('token-teacher-a','teacher-a','school-a','teacher',now()+interval '1 day'),
