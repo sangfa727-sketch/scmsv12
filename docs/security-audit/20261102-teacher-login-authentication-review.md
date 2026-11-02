@@ -607,3 +607,48 @@ It does **not** verify a linked confirmation ID, `execution_authorized_at`, a de
 - Runtime tests remain unexecuted. No production session, credential, RPC state, table row, migration, Edge Function, ACL, frontend code, or n8n workflow was changed.
 
 **Disposition:** Auth / teacher session review confirms the first-login bypass at bootstrap/session verification, a 30-day renewal while the flag is true, a six-character-only password policy, and an incorrectly immutable password-hash helper that generates random salts. The password-change route remains the intended first-login escape hatch, but its policy and session-revocation semantics require hardening. Domain remains **in progress / not approved**.
+
+
+### Attendance RPC review — 2026-11-02
+
+**Scope:** Read-only inspection of the live Attendance RPC definitions, overload signatures, SECURITY DEFINER status, and EXECUTE ACLs. Three logical RPC names resolve to five signatures. No attendance rows or audit-log records were read or changed.
+
+#### Inventory
+
+| Logical RPC / signature | First-login reference | EXECUTE ACL | Disposition |
+|---|---:|---|---|
+| `rpc_get_attendance(text,integer)` | No | anon, authenticated, service_role | Session-bound read |
+| `rpc_get_attendance_audit(text,text,date,date,integer)` | No | anon, authenticated, service_role | Session-bound admin audit read |
+| `rpc_save_attendance(text,text,date,jsonb)` | No | anon, authenticated, service_role | Session-bound write |
+| `rpc_save_attendance(text,text,date,text,jsonb)` | No | service_role only (plus postgres) | Legacy privileged write |
+| `rpc_save_attendance(text,text,text,text,jsonb)` | No | service_role only (plus postgres) | Legacy privileged upsert |
+
+All five definitions are `SECURITY DEFINER`. The three session-bound signatures accept a teacher session token and enforce application-level checks. The two legacy signatures do not accept a session token and must be treated as privileged service-role interfaces, not teacher-facing RPCs.
+
+#### Session-bound controls
+
+- `rpc_get_attendance` validates an unexpired session, active teacher, and exact teacher/session school and role parity. It clamps lookback to 0–365 days and constrains attendance rows to the session school. Admin/super_admin roles bypass per-class `attendance.view`; other roles must pass the class-scoped permission helper.
+- `rpc_get_attendance_audit` validates session/teacher school and role parity, active teacher, and active school. It requires admin/super_admin plus `attendance.audit.view`, rejects inverted date ranges, clamps the limit to 1–100, and filters audit rows by the session school, web source, and exact `attendance.save` action.
+- The session-bound `rpc_save_attendance` validates session/teacher school and role parity, active teacher, nonblank class, `attendance.edit` permission, non-null date, array payload, nonempty records, unique student IDs, object shape, allowed status codes (`P/A/L/T/S/E/H`), note length <=200, and active student membership in the session school/class. It derives `name_en` from the same-school student row, writes with the session teacher identity, and inserts an attendance audit event.
+- The session-bound save deletes existing attendance rows for the same school/class/date and inserts the submitted set. The function call is transactionally atomic, but the business behavior is full-day replacement rather than per-student upsert. Confirm that this is intended, and test concurrent saves and preservation of previously recorded rows.
+
+**First-login disposition:** All three session-bound functions omit `must_change_password`. The read and write paths therefore inherit the same missing first-login boundary. The admin read bypass is role-based and school-scoped; it does not substitute for first-login enforcement.
+
+#### Legacy service-role overloads — privileged caller risk
+
+1. `rpc_save_attendance(p_school_id,p_class,p_date,p_teacher_tg,p_records)` deletes all rows for the caller-supplied school/class/date and inserts every record from the supplied JSON array. It does not validate a teacher session, verify the school/class/teacher relationship, validate student membership, constrain status values, or emit an audit event in the inspected body.
+2. `rpc_save_attendance(p_school_id,p_teacher_id,p_class,p_date,p_records)` accepts caller-supplied school and teacher IDs and upserts records by `(school_id, student_id, date)`. It does not validate the teacher's active status/school, student membership, class assignment, or status values in the inspected body.
+
+The inspected ACL for both overloads is limited to `postgres` and `service_role`; anon/authenticated do not have EXECUTE. This materially narrows direct exposure, but service_role is highly privileged and the functions are SECURITY DEFINER. Their safety depends on the trusted caller validating the actor, school, class, student set, and allowed attendance state before invocation.
+
+**Caller trace limitation:** The live Supabase Edge Function inventory returned five active functions (Google login, parent Google login, school asset upload, student-photo signed URLs, and admission-photo signed URLs); none is an Attendance-named Edge Function. GitHub code search for the exact `save_attendance` symbol returned no matches. This does not prove that no external trusted backend, Telegram bot, scheduled process, or other service-role caller exists. The two legacy overloads remain **caller-unverified** and must not be revoked or changed until all service-role call paths are traced.
+
+#### Required follow-up
+
+- Trace every service-role caller of both legacy overload signatures, including any external bot/automation path, and verify that the caller binds the actor and school from trusted authentication rather than client-supplied IDs.
+- If no legitimate caller remains, plan a controlled deprecation/removal after verifying production usage and migration history. If callers remain, replace the trust boundary with a narrowly authenticated server-side contract and add server-side validation/audit events.
+- Add disposable-database tests for cross-school student IDs, mismatched teacher/school, inactive teachers/students, invalid status values, malformed/duplicate payloads, class/date replacement, concurrent saves, and failure atomicity.
+- Apply the shared first-login gate to the three session-bound Attendance functions while preserving the legitimate password-change/logout allowlist.
+- Reconcile the session-bound overload with frontend callers and the canonical AI action registry before any implementation change.
+
+**Disposition:** Attendance is **in progress / not approved**. The session-bound paths have useful school/class/permission checks but no first-login gate. The two service-role-only overloads have broad caller-controlled mutation semantics; their direct ACL is restricted, but their trusted caller chain has not been established. No production changes or RPC executions were performed.
