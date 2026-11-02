@@ -652,3 +652,55 @@ The inspected ACL for both overloads is limited to `postgres` and `service_role`
 - Reconcile the session-bound overload with frontend callers and the canonical AI action registry before any implementation change.
 
 **Disposition:** Attendance is **in progress / not approved**. The session-bound paths have useful school/class/permission checks but no first-login gate. The two service-role-only overloads have broad caller-controlled mutation semantics; their direct ACL is restricted, but their trusted caller chain has not been established. No production changes or RPC executions were performed.
+
+
+### Library RPC review — 2026-11-02
+
+**Scope:** Read-only review of seven live Library RPC definitions, SECURITY DEFINER status, EXECUTE ACLs, and the book/checkout table columns, indexes, and check/foreign-key constraint metadata. No library book or checkout rows were read or changed.
+
+#### Function inventory
+
+All seven functions are `SECURITY DEFINER`, have anon/authenticated/service_role EXECUTE, and omit `must_change_password`.
+
+| Function | Operation | Main authorization |
+|---|---|---|
+| `rpc_get_books` | Read book catalog and availability counts | `library.view` |
+| `rpc_get_book_checkouts` | Read checkout history for a book | `library.view` |
+| `rpc_add_book` | Add a book | `library.manage` |
+| `rpc_update_book` | Update book metadata/copy count | `library.manage` |
+| `rpc_delete_book` | Delete a book | `library.manage` |
+| `rpc_checkout_book` | Check out a copy to a student | `library.manage` |
+| `rpc_return_book` | Mark a checkout returned and increment availability | `library.manage` |
+
+The functions resolve the actor's session school and use the shared permission helper before the business operation. The helper supplies the stricter active-teacher and session/teacher school/role validation; several Library definitions' initial teacher join checks only teacher ID, so the helper dependency must remain in place or the direct lookup must be hardened equivalently.
+
+#### Positive controls observed
+
+- Book list is filtered to the actor's session school; the open-checkout count is aggregated by book ID.
+- Checkout history is filtered to the session school and selected book; the function returns a limited set of checkout/student fields rather than the full checkout row.
+- Book creation derives school ID from the session, requires `library.manage`, requires a title, and initializes total/available copies from a nonnegative value.
+- Checkout locks the same-school book row with `FOR UPDATE`, checks available copies, checks that the student belongs to the session school, inserts the checkout, and decrements availability. The row lock serializes concurrent checkout attempts for the same book.
+- Return updates only an unreturned checkout belonging to the session school, then increments the associated book's available count.
+- Delete is scoped to the session school and refuses deletion when active checkouts exist.
+- Table metadata confirms primary keys on book ID and checkout ID, foreign keys for school/book/student/creator references, and nonnegative check constraints on `total_copies` and `available_copies`.
+
+#### Findings and hardening items
+
+1. **First-login gate absent:** All seven functions omit `must_change_password`. A first-login-required teacher who has `library.view` or `library.manage` can still reach these read/write paths through the current helper, which does not enforce first-login.
+2. **Cross-school existence side channel in delete:** `rpc_delete_book` counts active checkouts by `book_id` without filtering by the session school before attempting the school-scoped delete. Since book IDs are globally primary-keyed, a caller with Library management permission may distinguish a foreign book ID with active checkouts (`has_active_checkouts`) from one without, before the scoped delete returns not found. Scope the checkout count to `school_id=v_sess.school_id` and verify non-enumerating error behavior.
+3. **Inactive student checkout:** `rpc_checkout_book` checks that the student ID belongs to the same school but does not require `students.status='Active'`. Confirm whether historical/inactive students may borrow; if not, add an active-status check before inserting.
+4. **Checkout-history join should include tenant key:** `rpc_get_book_checkouts` joins students by `student_id` while the checkout rows are filtered by school. Add `st.school_id=c.school_id` to make the tenant relationship explicit and robust even if student-ID uniqueness assumptions change.
+5. **Copy-count invariant:** `rpc_update_book` recalculates available copies as `greatest(new_total - active_checkouts, 0)`. The table checks prevent negative totals/availability, but the function can still set `total_copies` below the number already checked out. Decide whether that state is valid; otherwise reject reductions below active checkout count. Add concurrency tests around checkout and copy-count updates.
+6. **Delete with returned history:** The function blocks only active checkouts. The table has a foreign key from checkout to book; verify the FK delete rule and expected behavior when a book has only returned checkout history. If history is intended to be retained, prefer an archive/soft-delete state rather than a hard delete; otherwise return a controlled error rather than an uncaught FK failure.
+7. **Auditability:** The inspected Library create/update/delete/checkout/return functions do not write an audit-log event. Decide whether inventory and student borrowing mutations require actor-attributed audit events, especially for dispute resolution and inventory reconciliation.
+8. **Date/input policy:** Checkout due date and notes are caller-supplied with no visible date-order or text-length validation in the inspected body. Define server-side rules for due date, notes, and maximum checkout duration.
+9. **Cross-school integrity at table boundary:** The tables have individual school/book/student foreign keys, but the reviewed function logic is the main place binding the book, student, and checkout to the same school. Add disposable tests and consider composite tenant-aware constraints where the schema supports them.
+
+#### Runtime and caller verification still required
+
+- Run synthetic two-school tests for guessed foreign book IDs, checkout-history joins, inactive students, returned-history deletion, and mismatched school/book/student relationships.
+- Run concurrency tests for simultaneous checkout, return, copy-count updates, and delete-vs-checkout races.
+- Reconcile every frontend caller and canonical AI action registry mapping for these seven functions. No production RPC was invoked and no frontend caller parity is claimed by this pass.
+- Apply the shared first-login gate before any Library read or mutation, without weakening the existing school/permission checks.
+
+**Disposition:** Library is **in progress / not approved**. The shared permission model and school filters provide useful controls, but first-login remains unguarded, and the delete side channel plus data-integrity/auditability items require resolution. No production changes or data access occurred.
