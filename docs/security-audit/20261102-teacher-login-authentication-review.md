@@ -363,3 +363,20 @@ Source-level control review:
 **First-login disposition:** All 33 remain blocked from production approval until a common first-login gate is applied. Existing membership/role/school checks are useful independent controls but do not replace the password-change requirement.
 
 **Separate legacy function:** `rpc_chat_send(p_school_id,p_channel,p_teacher_id,p_teacher_name,p_text)` is a distinct non-session-parameter function and is not one of the 33 teacher-session candidates. The inspected ACL does not grant `anon` EXECUTE. Its caller-supplied actor identity and school parameters still require a separate caller/ACL review; do not treat it as protected by the first-login gate or the session-bound Chat RPC design.
+
+
+### Shared teacher permission helper chain — definition-level review
+
+The five live private helper definitions were inspected directly. All are `SECURITY DEFINER`; none references `must_change_password`.
+
+- `private.web_has_permission`: validates nonblank session/permission, unexpired `app_web_sessions`, active teacher, and exact teacher/session school and role parity. It resolves active permission scope, role permission, most recent teacher override, and class/subject assignment. It correctly fails closed on missing scope/permission/assignment. **Missing:** first-login flag check.
+- `private.web_has_student_class_permission`: validates the session and active teacher, delegates to `web_has_permission`, then checks admin/coordinator role or active class assignment. **Missing:** first-login flag check, inherited from its helper.
+- `private.web_has_student_permission`: resolves the student's class through a matching school/session row, then delegates to the class helper. **Missing:** first-login flag check, inherited from its helper.
+- `private.web_has_health_student_permission`: restricts keys to `health.view` / `health.edit`, validates active teacher and session school/role parity, confirms the student is in the same school, requires class-scoped active permission definition, checks role permission/teacher override, and enforces role/class assignment. **Missing:** first-login flag check.
+- `private.web_has_student_record_permission`: resolves a health visit or vaccination to its student and delegates to `web_has_student_permission`. It therefore inherits the missing first-login gate. Its record lookup should also be reviewed for school scoping and non-enumerating error behavior as a separate defense-in-depth item.
+
+**Conclusion:** The permission engine is doing meaningful role, override, assignment, and tenant-scope work for normal sessions, but it has no shared first-login condition. Adding a gate only to the frontend or only to `rpc_web_bootstrap` would leave all RPCs that call these helpers exposed to the same policy gap. The gate must be inside the shared server-side authorization path, and direct RPCs that do not use the helpers must also be updated.
+
+### Student / Health data handling boundary
+
+The inspected student list RPC returns student and parent contact attributes (including parent phone, email, and Telegram ID) in its JSON result. The health profile RPC returns blood type, allergies, medical conditions, medications, emergency contact, doctor details, and health notes, along with vaccination and visit history. These are sensitive data classes. This audit read only function definitions; it did not query student/parent rows or retrieve photos. Runtime tests must use synthetic data and assert no data is returned when first-login is required.
