@@ -759,3 +759,65 @@ All eight functions are `SECURITY DEFINER`, grant EXECUTE to anon/authenticated/
 - No live student data, student photos, or route records were accessed; no production RPC was executed and no production code/database/n8n changes were made.
 
 **Disposition:** Transport remains **in progress / not approved**. School-scoped permission controls exist, but first-login enforcement is missing and several explicit tenant-join, child-routine privacy, lifecycle, and auditability improvements remain.
+
+
+### Storage / media authorization and photo RPC review — 2026-11-02
+
+**Scope:** Read-only review of eight photo-related RPC definitions and the live deployed upload/signed-URL Edge Function sources. No Storage objects were listed, downloaded, opened, or modified; no student/admission photos or personal photo data were accessed.
+
+#### RPC inventory and first-login result
+
+All eight photo-related RPC definitions are `SECURITY DEFINER` and omit `must_change_password`.
+
+| Function | Purpose | EXECUTE ACL |
+|---|---|---|
+| `rpc_authorize_student_photo_read` | Parent/teacher student-photo read authorization | service_role only |
+| `rpc_authorize_student_photo_upload` | Teacher student-photo upload authorization | service_role only |
+| `rpc_authorize_admission_photo_read` | Admission-photo read authorization | service_role only |
+| `rpc_authorize_admission_photo_upload` | Admission-photo upload authorization | service_role only |
+| `rpc_set_student_photo` | Store student photo URL | anon, authenticated, service_role |
+| `rpc_set_admission_photo` | Store admission photo URL | anon, authenticated, service_role |
+| `rpc_set_teacher_photo` | Update current teacher photo URL | anon, authenticated, service_role |
+| `rpc_app_set_student_photo` | Telegram/app-session student photo update | service_role only |
+
+The four authorization helpers and `rpc_app_set_student_photo` are service-role-only. The three `rpc_set_*_photo` functions are directly callable by anon/authenticated and must independently enforce their session, tenant, permission, and object-path rules.
+
+#### Positive controls observed
+
+- Student-photo read authorization supports two distinct paths: a parent session bound to the exact student and active school, or a teacher web session with teacher/session school and role parity, active teacher/school, and `students.view` permission.
+- Teacher student-photo read authorization verifies that the stored object path begins with the student's school prefix, rejects traversal/encoded traversal patterns, checks canonical student-folder binding, and rejects paths shared with another student's record under its legacy-path compatibility rules.
+- Student-photo upload authorization validates an active teacher session and active school, resolves the student within the session school, and requires `students.edit`.
+- The app/Telegram student-photo setter requires a linked app session, matching teacher/school/Telegram identity, active teacher/school, and an allowlisted administrative/coordinator role. It validates student ID path characters and constrains the URL path to the expected school/student prefix and UUID image filename, then writes an audit event.
+- The public web student-photo setter validates an active teacher session and active school, requires `students.edit`, constrains the path prefix to the current school/student, and updates only the same-school student.
+- Live `student-photo-signed-urls` v2 and `admission-photo-signed-urls` v2 handlers use service_role to call the corresponding authorization RPC per requested ID, cap requests at 100 IDs and 32 KiB, return `Cache-Control: private, no-store`, and issue 300-second signed URLs. The handlers omit denied/missing items instead of falling back to another student/admission.
+- Live `upload-school-asset` v6 bounds multipart request size, enforces image MIME and JPEG/PNG/WebP signature checks, caps student/admission images at 3 MiB, and calls the student/admission upload authorization RPC before uploading those object types.
+
+#### First-login and endpoint-specific gaps
+
+- Teacher-session photo read/upload authorization still relies on the shared student permission helper, which does not enforce `must_change_password`. A first-login-required teacher with student view/edit permission can therefore pass these photo authorization RPCs.
+- The public `rpc_set_student_photo` path also uses the same helper and does not enforce first-login.
+- `rpc_set_teacher_photo` validates a live teacher session and same-school row update but does not call a permission helper or validate session/teacher role parity in its own lookup. This may be an intentional self-profile capability, but it should be explicitly documented and retain strict actor/session binding.
+- `rpc_set_teacher_photo` does not validate the supplied photo URL's scheme, host, bucket, or path. `rpc_set_student_photo` accepts an arbitrary HTTP(S) host so long as the path matches the student-photo bucket path shape; it does not bind the hostname to the current Supabase project. These public RPCs can therefore persist externally hosted or noncanonical photo URLs unless another layer constrains callers.
+- `rpc_app_set_student_photo` uses an app/Telegram session rather than the web first-login flag. It correctly checks linked session, active teacher/school and role allowlist, but the URL regex accepts any subdomain matching `*.supabase.co`, not necessarily this exact project host.
+- The public `rpc_set_student_photo` and `rpc_set_teacher_photo` bodies do not emit actor-attributed audit events; the app/Telegram student setter does. Add consistent audit events for photo set/remove operations.
+- The admission-photo authorization and setter paths were already covered in the Admissions review; their first-login omission is consistent with this photo-domain inventory.
+
+#### Deployed Edge Function / Storage boundary
+
+- The active upload and signed-URL Edge Functions have `verify_jwt=false`; they implement their own custom session validation. Wildcard CORS is not authentication and must not be counted as a security control.
+- `upload-school-asset` v6 performs direct service-role lookups of `app_web_sessions`, `teachers`, and `schools`, but does not check `must_change_password`. Student/admission kinds call the authorization RPCs, which also omit that flag. The logo/cover path checks admin/super_admin role but does not enforce the acting admin's first-login flag. The teacher asset kind has no additional permission-key or self-identity binding in the inspected Edge handler.
+- The deployed v6 uploader sets `Cache-Control: public, max-age=31536000, immutable` for every asset kind and returns a public object URL. This conflicts with the private/no-store signed-URL design for student/admission photos.
+- Prior live Storage configuration review confirms the `student-photos` bucket is public and has a bucket-wide PUBLIC SELECT policy. Therefore the per-student/per-admission authorization RPCs and signed-URL handlers do not prevent direct public object reads while the bucket remains public. This is a confirmed static privacy exposure configuration; no actual photo was fetched and no runtime disclosure was tested.
+- The deployed `upload-school-asset` source differs from repository main, which has conditional private/no-store cache behavior for student/admission photos. The live deployed version remains v6; do not assume repository source changes are deployed.
+
+#### Required remediation sequence (not implemented)
+
+1. Treat student/admission photos as sensitive private objects. Plan a controlled private-bucket migration and remove public SELECT only after mapping every consumer, legacy path, and rollback requirement. This requires explicit approval before production Storage changes.
+2. Keep public school branding/gallery assets in a separate public bucket; do not mix them with student/admission photos.
+3. Add first-login enforcement to teacher photo authorization and setter paths, while preserving parent-session photo reads and the narrow first-login password-change/logout allowlist.
+4. Bind all stored photo URLs to the exact configured Supabase project host and expected bucket/path; reject HTTP and arbitrary external hosts unless explicitly approved by product policy.
+5. Apply self-profile authorization to teacher photo updates and ensure session/teacher school/role parity.
+6. Align deployed Edge source with the reviewed repository source only through a reviewed PR, CI Green, and explicit deployment approval. Preserve body-size and image-signature checks, and make student/admission cache policy private/no-store.
+7. Add disposable tests for direct anonymous object GET/list denial, teacher/parent signed-URL authorization, cross-school IDs, first-login-required teacher sessions, path traversal/encoded traversal, host spoofing, stale photo URLs, and signed-URL expiry.
+
+**Disposition:** Storage/media remains **in progress / not approved**. Source-level photo authorization contains useful tenant/path checks, but teacher first-login enforcement is missing, public setters accept noncanonical URLs, and the live public bucket configuration defeats per-record authorization for direct reads. No photos were accessed and no production Storage/Edge/RPC change was made.
