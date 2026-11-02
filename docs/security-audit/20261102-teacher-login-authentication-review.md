@@ -860,3 +860,20 @@ Eight additional live RPCs were inspected: `rpc_get_timetable`, `rpc_save_timeta
 **Homework hardening:** `rpc_get_homework` clamps the lookback lower bound but has no visible upper cap, unlike other recent-list RPCs; cap it to a bounded maximum. Create/update resolve subject ID from active same-school subjects but do not explicitly reject a missing subject match before calling the permission helper; require a valid active same-school subject if that is the intended contract. Validate assignment/due-date ordering and text/page-field bounds. Preserve the old/new class+subject permission checks on update.
 
 This is a partial pass through the 31-function Other/shared-utilities bucket. Caller reconciliation, table constraint review, and disposable runtime tests remain pending. No production data was queried and no production RPC was executed or changed.
+
+
+### Shared utilities — Personal data, UI preferences, and school configuration (partial)
+
+The inspected definitions include two service-role-only `rpc_get_my_data` overloads and five public anon/authenticated setters: `rpc_set_my_ui_prefs`, `rpc_set_school_branding`, `rpc_set_school_cover`, `rpc_set_school_logo`, and `rpc_update_school_config_web`. All are SECURITY DEFINER and omit `must_change_password`.
+
+**`rpc_get_my_data` overloads:** Both are service_role/postgres EXECUTE only. The two-argument overload supports only the students table and filters rows by school plus `students.view` class permission. The three-argument overload contains an explicit deny-list for attendance, homework, daily reports, incidents, parent communications, timetable, subjects, and terms; the later branches for those same tables are therefore unreachable. Its students branch requires global `students.view` and returns all active students in the session school without class-level filtering. Treat this as a privileged bulk-read interface: trace every service-role caller and verify that only a trusted caller with the intended global student scope invokes it. The optional lookback has no visible upper bound.
+
+**UI preferences:** `rpc_set_my_ui_prefs` updates only the current teacher's `ui_prefs` and allowlists sidebar module keys. This is a narrow self-profile mutation, but its session lookup does not enforce school/role parity and it omits first-login. Keep its accepted JSON keys strictly allowlisted and ensure it cannot become a general teacher-profile patch.
+
+**School configuration:** `rpc_set_school_branding` and `rpc_update_school_config_web` validate session/teacher school and role parity and restrict callers to admin/super_admin. The general config RPC allowlists classes, grades, subjects, logo, and cover keys. However, it does not validate the shape, cardinality, or values of the supplied JSON arrays/objects, and neither setter validates the URL host/path for branding images. Add schema-level validation and use only the intended school-assets path.
+ 
+**Legacy logo/cover setters:** `rpc_set_school_logo` and `rpc_set_school_cover` check an unexpired session and active teacher, then authorize based on `s.role` alone. They do not verify `t.school_id=s.school_id` or `t.role=s.role`, unlike the stronger branding/config RPCs. A stale session retaining admin role after a teacher role downgrade or school reassignment could therefore still pass this legacy role check if its session row remains valid. Require exact teacher/session school and role parity, active school, and first-login=false before allowing these admin mutations. They also accept arbitrary URLs and do not emit audit events.
+ 
+**First-login disposition:** All seven reviewed signatures omit `must_change_password`. The two bulk-read functions are service-role-only and require caller tracing; the five setters are publicly executable and rely on their in-function session/role checks. The logo/cover setters have the most significant actor/session parity gap.
+
+No teacher profile, school config, or student data rows were read or changed. This remains a partial review of the 31-function Other/shared-utilities bucket; caller reconciliation and disposable runtime tests are pending.
