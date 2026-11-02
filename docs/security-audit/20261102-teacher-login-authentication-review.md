@@ -437,3 +437,68 @@ Sensitive data exposure:
 **First-login disposition:** These permission checks and school boundaries do not check the actor's first-login flag. A first-login admin or admissions-authorized staff session can still read or manage admission records, review website applications, authorize admission photo operations, or convert an application into a student record, subject to the existing role/permission rules. These paths must be blocked by the shared gate before any read, object authorization, or mutation.
 
 **Implementation caution:** Keep the existing school/path validation, application state-transition checks, optimistic concurrency, and permission separation intact when adding the first-login gate. Do not broaden website review permission into general admissions management.
+
+
+### Academics / assessments / daily reports review — 2026-11-02
+
+**Scope and inventory reconciliation:** Read-only inspection of live PostgreSQL function definitions, SECURITY DEFINER status, and EXECUTE ACLs. The current domain inventory labels 17 candidates as Academics. This pass retrieved and semantically classified 14 named functions in the assessment, grade, subject, term, report-card, and daily-report families. The remaining three candidates are not yet mapped to exact function signatures and are intentionally left open; this section does not claim the 17-function bucket is complete.
+
+#### Functions inspected
+
+| Function | Main operation | First-login reference | EXECUTE posture |
+|---|---|---:|---|
+| `rpc_add_subject` | Create school subject | No | authenticated, service_role |
+| `rpc_add_term` | Create term / set current term | No | authenticated, service_role |
+| `rpc_create_assessment` | Create assessment | No | anon, authenticated, service_role |
+| `rpc_delete_assessment` | Delete assessment | No | anon, authenticated, service_role |
+| `rpc_get_assessments` | List assessments | No | anon, authenticated, service_role |
+| `rpc_get_daily_reports` | Read daily reports | No | anon, authenticated, service_role |
+| `rpc_get_grades` | Read grades | No | anon, authenticated, service_role |
+| `rpc_get_report_card` | Build class report cards | No | anon, authenticated, service_role |
+| `rpc_get_subjects` | Read subject catalog | No | anon, authenticated, service_role |
+| `rpc_get_terms` | Read term catalog | No | anon, authenticated, service_role |
+| `rpc_save_daily_report` | Replace/create daily report | No | anon, authenticated, service_role |
+| `rpc_save_grades` | Insert/update assessment grades | No | anon, authenticated, service_role |
+| `rpc_update_daily_report` | Update daily report | No | anon, authenticated, service_role |
+| `rpc_delete_daily_report` | Delete daily report | No | anon, authenticated, service_role |
+
+All 14 inspected functions are `SECURITY DEFINER`. The two catalog-write functions (`rpc_add_subject`, `rpc_add_term`) have narrower ACLs than the other 12: the inspected ACL grants EXECUTE to `authenticated` and `service_role`, not `anon`. The other 12 are directly reachable through anon/authenticated PostgREST EXECUTE and must enforce all actor authorization internally.
+
+#### Authorization and tenant-scope controls observed
+
+- Assessment create/read/delete and grade read/write resolve the actor's active teacher session and use `private.web_has_permission` with assessment-specific permission keys and class/subject scope.
+- Assessment reads and writes constrain assessment rows by the session school. Grade reads constrain the grade rows by session school and assessment ID. Grade writes validate that every target student is active, in the same school, and in the assessment class before writing.
+- Grade writes reject empty/non-array payloads, duplicate student entries, invalid numeric scores, scores outside the assessment maximum, and comments longer than 500 characters. Validation is performed before the write loop; writes use an assessment/student conflict target and emit an audit-log event.
+- Assessment creation validates title/class/subject presence, positive maximum score, weight range, time ordering, same-school term and active subject, and existence of active students in the selected class. It writes an audit event.
+- Assessment deletion first resolves the assessment inside the actor's school, checks `assessment.delete` for its class/subject, deletes only the same-school assessment, and emits an audit event.
+- Subject/term reads require an active school and teacher session, call `academics.catalog.view`, and filter catalog rows by session school.
+- Daily-report reads clamp the requested lookback to 0–365 days, filter rows to the session school, and apply `daily_report.view` per report class.
+- Daily-report create/update/delete resolve records/students within the session school and use `daily_report.edit` or `daily_report.delete` on the resolved class. Mutations emit audit-log events.
+
+These controls are meaningful for normal sessions and help prevent cross-school access. They do not replace the first-login gate: the shared permission helper and each of the 14 inspected definitions omit a direct `must_change_password` check. In particular, the catalog-write functions perform their own session/role checks rather than calling the shared permission helper, so a remediation limited to that helper would not cover them.
+
+#### Additional correctness and hardening observations
+
+1. **Catalog writes bypass the permission-key model.** `rpc_add_subject` and `rpc_add_term` rely on an active session plus an `admin` / `super_admin` role test rather than a dedicated permission check. Their ACL is narrower than the other functions, but direct authenticated callers still reach these role-only checks. Decide whether the canonical permission model requires explicit catalog-management permissions and align manual UI and RPC behavior.
+2. **Current-term update needs concurrency and invariant tests.** `rpc_add_term` clears `is_current` for the school before inserting the new term when requested. Verify a database constraint or transaction-safe invariant guarantees at most one current term per school under concurrent requests. Also validate term date ordering, academic-year/name uniqueness, and term-order constraints at the database boundary.
+3. **Subject display-order allocation can race.** `rpc_add_subject` computes `max(display_order)+1` before insert. Concurrent admin requests may choose the same order unless a unique constraint, lock, or safe allocation strategy exists. Inspect constraints and test concurrent creation.
+4. **Daily-report save is destructive replacement.** `rpc_save_daily_report` deletes the existing same-school student/date row and inserts a new row. The function call is transactionally atomic, but the behavior can replace the prior report rather than update it. Confirm this is the intended product contract, test concurrent saves, and consider a deterministic upsert with a unique key plus optimistic versioning if preserving prior edits matters.
+5. **Client-supplied report name is not authoritative.** `rpc_save_daily_report` resolves the student and class from the same-school student row, but persists the caller-supplied `p_name_en`. Prefer deriving the displayed name from the canonical student record or validating equality to prevent inconsistent report identity.
+6. **Daily-report field validation is light.** Meal, mood, behaviour note, and nap duration are written with limited validation. Define allowed values and numeric/text bounds; reject negative nap duration and unexpected enum-like values server-side.
+7. **Report-card NULL term semantics need clarification.** `rpc_get_report_card` permits a NULL term ID but its aggregate filters with `a.term_id = p_term_id`; SQL equality to NULL matches no rows. Either require a term ID or explicitly implement the intended all-term behavior. Do not silently assume NULL means all terms.
+8. **Assessment list filters are optional.** `rpc_get_assessments` allows NULL class/subject/term filters. Its permission helper remains the primary guard and rows are school-scoped, but verify that a teacher with global assessment-view scope is intentionally allowed to list all assessments in that school.
+9. **Daily-report read session parity is indirect.** `rpc_get_daily_reports` initially joins teacher ID and school ID but does not include role parity in that first lookup; it subsequently calls `private.web_has_permission`, which validates session/teacher role parity before including each row. Preserve that helper dependency or make the direct session lookup equally strict to avoid accidental future bypass if the helper call is refactored.
+
+#### First-login disposition
+
+All 14 inspected functions omit `must_change_password`. Twelve use the shared permission helper directly or indirectly; two catalog-write functions rely on their own active-session/admin-role checks. Therefore a first-login session can pass the currently inspected Academics authorization paths, subject to ordinary permission/role checks. A first-login gate must cover both the shared helper-mediated operations and direct session/role-only catalog mutations.
+
+#### Remaining verification before closing Academics
+
+- Map the remaining three of the 17 inventory candidates to exact signatures and inspect their definitions/ACLs.
+- Reconcile all Academics frontend callers against these live RPC signatures and canonical AI action registry; this pass has not established caller parity.
+- Inspect table constraints/indexes for current-term uniqueness, subject display order, assessment/grade uniqueness, and daily-report student/date uniqueness.
+- Run disposable-database synthetic tests for cross-school class/subject/term/student IDs, teacher-vs-admin roles, first-login-required sessions, NULL report-card term, concurrent term/subject creation, duplicate grade payloads, concurrent daily-report saves, and failure atomicity.
+- Do not run these tests against production data or invoke business RPCs using real sessions.
+
+**Disposition:** Academics remains **in progress / not approved**. The first-login gate gap is confirmed for all 14 functions inspected. Existing tenant and permission checks are positive controls, not evidence that the first-login boundary or all concurrency/data-integrity invariants are complete. No frontend code, database object, production data, migration, Edge Function, or n8n workflow was changed in this review.
