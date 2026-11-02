@@ -336,3 +336,30 @@ For the inspected Chat and Health examples, function ACLs show `anon` and `authe
 6. Build disposable-database runtime tests only after semantic classification; no live production RPC invocation with real sessions.
 
 No production data was queried beyond function catalog definitions and metadata. No student or parent records, photos, or real session tokens were accessed. No RPC was executed. No production changes, PR, merge, or n8n workflow action occurred.
+
+
+### Chat inventory matrix — deeper definition review
+
+A per-function metadata pass over the Chat RPC namespace confirms **33 teacher-session Chat candidates**. All 33 are `SECURITY DEFINER`, grant EXECUTE to `anon`, and contain no direct `must_change_password` reference. This means their in-function session validation is reachable through direct anon-key/PostgREST invocation, not only through the UI.
+
+The 33 split into the following families:
+- Direct conversations/messages: 5
+- Grade chat: 5
+- Group chat: 5
+- Department chat: 6
+- Inquiry tickets: 6
+- Official announcements: 4
+- Staff directory / admin grade-target helpers: 2
+
+Source-level control review:
+- Direct conversation open resolves the peer by the actor's school and active teacher status; messages require a matching direct-member row scoped to the actor's school.
+- Grade open/send resolves the grade from active students in the actor's school and requires an admin role or active teacher class assignment.
+- Group open/send/list require group membership and actor school scope. Group creation adds the actor as OWNER and only adds active teachers found in the same school.
+- Department open/send require an active department and, for non-admins, active department membership in the actor's school. Department member assignment and department upsert are admin/super_admin-only and validate active target teachers in the same school.
+- Inquiry open/send enforce same-school ticket scope plus creator/member checks; update is admin/super_admin-only and validates the assignee as an active same-school teacher.
+- Announcement list/mark-read scope recipient rows to the current teacher and school. Creation requires communication permission or admin/super_admin and builds recipients from the actor's school.
+- Staff directory and grade-target helpers restrict their result sets to the actor's school; grade-target helper is admin/super_admin-only.
+
+**First-login disposition:** All 33 remain blocked from production approval until a common first-login gate is applied. Existing membership/role/school checks are useful independent controls but do not replace the password-change requirement.
+
+**Separate legacy function:** `rpc_chat_send(p_school_id,p_channel,p_teacher_id,p_teacher_name,p_text)` is a distinct non-session-parameter function and is not one of the 33 teacher-session candidates. The inspected ACL does not grant `anon` EXECUTE. Its caller-supplied actor identity and school parameters still require a separate caller/ACL review; do not treat it as protected by the first-login gate or the session-bound Chat RPC design.
