@@ -280,3 +280,61 @@ Read-only live inspection of `rpc_get_monthly_summary(text,text)` completed.
 Tests still required: must-change teacher denied; no-permission teacher policy verified; school-scoped rows only; stale session after school/role/status change rejected; expired/revoked/inactive sessions rejected; month input edge cases.
 
 Status: exact static review complete; first-login and explicit-permission gate gap confirmed in source; identity parity is a candidate; runtime NOT TESTED; no change made.
+
+
+## 2026-11-02 — First-login caller inventory reconciliation
+
+Read-only live catalog/source review completed for the teacher-web first-login gate caller matrix.
+
+### Catalog inventory snapshot
+
+The exact catalog query covered public-schema functions and overload signatures whose source text references `app_web_sessions` or one of the shared web permission/billing helpers:
+
+- 185 public function signatures in the query's source-pattern scope.
+- 100 signatures directly reference `app_web_sessions` and one or more shared permission/billing helpers.
+- 10 signatures call a shared helper but do not directly reference `app_web_sessions` in their own source.
+- 64 signatures directly reference `app_web_sessions` but do not match one of the selected helper names.
+- 13 signatures contain the literal text `must_change_password`; text presence alone is not proof of enforcement.
+- 24 signatures contain parent/mobile-related words in source; this is only a lexical hint, NOT a session-class classification.
+
+These are query-specific counts and must not be combined with earlier 175/102/60 snapshots that used different filters.
+
+### Direct-session/no-helper candidate reconciliation
+
+After excluding the previously reviewed authentication/session, admin, AI, Chat, Telegram, settings, and monthly-summary function names, the exact query returned only six signatures:
+
+- `_billing_session(text)` and `_billing_admin_session(text)`: shared helper definitions, already reviewed.
+- `rpc_add_subject(...)` and `rpc_add_term(...)`: previously exact-reviewed admin-only academic catalog mutations.
+- `rpc_get_chat_messages(...)` and `rpc_send_chat_message(...)`: previously exact-reviewed legacy Staff Chat functions.
+
+Therefore, this particular exclusion-based query produced no additional unreviewed business RPC names. It does NOT prove every historical 60-candidate list member is runtime-safe, nor replace a complete all-overload call-graph review.
+
+### Parent/mobile boundary clarification
+
+The 24 parent/mobile keyword matches are not evidence that those functions accept parent tokens. Exact definitions were checked for the ambiguous cases:
+
+- `rpc_get_student_parent_link_status(p_session_token, p_token, p_student_id)` requires exactly one of the two token types. Its teacher-web branch validates `app_web_sessions` + active teacher + school/role parity and calls `private.web_has_student_permission`. Its parent/mobile branch independently validates a linked `app_sessions` token against teacher, school, Telegram ID, active status and linked state; it does not call the teacher permission helper. A first-login gate placed inside the shared teacher helper would therefore affect the teacher-web branch, not the separate parent/mobile token branch. Runtime compatibility remains NOT TESTED.
+- `rpc_parent_portal_event_create/delete`, `rpc_get_parent_comms`, `rpc_get_students`, `rpc_send_parent_comm`, and the parent-related student/admission/incident functions use teacher web session tokens and teacher permission helpers. Their parent-related names describe the data domain, not a parent-authentication mode.
+- `rpc_get_my_data` has two public overloads. The two-argument overload joins teacher only by teacher_id; the three-argument overload joins teacher by teacher_id + school_id. Neither source contains a first-login gate. Both route student access through shared permission helpers, but the older overload's missing direct school/role parity remains a defense-in-depth candidate. Identity-change session revocation may mitigate stale sessions; runtime proof is NOT TESTED.
+
+### Bootstrap and exception policy
+
+Exact current live source for `rpc_web_bootstrap(text)` was re-read:
+
+- It validates unexpired session, active teacher and teacher/session school + role parity.
+- It does NOT check `teachers.must_change_password`.
+- It returns teacher identity/profile, school config, all active school classes, assigned classes/subjects, computed permission list, admin flag and UI preferences.
+- It refreshes the session expiry to 30 days.
+- No minimal/restricted bootstrap branch was found in this definition.
+
+This confirms the full-bootstrap disclosure/gate gap at source level. Required architecture remains: login, session verify, logout, password change and a minimum restricted bootstrap only; do not return full school/bootstrap context while the flag is true. Parent/mobile token flows must remain separately scoped and unaffected.
+
+### Exact source clarifications
+
+- `rpc_parent_portal_event_create/delete` are teacher-web management operations: they validate a teacher web session and then use `web_has_permission` for communication permissions.
+- `rpc_get_students` validates teacher session parity, then `web_has_permission('students.view')`, and further limits non-admin teachers to assigned classes.
+- `rpc_get_my_data` two-argument overload has weaker direct session/teacher parity than the three-argument overload; this is recorded as a candidate, not a confirmed cross-school leak.
+- `rpc_add_subject` and `rpc_add_term` independently validate session/teacher school+role parity and admin/super_admin role, but neither checks `must_change_password` directly. They remain first-login gate gaps unless a future shared guard is added.
+- Legacy `rpc_get_chat_messages` and `rpc_send_chat_message` validate session/teacher school+role parity and are school-scoped, but have no first-login check or explicit communication permission check; policy/rate-limit questions remain as recorded above.
+
+Status: PUBLIC CALLER INVENTORY RECONCILED UNDER THE STATED SOURCE PATTERNS / FULL RUNTIME FIRST-LOGIN AND PARENT-MOBILE REGRESSION NOT TESTED / NO LIVE CHANGE.
