@@ -177,7 +177,7 @@ No Telegram account IDs, tokens, teacher rows, or session rows were read.
 | School config service RPCs | Yes | No | Trusted caller must enforce scope |
 | Telegram connect/disconnect | Yes | No | Service-role only; internal token/session invariants incomplete |
 
-The `attendance` table's observed unique constraint is `UNIQUE(date, student_id)`; its observed foreign keys to school and student are separate. The policy inventory returned service-role-only ALL policies for attendance. No leave_requests or parent_portal_events RLS policies appeared in the inspected public policy result; confirm RLS enablement and grants separately rather than assuming absence of policies means public access.
+The `attendance` table's observed unique constraint is `UNIQUE(date, student_id)`; its observed foreign keys to school and student are separate. The policy inventory returned service-role-only ALL policies for attendance. RLS is enabled on all three tables. Neither anon nor authenticated has direct SELECT/INSERT grants on leave_requests, parent_portal_events, or attendance. The policy inventory showed service_role-only ALL policies for attendance and no policies for leave_requests or parent_portal_events. This means the inspected anon/auth direct-table path is denied by grants/RLS; the SECURITY DEFINER RPCs remain the intended access path. Confirm service-role callers remain narrowly controlled.
 
 ## 10. Evidence limitations / next actions
 
