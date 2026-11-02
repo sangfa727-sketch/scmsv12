@@ -995,3 +995,19 @@ Nine auth RPC definitions were inspected. All are SECURITY DEFINER. Login and pa
 **Required gate design:** Permit only session verification (without extending a first-login session), password change, and logout while `must_change_password=true). Password change should clear the flag only after policy validation and successful hash update. All other web teacher business RPCs, bootstrap data, photo authorization, QR, Chat, and AI lifecycle calls must fail closed until the flag is false. Preserve parent/app-session flows that use different authentication principals.
 
 No password, login credential, session token, or teacher row was read; only live function definitions/ACLs were inspected. No login, password change, or logout RPC was executed.
+
+
+### Daily Reports RPC review — student wellbeing notes and report mutation
+
+Four live RPCs were inspected: `rpc_get_daily_reports`, `rpc_save_daily_report`, `rpc_update_daily_report`, and `rpc_delete_daily_report`. All are SECURITY DEFINER, anon/authenticated/service_role executable, and omit `must_change_password`.
+
+**Positive controls:** Save/update/delete validate active teacher session and exact session/teacher school+role parity; resolve the report/student within session school; apply `daily_report.edit` or `daily_report.delete` for the canonical class; and write actor-attributed audit events. Read filters by session school, caps lookback at 365 days, and applies `daily_report.view` per class. Mutations use the actor teacher ID and school from the session rather than caller-supplied tenant identifiers.
+
+**Findings:**
+- `rpc_save_daily_report` accepts caller-supplied `p_name_en` and writes it into the report rather than deriving the canonical name from the resolved student row. A permitted teacher can therefore create a misleading/misattributed student daily report. Use `v_student.name_en` from the same-school student row.
+- `rpc_get_daily_reports` session lookup checks active teacher and same school but does not require `t.role=s.role` in that initial lookup or validate active school. The downstream permission helper checks exact role parity for each row, which currently limits exposure, but make the session lookup consistent and fail closed before query execution.
+- Daily report save/update accept meal, mood, nap duration, toilet flag, and behaviour note without visible allowlists/range/length constraints. Add bounded nap minutes, known mood/meal values (or explicit documented free-text policy), and note length controls. This is sensitive child wellbeing information.
+- Save performs delete-then-insert for a student/date and update/delete are scoped by report ID plus school. Preserve the class permission check and audit event; add concurrency tests for simultaneous save/update/delete on the same student/date and consider a unique constraint on school/student/date if only one report per day is intended.
+- All four functions rely on the shared permission helper for class authorization and therefore remain accessible to a first-login-required teacher who has the relevant permission.
+
+**Disposition:** School/class checks are present for the main mutation paths, but first-login is absent, student display name is caller-controlled, and child wellbeing fields need stronger validation. No daily report rows or student data were read or changed; no RPC was executed.
