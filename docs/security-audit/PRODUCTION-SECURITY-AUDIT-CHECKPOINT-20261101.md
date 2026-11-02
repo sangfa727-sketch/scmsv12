@@ -262,3 +262,21 @@ Next verification:
 - [ ] Test lifecycle helper state writes for must_change_password=true session without attempting any production business mutation.
 
 No live writes, runtime tests, migrations, app code changes or n8n publication were performed.
+
+
+## 2026-11-02 — Monthly summary RPC review
+
+Read-only live inspection of `rpc_get_monthly_summary(text,text)` completed.
+
+- Function is `SECURITY DEFINER`, owned by `postgres`, with `search_path=public,pg_temp`.
+- It checks session token and expiry and requires an active teacher. Its teacher join uses `teacher_id` only; it does not directly compare teacher school/role with session school/role.
+- It filters `monthly_summary` by `school_id` taken from the session and by `year_month`. Returned rows include student ID/name/class, attendance totals and percentage, reports sent, homework count, incident count, overall grade and notes.
+- It has no `must_change_password` check and no explicit permission check. EXECUTE is granted to anon, authenticated, service_role and postgres.
+- `monthly_summary` has RLS enabled, not FORCE RLS; the inspected policies are service-role-only. The SECURITY DEFINER function is therefore the relevant data-access boundary, not direct browser table access.
+- Static finding: valid unexpired session for an active teacher can retrieve that session school's monthly student-linked summary without a first-login gate or explicit permission check. This is a confirmed source-level gate gap; actual unauthorized impact depends on intended permission policy and has not been runtime-tested.
+- Missing direct teacher/session school-role parity is a defense-in-depth candidate. Existing identity-change session-revocation trigger may mitigate stale sessions; trigger effectiveness was not runtime-tested. Cross-school leakage is NOT confirmed because returned rows are filtered by session.school_id.
+- `p_year_month` is passed directly to equality filtering without format validation; malformed values appear to return no rows, but boundary behavior has not been tested.
+
+Tests still required: must-change teacher denied; no-permission teacher policy verified; school-scoped rows only; stale session after school/role/status change rejected; expired/revoked/inactive sessions rejected; month input edge cases.
+
+Status: exact static review complete; first-login and explicit-permission gate gap confirmed in source; identity parity is a candidate; runtime NOT TESTED; no change made.
