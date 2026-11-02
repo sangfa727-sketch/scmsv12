@@ -567,3 +567,43 @@ It does **not** verify a linked confirmation ID, `execution_authorized_at`, a de
 - No production calls, real session tokens, AI actions, mutations, migrations, ACL changes, frontend changes, or n8n workflow operations were performed.
 
 **Disposition:** Registry lookup and both execution-authorization overloads show strong first-login, registry, scope, permission-recheck, confirmation, and replay controls. Confirmation lifecycle and reserve/complete still have first-login gaps. More importantly, public reserve/complete expose an execution-integrity weakness that can fabricate completion/audit status without executing the business RPC. AI domain remains **in progress / not approved** pending caller reconciliation and trusted completion design.
+
+
+### Auth / teacher session lifecycle review — 2026-11-02
+
+**Scope:** Read-only inspection of the live teacher login/session RPC definitions and password-hash helper. Login route and Google Edge Function observations from the earlier sections remain in force; this pass focuses on bootstrap, session verification/logout, password change, and the exact credential/session creation behavior. No login attempts, real session-token use, or credential changes were performed.
+
+#### Session and login behavior confirmed
+
+- `rpc_email_login`, `rpc_teacher_login`, `rpc_teacher_login_by_login_name`, and `rpc_teacher_web_login` are `SECURITY DEFINER` and executable by `anon`, `authenticated`, and `service_role`. Each successful path creates a random 32-byte web-session token, stores it in `app_web_sessions`, and returns `must_change_password`; none blocks session creation when the flag is true.
+- `rpc_teacher_card_login_start` is also `SECURITY DEFINER` and publicly executable. It validates the card-token hash, card revocation/expiry, active teacher, and school relationship; then creates a random 32-byte challenge, stores only its SHA-256 hash with a two-minute expiry, and returns the raw challenge once.
+- `rpc_teacher_web_login` locks the challenge row, rejects missing/expired/consumed challenges, validates the teacher password, atomically consumes the challenge on success, and creates the web session. A failed password check does not consume the challenge or increment a database attempt counter. This remains an abuse-control gap alongside the absence of rate limiting documented above.
+- `rpc_email_login` returns a distinct `inactive` error for an inactive account, while the other inspected password routes use generic credential failure responses. This can reveal account status to unauthenticated callers.
+- Login/session functions reviewed here are all `SECURITY DEFINER`; the login and challenge RPCs have anon/authenticated EXECUTE. Direct RPC reachability therefore needs the same server-side controls as the UI.
+
+#### Bootstrap and session verification
+
+- `rpc_web_bootstrap` validates an unexpired session, active teacher, and exact session/teacher school and role parity. It then returns teacher profile attributes (including email and Telegram ID), school name/config, school classes, teacher class/subject assignments, effective permissions, and UI preferences. It refreshes the session expiry to 30 days.
+- The bootstrap definition does not check `must_change_password` and does not require the school row to be active before returning school configuration and the rest of the bootstrap payload. The earlier first-login finding is therefore confirmed for this path; inactive-school handling is an additional hardening item.
+- `rpc_web_session_verify` checks session expiry, active teacher, and school/role parity and returns the `must_change_password` value. It does not reject a first-login-required session and refreshes expiry to 30 days before returning success.
+- `rpc_web_logout` deletes only the row matching the supplied session token and returns success. It does not need a first-login gate; logout must remain available during the restricted first-login state. Its public EXECUTE posture means it should continue to be a narrowly scoped exact-token deletion and must never accept a teacher/school selector in place of the token.
+
+#### Password-change behavior and password-hash helper
+
+- `rpc_change_password` validates the live session, active teacher, and exact session/teacher school and role parity.
+- When `must_change_password=true`, the function intentionally does not require the old password; otherwise it verifies the old password hash before allowing the change. On success it hashes the new password, clears the first-login flag, and updates `password_changed_at`.
+- The shared `_scms_hash_password(text)` helper is not SECURITY DEFINER and its inspected EXECUTE ACL is limited to `postgres` and `service_role`. It rejects passwords shorter than six characters and hashes with bcrypt `gen_salt('bf', 10)`.
+- **Volatility metadata defect:** `_scms_hash_password` is declared `IMMUTABLE` even though it calls `gen_salt`, which intentionally produces a fresh random salt. A function with random output must not be declared immutable; the volatility declaration should be corrected to `VOLATILE` (or left at the appropriate default) after reviewing all callers and migration history. This is a confirmed function-metadata correctness issue, not evidence that current hashes are identical.
+- **Weak password policy:** the shared helper enforces only a six-character minimum. It does not enforce a stronger length floor, maximum length, breached-password blocklist, or complexity/passphrase policy. Define a policy that is compatible with existing accounts and UX, and enforce it server-side in one shared helper.
+- The inspected password-change function does not revoke other active sessions after a successful password change. Determine whether all other sessions should be invalidated (especially after first-login or credential recovery) while preserving the current session long enough to complete the flow.
+
+#### Disposition and required follow-up
+
+- First-login is still not a server-side boundary at login, session verify, or bootstrap. Only the explicit AI registry/authorization path currently blocks it; ordinary app bootstrap and many business RPCs remain reachable.
+- Preserve a narrow first-login allowlist: password change, logout, and the minimum response needed to render the password-change screen. Do not return full bootstrap profile, school config, assignments, or permissions before the password change is complete.
+- Add an explicit active-school check to bootstrap and review all session refresh paths so a first-login-required or inactive-school session does not receive a general 30-day renewal.
+- Correct password-helper volatility, agree a secure password policy, and test password-change concurrency/session revocation behavior in a disposable database.
+- Reconcile frontend caller paths for every login method and ensure the current email/Google success handler routes first-login users to password change before calling general app bootstrap.
+- Runtime tests remain unexecuted. No production session, credential, RPC state, table row, migration, Edge Function, ACL, frontend code, or n8n workflow was changed.
+
+**Disposition:** Auth / teacher session review confirms the first-login bypass at bootstrap/session verification, a 30-day renewal while the flag is true, a six-character-only password policy, and an incorrectly immutable password-hash helper that generates random salts. The password-change route remains the intended first-login escape hatch, but its policy and session-revocation semantics require hardening. Domain remains **in progress / not approved**.
