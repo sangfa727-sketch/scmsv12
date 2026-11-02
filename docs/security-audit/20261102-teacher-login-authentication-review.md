@@ -502,3 +502,68 @@ All 14 inspected functions omit `must_change_password`. Twelve use the shared pe
 - Do not run these tests against production data or invoke business RPCs using real sessions.
 
 **Disposition:** Academics remains **in progress / not approved**. The first-login gate gap is confirmed for all 14 functions inspected. Existing tenant and permission checks are positive controls, not evidence that the first-login boundary or all concurrency/data-integrity invariants are complete. No frontend code, database object, production data, migration, Edge Function, or n8n workflow was changed in this review.
+
+
+### AI registry / confirmation / execution RPC review — 2026-11-02
+
+**Scope:** Read-only inspection of the live AI RPC definitions, overloads, ACLs, and the two backing state tables' columns, indexes, constraints, and RLS metadata. Seven logical RPC endpoints were reviewed across eight signatures (the execution-authorize endpoint has two overloads). No AI action was dispatched and no confirmation/idempotency rows were read or written.
+
+#### RPC inventory and first-login gate
+
+| Logical RPC | Signatures reviewed | First-login check | EXECUTE ACL |
+|---|---:|---:|---|
+| `rpc_ai_registry_lookup` | 1 | Yes, in private helper | anon, authenticated, service_role |
+| `rpc_ai_execution_authorize` | 2 overloads | Yes, both overloads | anon, authenticated, service_role |
+| `rpc_ai_confirmation_create` | 1 | No | anon, authenticated, service_role |
+| `rpc_ai_confirmation_consume` | 1 | No | anon, authenticated, service_role |
+| `rpc_ai_confirmation_cancel` | 1 | No | anon, authenticated, service_role |
+| `rpc_ai_execution_reserve` | 1 | No | anon, authenticated, service_role |
+| `rpc_ai_execution_complete` | 1 | No | anon, authenticated, service_role |
+
+All reviewed public AI RPC definitions are `SECURITY DEFINER`. All seven logical endpoints have public anon/authenticated EXECUTE grants. The private registry helper is also `SECURITY DEFINER`; the public lookup wrapper calls it.
+
+#### Positive controls confirmed
+
+- The private registry lookup validates an unexpired session, exact teacher/session school and role parity, active teacher, active school, and `COALESCE(must_change_password,false)=false` before returning an active registry entry.
+- Both `rpc_ai_execution_authorize` overloads independently validate the active teacher/session school and role parity and reject a teacher whose `must_change_password` flag is true.
+- The seven-argument authorize overload is a preflight only: a caller-supplied `p_confirmed=true` is rejected as `confirmation_proof_required`. It validates the action/RPC pair against the active canonical registry, rejects internal/invalid RPC names and multi-action-denied classifications, verifies the permission key and scope contract, checks the current permission, and does not authorize a confirmation-required action for execution.
+- The ten-argument authorize overload requires a confirmation ID, 64-character action digest, deterministic execution idempotency key, and `p_confirmed=true`. It locks the confirmation row, binds it to the current session/teacher/school, verifies consumed/not-cancelled/not-expired state, exact action/RPC/digest/risk, and the stored class/subject scope. It re-checks current permission immediately before atomically claiming execution authorization. A matching authorization retry can replay with the same idempotency key.
+- Confirmation create limits expiry to at most five minutes, binds the record to a hash of the current session token plus teacher and school, cancels prior active pending confirmations for that session, and inserts the new record. A partial unique index on `session_id` for unconsumed/uncancelled records enforces at most one active pending confirmation per session, including concurrent create attempts.
+- Confirmation consume locks the target row and checks session/teacher/school binding, action digest, consumed/cancelled state, and expiry before atomically setting `consumed_at`. Cancel updates only the current session/teacher/school's matching unconsumed, uncancelled confirmation.
+- The backing `ai_confirmation_pending` table has RLS enabled, no user policies, a primary key on confirmation ID, a check preventing simultaneous consumed and cancelled timestamps, and the partial unique active-session index. The private idempotency table also has RLS enabled and a primary key on idempotency key. Neither table has FORCE ROW LEVEL SECURITY; the reviewed SECURITY DEFINER functions execute as their owner, so the table RLS setting is not itself a substitute for the function-level authorization checks.
+
+#### Confirmed first-login gaps
+
+- `rpc_ai_confirmation_create`, `rpc_ai_confirmation_consume`, and `rpc_ai_confirmation_cancel` validate active session/teacher/school binding but do not check `must_change_password`.
+- `rpc_ai_execution_reserve` and `rpc_ai_execution_complete` validate session/teacher/school binding but do not check `must_change_password`.
+- Therefore the registry lookup and authorization gates correctly block first-login-required teachers from obtaining AI execution authorization, but the confirmation lifecycle and idempotency bookkeeping endpoints remain directly callable by those sessions. Treat this as a narrower AI control-plane first-login gap, not evidence that the business action can pass the execution authorization gate.
+
+#### High-priority execution-integrity finding — completion can be forged
+
+The live `rpc_ai_execution_reserve` accepts caller-supplied action, resolved RPC, digest, correlation ID, and idempotency key after session validation. It does not independently validate the action/RPC against the canonical registry or require an execution-authorization proof.
+
+The live `rpc_ai_execution_complete` then:
+- finds a `reserved` idempotency row scoped to the caller's hashed session, teacher, and school;
+- accepts caller-supplied `p_success` and arbitrary `p_result`;
+- changes the row to `completed` or `failed`;
+- writes an AI audit-log event containing the supplied result; and
+- returns the resulting status.
+
+It does **not** verify a linked confirmation ID, `execution_authorized_at`, a deterministic execution proof, or evidence that the resolved business RPC actually ran. Both reserve and complete are granted to `anon` and `authenticated` in the inspected ACL. A caller can therefore reserve an arbitrary key/action for their own session and then directly mark it completed with a fabricated result/audit event. This does not itself execute the target business RPC or establish cross-school access, but it can corrupt AI execution status, completion reporting, and audit evidence. Do not treat a `completed` row or its result JSON as proof that a business action succeeded until this path is closed.
+
+**Required remediation direction (not implemented):**
+1. Restrict reserve/complete to a trusted server-side caller (for example, service_role only) if browser clients do not need them. If a client-facing path is required, put a trusted server-side dispatcher between the client and these state transitions.
+2. Bind completion to a previously authorized execution record and its exact action/RPC/digest/confirmation/idempotency proof. A client must not be able to choose the terminal status or authoritative result payload.
+3. Ensure the business RPC's actual result is captured by the trusted dispatcher, and only then mark the execution completed. Preserve idempotent replay without allowing fabricated completion.
+4. Apply the shared first-login restriction to confirmation and bookkeeping endpoints, or make their access available only to the trusted execution service where policy permits.
+5. Reconcile every frontend/service caller and canonical action registry entry before changing ACLs; do not break existing manual/AI parity or confirmed-action retries.
+
+#### Remaining verification
+
+- Reconcile the seven logical endpoints and both authorize overloads against all frontend and service-role callers. The GitHub code-search connector returned no matches for the exact completion RPC symbol, so caller parity is **not verified** by this pass.
+- Verify whether any trusted Edge Function or backend dispatcher currently performs completion after the business RPC; do not infer that it does from the existence of the completion function.
+- Build disposable-database tests for direct anon/authenticated reserve+complete attempts, forged result/status, mismatched session/teacher/school, first-login-required sessions, confirmation replay, expiry boundary, concurrent create/consume/authorize, permission revocation between confirmation and execution, and idempotency-key collision.
+- Assert that no test path can report a successful business action unless the trusted dispatcher observed the actual target RPC result.
+- No production calls, real session tokens, AI actions, mutations, migrations, ACL changes, frontend changes, or n8n workflow operations were performed.
+
+**Disposition:** Registry lookup and both execution-authorization overloads show strong first-login, registry, scope, permission-recheck, confirmation, and replay controls. Confirmation lifecycle and reserve/complete still have first-login gaps. More importantly, public reserve/complete expose an execution-integrity weakness that can fabricate completion/audit status without executing the business RPC. AI domain remains **in progress / not approved** pending caller reconciliation and trusted completion design.
