@@ -69,6 +69,38 @@ Live `rpc_parent_login_rate_limit(p_key_hash, p_window_seconds, p_max_attempts)`
 
 This is a parent-login control and is not called by the inspected teacher email, login-name, Teacher ID Card, or Google-login paths. The existence of this helper does not protect teacher login routes.
 
+
+## Frontend-to-live-RPC route reconciliation (main branch source)
+
+The current source entrypoints are not identical to the legacy RPC inventory:
+- `js/00_landing.js` legacy modal calls `rpc_teacher_login` directly.
+- The current landing sign-in link opens `showEmailSignInScreen()` in `js/19_google_auth.js`, whose `submitEmailLogin()` calls **`rpc_email_login`** directly using the public anon key.
+- The live `rpc_email_login` definition is `SECURITY DEFINER`, executable by `anon` and `authenticated`, has no rate-limit/attempt/lockout logic, verifies with `extensions.crypt()`, creates a 32-byte session, and returns `must_change_password`.
+- Unlike the generic failure branch in `rpc_teacher_login`, `rpc_email_login` returns a distinct `inactive` error for inactive accounts. This may reveal account status to unauthenticated callers and should be considered in generic-response policy.
+- `js/00_landing.js` calls `rpc_teacher_card_login_start` then `rpc_teacher_web_login` directly with the public anon key.
+- `js/19_google_auth.js` sends the Google ID token to the configured `google-login` Edge Function URL.
+- In the inspected frontend files, no call to `rpc_teacher_login_by_login_name` was found. Its live existence and public EXECUTE ACL are confirmed, but whether another page/client consumes it remains unverified. Treat as an exposed public RPC until a full repository-wide caller inventory proves otherwise.
+
+### Frontend first-login behavior
+
+There are two distinct success handlers:
+- Legacy `window.completeWebLogin()` in `js/00_landing.js` checks `result.must_change_password` and opens `openChangePasswordModal({ first_time: true })`.
+- Current `_completeLogin()` in `js/19_google_auth.js` stores the flag in the web session but unconditionally calls `window.bootAfterLogin()`; it does not branch to the password-change modal.
+- `window.bootAfterLogin()` in `js/14_app.js` calls `initApp()`.
+
+Therefore the current email/Google flow does not itself enforce the first-login password-change screen. The Teacher ID Card path uses the legacy `completeWebLogin()` handler and does show the modal. This is a confirmed frontend control-flow gap in source, in addition to the previously confirmed server-side enforcement gap. Runtime UI verification was not performed.
+
+### Current login route risk table
+
+| Current route | Frontend target | DB/Edge control result | First-login UI |
+|---|---|---|---|
+| Current email/password | `rpc_email_login` | No DB rate limit; anon/authenticated EXECUTE | **Does not branch to change-password modal** |
+| Legacy email modal | `rpc_teacher_login` | No DB rate limit; anon/authenticated EXECUTE | Shows modal |
+| Teacher ID Card | start + `rpc_teacher_web_login` | No DB rate limit; failed PIN does not increment attempts | Shows modal |
+| Google | `google-login` Edge → service-role RPC | No rate limit in deployed Edge/RPC | **Does not branch to change-password modal** |
+| Login-name/password | `rpc_teacher_login_by_login_name` | No DB rate limit; anon/authenticated EXECUTE | No caller found in inspected frontend files |
+
+
 ## Cross-cutting first-login conclusion
 
 Email/password, login-name/password, and Teacher ID Card login all create a web session and return the `must_change_password` flag rather than refusing session creation. Earlier audit evidence found that the shared permission helper and several business RPCs do not globally enforce this flag. Consequently, the flag is presently a frontend-visible state, not a proven database-wide access boundary.
