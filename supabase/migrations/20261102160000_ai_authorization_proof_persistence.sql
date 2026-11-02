@@ -398,6 +398,7 @@ DECLARE
   v_proof private.ai_execution_authorization_proofs%ROWTYPE;
   v_session_id text;
   v_status text;
+  v_safe_result jsonb;
 BEGIN
   IF nullif(trim(p_session_token), '') IS NULL
      OR nullif(trim(p_idempotency_key), '') IS NULL
@@ -467,8 +468,16 @@ BEGIN
 
   v_status := CASE WHEN p_success THEN 'completed' ELSE 'failed' END;
 
+  -- p_result is caller-controlled and may contain student/staff PII or business
+  -- payloads. Keep only server-derived, non-sensitive execution metadata.
+  v_safe_result := jsonb_build_object(
+    'outcome', v_status,
+    'action', v_row.action,
+    'rpc', v_row.resolved_rpc
+  );
+
   UPDATE private.ai_execution_idempotency
-     SET status = v_status, result = p_result, completed_at = now()
+     SET status = v_status, result = v_safe_result, completed_at = now()
    WHERE idempotency_key = v_row.idempotency_key;
 
   UPDATE private.ai_execution_authorization_proofs
@@ -483,7 +492,7 @@ BEGIN
     jsonb_build_object(
       'session_id', v_session_id, 'action', v_row.action,
       'resolved_rpc', v_row.resolved_rpc, 'action_digest', v_row.action_digest,
-      'status', v_status, 'result', COALESCE(p_result, 'null'::jsonb)
+      'status', v_status, 'result', v_safe_result
     ),
     v_row.correlation_id, v_row.idempotency_key
   );
