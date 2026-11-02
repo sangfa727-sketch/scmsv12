@@ -519,7 +519,7 @@ The catalog query found the following groups. “No gate text” means the defin
 | Group | Signatures | No direct first-login gate text | Interpretation |
 |---|---:|---:|---|
 | Admin/config | 18 | 15 | Direct role/session guards are present on many endpoints, but admin role is not a substitute for the first-login gate. Three definitions mention the flag in target-account creation/reset logic; that mention does not prove the caller is gated. |
-| Chat | 34 | 34 | 33 are teacher-session RPCs; `rpc_chat_send` is service_role-only. The 33 teacher-session functions have no direct first-login gate text. |
+| Chat / legacy Staff Chat | 34 | 34 | This direct/no-shared-helper bucket contains 31 `rpc_chat_%` signatures plus the two legacy Staff Chat RPCs. The 31 include `rpc_chat_send` (service_role-only); the other 30 are teacher-session endpoints. `rpc_chat_announcement_create` is not in this bucket because it routes through `web_has_permission`; it remains part of the separate 34-signature Chat inventory. |
 | AI lifecycle helpers | 5 | 5 | Confirmation create/consume/cancel and execution reserve/complete are state-lifecycle helpers. Their missing direct gate is not equivalent to business execution bypass; the two `rpc_ai_execution_authorize` overloads are separately first-login-gated. |
 | Auth/bootstrap | 10 | 2 | The two without gate text are `rpc_web_bootstrap` and `rpc_web_logout`. Logout is an intentional exception; bootstrap is a confirmed full-data bootstrap gap described above. |
 | Other business | 3 | 3 | `rpc_get_monthly_summary`, `rpc_set_my_ui_prefs`, `rpc_set_teacher_photo`. These are teacher-web endpoints; their specific read/write scope and permission semantics differ. |
