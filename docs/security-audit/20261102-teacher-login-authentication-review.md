@@ -1028,3 +1028,42 @@ Four live RPCs were inspected: `rpc_get_incidents`, `rpc_save_incident`, `rpc_up
 - The `parent_notified` boolean is caller-controlled and is not evidence that a Telegram/email notification was actually delivered. Treat it as a manually asserted status only, or derive it from a notification-delivery event/outbox.
 
 **Disposition:** Tenant/class permission checks exist, but first-login is absent, some identity fields are caller-controlled, and audit/validation controls are insufficient for sensitive incident records. No incident rows or student data were read or changed; no RPC was executed.
+
+
+### Library RPC review — books, checkouts, and inventory consistency
+
+Seven live Library RPCs were inspected: `rpc_add_book`, `rpc_update_book`, `rpc_delete_book`, `rpc_get_books`, `rpc_get_book_checkouts`, `rpc_checkout_book`, and `rpc_return_book`. All are SECURITY DEFINER, grant anon/authenticated/service_role EXECUTE, and omit `must_change_password`. Session lookups in these functions generally verify an unexpired session and active teacher but do not themselves enforce teacher/session school+role parity; the shared `web_has_permission` helper does enforce parity and permission before protected work.
+
+**Positive controls:** Book list is filtered by session school; checkout creation locks the same-school book row `FOR UPDATE`, checks `library.manage`, verifies the student belongs to the session school, and decrements available copies; return updates only an unreturned checkout in session school and increments the book count; delete refuses when active checkouts exist; mutations use session-derived school/teacher IDs.
+
+**Inventory and tenant hardening:**
+- `rpc_update_book` counts active checkouts by `book_id` without `school_id`; `rpc_delete_book` does the same. Add explicit school predicates to every checkout count, even if current book IDs are globally generated.
+- `rpc_return_book` increments `library_books.available_copies` by book ID only. Add `school_id=v_sess.school_id` and verify exactly one book row was updated; otherwise fail/rollback rather than report a successful return with inconsistent inventory.
+- `rpc_get_book_checkouts` joins students by `student_id` only. Add `st.school_id=c.school_id`; the checkout row is school-filtered, but the join should independently enforce tenant parity.
+- `rpc_get_books` aggregates active checkout counts by book ID globally. Scope the aggregation to the current school or join it to same-school books.
+- Checkout creation locks the book row, which is a good concurrency control for decrementing inventory. Return does not lock/return the corresponding book row and needs concurrent checkout/return tests to prove available count cannot drift. Add a reconciliation invariant: `available_copies = total_copies - active_checkout_count`, with explicit policy for inventory reductions below currently checked-out count.
+- `rpc_update_book` accepts a lower total-copy count and clamps available copies to zero even if active checkouts exceed the new total; reject such reductions or preserve a clear overcommitted inventory state.
+- Add title/author/ISBN/category/notes bounds, positive-copy policy (current add path silently clamps negative counts to zero), due-date validation, and audit events for add/update/delete/checkout/return.
+
+**Table constraints observed:** `library_books` has school FK and nonnegative checks for total/available copies. `library_checkouts` has FKs to book, school, student, and creator, but no composite school-aware foreign keys were observed in the inspected constraint list. Treat application predicates as mandatory and consider composite unique/FK constraints to bind book/student/teacher to the same school.
+
+**Disposition:** No first-login gate exists in any of the seven functions. No book, checkout, student, or inventory rows were read or changed; only function definitions, ACLs, and table constraint metadata were inspected.
+
+### Transport RPC review — routes and student assignments
+
+Eight live Transport RPCs were inspected: `rpc_add_route`, `rpc_update_route`, `rpc_delete_route`, `rpc_get_routes`, `rpc_get_route_detail`, `rpc_assign_student_transport`, `rpc_get_student_transport`, and `rpc_remove_student_transport`. All are SECURITY DEFINER, anon/authenticated/service_role executable, and omit `must_change_password`.
+
+**Positive controls:** Route list/detail and route mutations use `transport.view/manage` via the shared permission helper; route mutations derive school from the session and constrain the target route by that school. Assignment/removal use `students.edit` through the student permission helper and validate the student/route against the session school. Route-detail returns only students assigned to the selected same-school route.
+
+**Tenant and permission consistency findings:**
+- `rpc_get_student_transport`, `rpc_remove_student_transport`, and `rpc_assign_student_transport` perform a second session lookup joined to teachers by teacher ID only, without explicit `t.school_id=s.school_id` or `t.role=s.role`. The preceding student permission helper enforces these checks, so this is not by itself a confirmed bypass; nevertheless, use one canonical session-validation pattern and reject stale/mismatched sessions consistently.
+- `rpc_get_student_transport` joins route by route ID only. Add `r.school_id=stt.school_id` to prevent a cross-school route label/driver detail from ever being attached to a student's assignment.
+- `rpc_get_routes` aggregates assignment counts by route ID without school predicate; scope the subquery by school and bind it to same-school routes.
+- `rpc_get_route_detail` joins students by student ID only; add `st.school_id=stt.school_id` as defense in depth.
+- `rpc_assign_student_transport` upserts on `student_id` and does not update `school_id` on conflict. Preserve the canonical school from the resolved student row and reject any conflict whose existing assignment belongs to another school. A composite uniqueness/FK design on (school_id, student_id) and (school_id, route_id) would make tenant binding structural.
+- The route table constraints show only a school FK and primary key; student_transport has FKs on route_id, school_id, and student_id separately, but no composite school-aware FK was observed.
+- Route detail returns student names, classes, and photo URLs plus pickup/dropoff details. Keep this endpoint limited to users with the intended school-wide transport permission and avoid logging the payload.
+- Route add/update accept driver phone, vehicle info, and notes without visible length/format constraints. Add bounded fields and phone normalization; audit route and assignment mutations.
+- Assignment accepts arbitrary pickup/dropoff times without validating their ordering or relation to school policy. Validate time windows and ensure route is active if routes have an active-state concept.
+
+**Disposition:** The main route/assignment operations have school-level checks, but explicit school predicates are missing from several joins/aggregations and first-login is absent throughout. No route, assignment, student, driver, or contact data rows were read or changed; only function definitions, ACLs, and table constraint metadata were inspected.
