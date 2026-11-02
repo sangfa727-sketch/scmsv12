@@ -380,3 +380,25 @@ The five live private helper definitions were inspected directly. All are `SECUR
 ### Student / Health data handling boundary
 
 The inspected student list RPC returns student and parent contact attributes (including parent phone, email, and Telegram ID) in its JSON result. The health profile RPC returns blood type, allergies, medical conditions, medications, emergency contact, doctor details, and health notes, along with vaccination and visit history. These are sensitive data classes. This audit read only function definitions; it did not query student/parent rows or retrieve photos. Runtime tests must use synthetic data and assert no data is returned when first-login is required.
+
+
+### Billing candidate review — 2026-11-02
+
+The corrected Billing bucket contains **11** definitions: two private-purpose session helpers and nine business RPCs.
+
+- `public._billing_session(p_session_token)` is `SECURITY DEFINER`, EXECUTE limited to `postgres` and `service_role`; it validates an unexpired session, active teacher, and teacher/session school + role parity.
+- `public._billing_admin_session(p_session_token)` has the same ACL and session checks, with an additional `admin` / `super_admin` role restriction.
+- Neither helper checks `must_change_password`. They are not directly callable by anon/authenticated based on the inspected ACL, but the public business RPCs call them.
+- The nine business RPCs are `SECURITY DEFINER` and grant EXECUTE to `anon`, `authenticated`, and `service_role`; all accept the session token and rely on the helpers and/or permission functions.
+
+Observed operation controls:
+- Fee item create/update/deactivate use the admin-session helper and constrain rows by the helper-returned school.
+- Invoice create validates same-school student and term, line-item shape/amounts, and billing write/class-write permission.
+- Invoice delete blocks deletion when payment history exists and checks billing write/class-write permission.
+- Payment record locks the same-school invoice, checks billing write/class-write permission, prevents payment above outstanding balance, recalculates invoice, and writes an audit event.
+- Payment delete resolves the payment through a same-school invoice, checks billing write/class-write permission, recalculates invoice, and writes an audit event.
+- Billing summary, fee-item list, invoice detail, and invoice list apply role/permission checks and school filters. Invoice list returns an empty set when no class/global view permission matches rather than returning unrestricted rows.
+
+**First-login disposition:** The billing session helpers and business RPCs do not enforce the first-login flag. A first-login teacher with the relevant ordinary billing permission can still pass the existing billing checks; an admin with the flag set can still pass the admin-session helper and access fee-item management. This requires the common gate in the helper chain and direct RPC paths.
+
+**ACL distinction:** The two billing session helpers are not anon/authenticated executable; the nine business RPCs are. Do not confuse the internal helper ACL with the public PostgREST reachability of the business RPCs.
