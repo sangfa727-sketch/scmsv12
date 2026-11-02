@@ -1067,3 +1067,32 @@ Eight live Transport RPCs were inspected: `rpc_add_route`, `rpc_update_route`, `
 - Assignment accepts arbitrary pickup/dropoff times without validating their ordering or relation to school policy. Validate time windows and ensure route is active if routes have an active-state concept.
 
 **Disposition:** The main route/assignment operations have school-level checks, but explicit school predicates are missing from several joins/aggregations and first-login is absent throughout. No route, assignment, student, driver, or contact data rows were read or changed; only function definitions, ACLs, and table constraint metadata were inspected.
+
+
+### Storage / media authorization review — student, admission, teacher photos
+
+Seven photo-related RPCs were inspected: service-role-only `rpc_authorize_student_photo_read`, `rpc_authorize_student_photo_upload`, `rpc_authorize_admission_photo_read`, `rpc_authorize_admission_photo_upload`; and public anon/authenticated/service_role `rpc_set_student_photo`, `rpc_set_admission_photo`, `rpc_set_teacher_photo`. All are SECURITY DEFINER and omit `must_change_password`.
+
+**Positive controls:**
+- Student photo read supports either a matching, unexpired parent session for the exact student or a teacher web session with active teacher/school/role parity, active school, same-school active student, and class-scoped `students.view`.
+- Student upload authorization requires active teacher/session/school parity and class-scoped `students.edit`.
+- Admission photo read/upload authorization is service_role/postgres-only; each validates teacher session parity, active school, same-school admission, and `admissions.view/manage`. Read additionally validates the stored object path against the school/admission prefix and filename pattern.
+- Student photo setter validates the teacher session/school/role, active school, `students.edit`, and a URL in the student-photos bucket under the exact school/student prefix.
+
+**Critical privacy boundary — public Storage bucket:**
+- Live bucket metadata shows `student-photos` is **public**, with 3 MiB size limit and JPEG/PNG/WebP MIME allowlist. Live `storage.objects` policies include a PERMISSIVE public SELECT policy whose predicate is only `bucket_id='student-photos'`. Therefore the read-authorization RPC is not an access-control barrier for direct object URLs: anyone who obtains a photo URL can read the object without a parent/teacher session. This affects student photos and admission applicant photos stored in the same bucket. Treat as a confirmed public-read exposure by configuration, not as proof that an attacker enumerated any objects. No photos or object rows were accessed.
+- `school-assets` is also public with a public SELECT policy; this may be intentional for public website branding, but confirm that no student/parent-sensitive media is ever placed there.
+- The two inspected buckets have 3 MiB / 5 MiB limits respectively and JPEG/PNG/WebP allowlists. No write policy for anon/authenticated was returned by the inspected `storage.objects` policy inventory; upload appears to depend on trusted service-role handling, which still needs caller tracing.
+
+**Setter and URL integrity findings:**
+- `rpc_set_admission_photo` accepts any caller-supplied `p_photo_url` and writes it after only same-school admission authorization. It does not enforce the student-photos bucket, school/admission prefix, filename format, or MIME/content validation. This can attach an arbitrary external URL or another object's URL to an admission record. Reuse the strict admission path contract and validate upload completion metadata server-side.
+- `rpc_set_teacher_photo` is self-only by session teacher ID/school, but does not call a permission helper, does not verify session role parity, does not enforce first-login=false, and accepts an arbitrary URL. If self-profile photo changes are intended, constrain to an approved bucket/path and validate content type/size; otherwise require the canonical profile-edit permission.
+- `rpc_set_student_photo` returns student identity/name/class/status/photo fields, but no parent/health fields; keep this narrow response.
+- Read authorization functions return object paths, not signed URLs. With the current public bucket this does not restrict direct reads. For private storage, issue short-lived signed URLs only after the relevant parent/teacher authorization, and ensure the browser never receives a service-role key.
+- Student photo path checks reject traversal and enforce school/student prefix; read supports legacy paths but checks for path reuse by another student. Admission read validates school/admission prefix and filename. Keep these checks when migrating to private storage.
+
+**Required remediation sequence:** (1) Trace every frontend/Edge/service-role upload and image-render caller; (2) design a private-bucket migration with compatibility and rollback plan; (3) change reads to authorization-gated short-lived signed URLs; (4) update photo setters to accept canonical object paths rather than arbitrary URLs; (5) add synthetic tests for cross-school paths, cross-student paths, expired parent sessions, stale teacher roles, unauthorized direct reads, and upload MIME/size spoofing. Do not flip the bucket to private until all consumers are proven compatible, because existing public URLs and website/parent rendering may break.
+
+**First-login disposition:** All seven photo RPCs omit `must_change_password`. The four authorization RPCs are service_role-only, but their internal teacher web-session checks still need the first-login gate. Student/admission setters use permission helpers or school checks; teacher photo setter is a self-profile path with no first-login check.
+
+No photo objects, photo URLs from records, student/parent/admission rows, or storage object rows were read. Only RPC definitions/ACLs, bucket metadata, and Storage policy definitions were inspected. No upload, download, bucket change, or production mutation occurred.
