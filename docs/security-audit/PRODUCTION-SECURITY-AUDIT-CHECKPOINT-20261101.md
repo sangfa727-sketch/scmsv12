@@ -338,3 +338,60 @@ This confirms the full-bootstrap disclosure/gate gap at source level. Required a
 - Legacy `rpc_get_chat_messages` and `rpc_send_chat_message` validate session/teacher school+role parity and are school-scoped, but have no first-login check or explicit communication permission check; policy/rate-limit questions remain as recorded above.
 
 Status: PUBLIC CALLER INVENTORY RECONCILED UNDER THE STATED SOURCE PATTERNS / FULL RUNTIME FIRST-LOGIN AND PARENT-MOBILE REGRESSION NOT TESTED / NO LIVE CHANGE.
+
+
+## 2026-11-02 — First-login regression test design (not executed)
+
+A security-focused test plan is now defined from the live source review. This is a test specification only; no tests were executed and no production objects were changed.
+
+### Test environment and safety preconditions
+
+- Run only against a disposable local/CI Supabase database or a dedicated non-production test project.
+- Use deterministic fixtures with two schools (A/B), at least one admin and one ordinary teacher per school, and separate teacher-web and parent/mobile tokens.
+- Ensure the test database is isolated from live project `rszgbryucqwmrdbsgwbb`; tests must fail closed if the target is production.
+- Wrap DB assertions in rollback transactions where possible; never run destructive cleanup against shared/live data.
+- Record schema/migration baseline and test fixture IDs; do not place real student/parent data or raw session tokens in CI logs.
+- Do not create a test that assumes a parent token is equivalent to a teacher web token.
+
+### First-login test matrix
+
+| ID | Fixture / action | Expected result |
+|---|---|---|
+| FL-01 | Teacher web login for account with `must_change_password=true` | Login succeeds only as restricted authentication; response includes the flag; no business payload is returned |
+| FL-02 | Session verify for same teacher | Session is valid for password-change flow and still reports the flag; verify must not silently grant business access |
+| FL-03 | Call `rpc_web_bootstrap` while flag is true | Restricted allowlisted response only; no school config, class roster, assigned subjects, permission list, or admin flag |
+| FL-04 | Call representative read RPCs (student roster, attendance, homework, daily report, parent communications, health, billing, monthly summary) | Denied with stable `password_change_required` response before reading business data |
+| FL-05 | Call representative write/admin RPCs (student registration, attendance write, billing mutation, teacher management, `rpc_add_subject`, `rpc_add_term`) | Denied before mutation; assert no row/audit side effect |
+| FL-06 | Call all 34 Chat RPC signatures with first-login teacher token | All teacher-web chat business operations denied; no message, membership, read-state or announcement side effect |
+| FL-07 | Call AI preflight and confirmed execution paths | Preflight/execution denied while flag true; existing AI authorizer first-login check remains intact |
+| FL-08 | Change password through `rpc_change_password` using the intended forced-reset path | Password accepted under existing reset semantics; flag cleared; `password_changed_at` updated |
+| FL-09 | Reuse same session after successful password change | Normal bootstrap and permission-scoped business RPCs work; do not require an unnecessary second login unless policy explicitly requires it |
+| FL-10 | Parent/mobile linked token calls parent-scoped status/data flow | Existing parent/mobile behavior remains unchanged; no teacher-web first-login gate is applied to parent token |
+| FL-11 | Expired/revoked session or inactive teacher with flag true | Denied as invalid session; password-change exception must not revive invalid identity |
+| FL-12 | School A first-login teacher submits School B IDs | Denied / not_found with no cross-school disclosure and no side effect |
+| FL-13 | Teacher with flag false but no permission | Still denied by ordinary permission checks; password gate must not bypass permission registry |
+| FL-14 | Teacher with flag true and elevated/admin role | Still restricted; admin/super_admin role must not bypass forced password change |
+
+### RPC coverage requirements
+
+- Do not rely only on representative endpoints. Generate the complete function-signature list from the live catalog and map each public teacher-web business RPC to one of: shared permission helper, direct session guard, AI authorizer, explicit auth/session exception, parent/mobile-only token, or unresolved.
+- Cover every overload separately, especially both `rpc_get_my_data` overloads and all 34 `rpc_chat_%` signatures.
+- For each mutation, assert both response and database state; a denial response with a committed side effect is a test failure.
+- For each read, assert both response and returned row scope; an error code alone is not sufficient.
+- Add parent/mobile contract assertions before introducing a guard in shared helpers.
+
+### Bootstrap response contract
+
+While `must_change_password=true`, allow only the minimum fields needed to complete the forced reset, e.g. `ok`, `auth_mode`, a non-sensitive teacher identifier if strictly required, `must_change_password`, and a narrow password-change capability indicator. Do not return school configuration, class lists, assignments, computed permissions, admin status, student data, or long-lived business-session refresh behavior. Final field list and session-expiry semantics require product/security review before implementation.
+
+### Current execution status
+
+- Test plan authored: YES.
+- Test code added: NO.
+- Local/CI database run: NOT TESTED.
+- Live Supabase runtime test: NOT TESTED and must not be performed.
+- First-login implementation: NOT STARTED.
+- Parent/mobile regression: NOT TESTED.
+- Production migration or deployment: NONE.
+
+Next audit action: identify existing SQL/pgTAP/Playwright test harness and fixture conventions on the current repository branch, then map the matrix to runnable tests without changing application behavior.
