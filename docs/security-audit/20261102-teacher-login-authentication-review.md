@@ -1,13 +1,15 @@
 # Teacher Login Authentication — Live RPC Security Review
 
 **Date:** 2026-11-02  
-**Scope:** Read-only review of live Supabase authentication RPC definitions and ACLs for teacher email/password, login-name/password, Teacher ID Card, plus comparison with the parent rate-limit primitive. No SQL writes, migrations, credential tests, password guesses, or login attempts were performed.
+**Scope:** Read-only review of live Supabase authentication RPC definitions, ACLs, and the deployed Google-login Edge Function. No SQL writes, migrations, credential tests, password guesses, or login attempts were performed.
 
 ## Executive result
 
 The live teacher email/password and login-name/password RPCs have no rate-limit, attempt-counter, or lockout logic in their function bodies. Both functions are executable by `anon` and `authenticated`, verify the password with bcrypt-compatible `crypt()`, create a 32-byte random web-session token, and return `must_change_password` as a response field. They do **not** reject login when that flag is true.
 
-This is a confirmed database-function-level control gap. It does not prove that no API gateway, WAF, edge proxy, or frontend throttle exists; those layers were not verified in this review.
+The Teacher ID Card challenge/PIN flow also has no database-level failed-attempt counter or rate limiter. The deployed Google-login Edge Function (v3) performs Google ID-token validation but contains no rate-limit or attempt-throttling logic before calling the service-role-only Google login RPC.
+
+These are confirmed gaps in the inspected database and Edge Function code. They do not prove that no external CDN, API gateway, WAF, or network-level rate limit exists; those layers were not independently inspected.
 
 ## Live RPC findings
 
@@ -50,46 +52,56 @@ Observed:
 
 **Finding:** Challenge expiry and one-time consumption after success are useful controls, but do not replace failed-attempt throttling. Repeated guesses may be possible during the two-minute challenge window unless an external layer limits them. This static review did not attempt to reproduce the behavior.
 
-### 4. Parent login rate-limit primitive — comparison only
+### 4. Google login — deployed Edge Function v3 + RPC
 
-Live `rpc_parent_login_rate_limit(p_key_hash, p_window_seconds, p_max_attempts)` exists and implements a database-backed rolling fixed window with an atomic upsert/counter and an `allowed` result. Its ACL is restricted to `postgres` and `service_role`.
+Live Supabase Edge inventory confirms `google-login` is ACTIVE at version 3 with `verify_jwt=false`. Its deployed source:
+- Accepts public POST requests and performs custom Google ID-token verification via Google's tokeninfo endpoint.
+- Checks audience, issuer, verified-email claim, and token expiry when an `exp` claim is present.
+- Uses the service-role credential server-side to call `rpc_google_login`.
+- Contains no IP/account-key rate limiter, database attempt counter, lockout, or retry delay before or after Google token verification.
+- The called `rpc_google_login` is `SECURITY DEFINER` but its EXECUTE ACL is restricted to `postgres` and `service_role`; it is not a public direct RPC.
 
-This is a parent-login control and is not called by the teacher email, login-name, or Teacher ID Card RPCs. The existence of this helper does not protect teacher login routes.
+**Finding:** Google ID-token validation is present, and the privileged RPC is not directly executable by anon/authenticated. However, the inspected deployed Edge Function has no application-level rate limiting. External gateway/WAF controls remain unverified. The Edge Function is configured with wildcard CORS; this is not itself authentication, and browser-origin restrictions should not be treated as a rate-limit control.
 
-### 5. Google login — boundary note
+### 5. Parent login rate-limit primitive — comparison only
 
-Live `rpc_google_login` is `SECURITY DEFINER` but its EXECUTE ACL is limited to `postgres` and `service_role`; it is not a public direct teacher-login RPC. The database function body contains no rate-limit/attempt logic. Any Google-login throttling must therefore be verified at its trusted Edge Function/gateway caller; this review does not claim that the complete Google route is unthrottled.
+Live `rpc_parent_login_rate_limit(p_key_hash, p_window_seconds, p_max_attempts)` exists and implements a database-backed fixed window with an atomic upsert/counter and an `allowed` result. Its ACL is restricted to `postgres` and `service_role`.
+
+This is a parent-login control and is not called by the inspected teacher email, login-name, Teacher ID Card, or Google-login paths. The existence of this helper does not protect teacher login routes.
 
 ## Cross-cutting first-login conclusion
 
 Email/password, login-name/password, and Teacher ID Card login all create a web session and return the `must_change_password` flag rather than refusing session creation. Earlier audit evidence found that the shared permission helper and several business RPCs do not globally enforce this flag. Consequently, the flag is presently a frontend-visible state, not a proven database-wide access boundary.
 
+The Google-login Edge Function calls a privileged RPC; this review confirms its caller path and lack of Edge-level throttling, but does not classify all Google account branches' first-login semantics. Those require a focused read of the full live `rpc_google_login` definition and caller-flow tests.
+
 The separate `rpc_change_password` path is designed to clear the flag after a password change, but that does not compensate for missing enforcement on other business RPCs.
 
 ## Risk classification
 
-| Control | Email/password | Login name/password | Teacher ID Card |
-|---|---|---|---|
-| Password verification | Present | Present | Present |
-| Generic credential failure | Present | Present | Present |
-| DB rate limit / attempt counter | **Not present** | **Not present** | **Not present** |
-| Lockout / retry delay | **Not present** | **Not present** | **Not present** |
-| Creates session with first-login flag true | **Yes** | **Yes** | **Yes** |
-| Public direct RPC EXECUTE | Yes | Yes | Yes |
+| Control | Email/password | Login name/password | Teacher ID Card | Google |
+|---|---|---|---|---|
+| Credential/token verification | Present | Present | Present | Google ID-token validation present |
+| Generic credential failure | Present | Present | Present | Token-specific errors |
+| DB/Edge application rate limit | **Not present** | **Not present** | **Not present** | **Not present in deployed Edge/RPC** |
+| Lockout / retry delay | **Not present** | **Not present** | **Not present** | **Not present in deployed Edge/RPC** |
+| Creates session with first-login flag true | **Yes** | **Yes** | **Yes** | Not fully classified |
+| Public direct RPC EXECUTE | Yes | Yes | Yes | No; service-role-only RPC via Edge |
 
 ## Required remediation sequence (not implemented)
 
-1. Confirm the actual frontend → Supabase RPC and any Edge/gateway/WAF path for each teacher login route.
-2. Add a server-side, atomic, abuse-resistant rate-limit boundary for email and login-name routes. Use keyed hashes rather than storing raw identifiers; apply both source/IP and account-key dimensions where feasible. Ensure limiter failure is fail-closed.
+1. Verify CDN/API gateway/WAF throttling independently for all four teacher login routes. Do not treat frontend throttling or CORS as a security control.
+2. Add a server-side, atomic, abuse-resistant rate-limit boundary for email, login-name, Google-login, and Teacher ID Card routes. Use keyed hashes rather than storing raw identifiers; apply both source/IP and account-key dimensions where feasible. Ensure limiter failure is fail-closed.
 3. Add equivalent failed-attempt throttling to Teacher ID Card challenge verification; decide whether failed attempts consume/invalidate the challenge or increment a bounded counter. Preserve atomic challenge consumption on success.
 4. Establish one database-enforced first-login gate across bootstrap, sensitive reads, business writes, admin actions, and AI authorization. Permit only password change and safe logout/session termination until the flag is cleared.
-5. Add disposable-PostgreSQL runtime tests for threshold boundaries, concurrency, reset windows, generic errors, direct RPC bypass, first-login restrictions, and cross-school isolation.
-6. Verify external gateway/WAF limits independently; do not treat frontend throttling as a security control.
+5. Read and classify all branches of the full live `rpc_google_login` definition; add tests for existing-account, invite, and new-school paths.
+6. Add disposable-PostgreSQL runtime tests for threshold boundaries, concurrency, reset windows, generic errors, direct RPC bypass, first-login restrictions, and cross-school isolation.
+7. Reconcile deployed Edge source against repository source before changing any implementation.
 
 ## Evidence limits
 
-- Evidence is live PostgreSQL function definitions and ACL metadata read during this review.
+- Evidence is live PostgreSQL function definitions/ACL metadata and deployed Supabase Edge Function inventory/source captured during this review.
 - No login attempts, password guesses, user data reads, or production mutations were performed.
 - No runtime brute-force, concurrency, replay, or WAF/gateway tests were run.
-- Function-body absence of rate limiting is confirmed; absence of protection at every upstream network layer is **not** established.
+- Absence of rate limiting in inspected RPC/Edge source is confirmed; absence of protection at every upstream network layer is **not** established.
 - No remediation, deployment, PR creation, merge, or production migration was performed.
