@@ -395,3 +395,44 @@ While `must_change_password=true`, allow only the minimum fields needed to compl
 - Production migration or deployment: NONE.
 
 Next audit action: identify existing SQL/pgTAP/Playwright test harness and fixture conventions on the current repository branch, then map the matrix to runnable tests without changing application behavior.
+
+
+## 2026-11-02 — Existing test harness discovery
+
+Repository default-branch structure was inspected read-only after the test-plan draft.
+
+### Existing harnesses confirmed
+
+- `package.json` defines:
+  - `npm test` = syntax + static unit tests + regression contracts.
+  - `npm run test:e2e` = Playwright.
+- `playwright.config.ts` targets `test/e2e`, uses local default base URL `http://localhost:5173`, 30-second test timeout, one retry, and retains trace on failure.
+- `supabase/tests/` contains numbered SQL security checks `001`–`012`.
+- `test/db/` contains disposable PostgreSQL runtime harnesses. Relevant existing files include:
+  - `session_tenant_binding_runtime_test.sql`
+  - `stale_web_session_invalidation_runtime_test.sql`
+  - `rpc_session_identity_binding_runtime_test.sql`
+  - `student_parent_link_status_runtime_test.sql`
+  - `billing_session_identity_runtime_test.sql`
+  - `ai_school_active_session_guard_runtime_test.sql`
+  - `ai_execution_two_phase_authorization_runtime_test.sql`
+- `test/security/` contains static Node contract tests, including `authorization-contract.test.js` and `security-contract.test.js`.
+- `.github/workflows/test.yml` runs frontend tests plus isolated PostgreSQL runtime jobs. It includes session tenant/role binding, stale session invalidation, session identity reconciliation, RPC session identity binding, parent login rate-limit, health permission and AI two-phase authorization jobs.
+- The isolated SQL harness pattern uses a disposable PostgreSQL service and `psql -v ON_ERROR_STOP=1 -f <test-file>`; some tests create separate databases to keep fixtures isolated.
+
+### First-login test coverage gap
+
+The current `test/db/` directory listing contains no dedicated first-login / `must_change_password` runtime test file. The reviewed existing security-contract tests do not contain a first-login contract assertion. The existing AI tests validate the AI-specific session/authorization contract, but do not replace a full teacher-web first-login gate test.
+
+Therefore:
+- Existing SQL runtime test infrastructure is available and reusable.
+- Existing session/tenant regression coverage is useful baseline evidence, not proof of first-login enforcement.
+- The FL-01–FL-14 matrix remains NOT TESTED.
+- A future implementation PR should add an isolated DB runtime harness and a CI job, plus static contract assertions for the explicit exception allowlist and restricted bootstrap response.
+- Before adding tests, inspect exact migration fixtures and avoid relying on a test-only helper that differs from production source; the test must apply the real migration/function definitions under test.
+
+### CI evidence boundary
+
+The workflow file's presence confirms configured test jobs only. It does not prove the current checkpoint commit passed. For checkpoint commit `f8a6b92d28d97ba6c7e8ffb29014baaaa2b5eaba`, the GitHub Actions workflow-run lookup returned no runs, and the combined commit status contained only Vercel `pending`. CI Green remains NOT VERIFIED.
+
+Status: EXISTING TEST HARNESS IDENTIFIED / FIRST-LOGIN TEST FILE AND CI JOB NOT FOUND IN CURRENT DEFAULT-BRANCH TEST INVENTORY / NO TEST EXECUTED / NO CODE OR PRODUCTION CHANGE.
