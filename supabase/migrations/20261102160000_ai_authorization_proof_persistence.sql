@@ -237,6 +237,8 @@ DECLARE
   v_sess record;
   v_proof private.ai_execution_authorization_proofs%ROWTYPE;
   v_existing private.ai_execution_idempotency%ROWTYPE;
+  v_contract record;
+  v_subject_id bigint;
   v_session_id text;
 BEGIN
   IF nullif(trim(p_session_token), '') IS NULL
@@ -283,6 +285,34 @@ BEGIN
      OR v_proof.revoked_at IS NOT NULL
      OR v_proof.expires_at <= now() THEN
     RETURN jsonb_build_object('ok', false, 'error', 'authorization_proof_missing_or_invalid');
+  END IF;
+
+  SELECT r.permission_key, r.scope_type
+    INTO v_contract
+    FROM private.ai_action_execution_registry r
+   WHERE r.action = v_proof.action
+     AND r.rpc = v_proof.resolved_rpc
+     AND r.active = true;
+
+  IF NOT FOUND
+     OR v_contract.permission_key IS DISTINCT FROM v_proof.permission_key
+     OR v_contract.scope_type IS DISTINCT FROM v_proof.scope_type THEN
+    RETURN jsonb_build_object('ok', false, 'error', 'authorization_policy_changed');
+  END IF;
+
+  v_subject_id := CASE
+    WHEN v_proof.execution_scope -> 'subject_id' IS NULL
+      OR v_proof.execution_scope -> 'subject_id' = 'null'::jsonb THEN NULL
+    ELSE (v_proof.execution_scope ->> 'subject_id')::bigint
+  END;
+
+  IF NOT private.web_has_permission(
+    p_session_token,
+    v_proof.permission_key,
+    nullif(trim(v_proof.execution_scope ->> 'class_name'), ''),
+    v_subject_id
+  ) THEN
+    RETURN jsonb_build_object('ok', false, 'error', 'permission_revoked');
   END IF;
 
   SELECT * INTO v_existing
