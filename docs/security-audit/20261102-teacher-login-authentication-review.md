@@ -938,3 +938,31 @@ Ten live definitions were inspected: `rpc_add_subject`, `rpc_get_subjects`, `rpc
 **Report card join integrity:** `rpc_get_report_card` checks the requested class permission and verifies that the term belongs to the actor's school. It filters students by school/class/active status. However, the aggregation joins `grades` to `students` by student ID only, `assessments` to grades by assessment ID only, and `subjects` to assessments by subject ID only; it does not explicitly carry school_id through these joins. Even if current IDs are globally unique, add matching school predicates at every join as tenant-isolation defense in depth. The function also omits active-school validation and first-login.
 
 **Disposition:** The inspected academic paths generally bind reads/writes to the session school and class/subject permission checks. The most important hardening items are first-login enforcement, explicit tenant predicates in report-card joins, term/current-term invariants, and audit coverage for catalog changes. No student grades, assessment rows, or report-card data were read; no RPC was executed or changed.
+
+
+### AI execution / confirmation RPC review — live security boundary
+
+Six AI execution/confirmation RPC definitions were inspected, including both overloads of `rpc_ai_execution_authorize`. All are SECURITY DEFINER and anon/authenticated/service_role executable.
+
+**Positive controls in authorize:**
+- Both authorize overloads validate active teacher and exact session/teacher school+role parity, and explicitly require `must_change_password=false`.
+- The preflight overload resolves action/RPC only from the active canonical `private.ai_action_execution_registry`, checks permission-key and scope-type parity against `permission_definitions`, validates scope input shape, checks current permission, denies multi-action classifications, and rejects a boolean-only confirmation claim.
+- The confirmed overload requires a 64-hex action digest, deterministic execution-idempotency binding, a confirmation row locked `FOR UPDATE`, matching session/teacher/school/action/RPC/risk/digest/scope, prior consumption, non-cancelled/non-expired state, and rechecks current permission before atomically claiming execution authorization. This provides meaningful replay and race controls at the authorization boundary.
+
+**First-login gaps in adjacent RPCs:**
+- `rpc_ai_confirmation_create`, `rpc_ai_confirmation_consume`, and `rpc_ai_confirmation_cancel` do not check `must_change_password`. They can create, retrieve/consume, or cancel confirmation records while the teacher still requires first-login password change.
+- `rpc_ai_execution_reserve` and `rpc_ai_execution_complete` also omit the flag. They validate session parity and bind records to session/teacher/school, but reserve does not independently require a prior successful authorization proof; complete can mark a reserved record completed/failed and persist caller-supplied result JSON.
+- The two authorize overloads are correctly first-login-gated, but the entire AI lifecycle should use one consistent server-side first-login contract so a gated teacher cannot manipulate confirmation/idempotency state through adjacent RPCs.
+
+**Confirmation payload trust boundary — high priority:**
+- `rpc_ai_confirmation_create` accepts caller-supplied `action`, `resolved_rpc`, `resolved_args`, `risk_class`, and `action_digest`. It only syntax-checks the RPC name and limits expiry to five minutes; it does not itself prove that the action/RPC pair is in the canonical registry or that resolved args are the server-resolved canonical args.
+- The confirmed authorize overload checks the registry action/RPC and validates a special `__scms_execution_scope` object in `resolved_args`, but the inspected body does not prove that the remaining resolved RPC arguments match that scope marker or a canonical server-generated argument schema. If downstream dispatch trusts these stored arguments, an attacker may attempt to bind a permitted class/subject scope marker to different target IDs/arguments. This is a **potential authorization-to-payload binding gap** requiring immediate end-to-end trace of the caller that constructs confirmation payloads and the dispatcher that executes them. Do not label it an exploitable bypass until that dispatch path is verified.
+- Require confirmation creation to derive action/RPC/risk/scope/args server-side from a canonical resolver, or validate every argument against an action-specific schema and recompute the digest server-side. At dispatch, execute only the immutable canonical argument payload that was included in the digest and authorized.
+
+**Other hardening:**
+- Bound `resolved_args` and `p_result` JSON size/depth; reject unknown keys and secret-bearing fields.
+- Require reserve to reference a valid, successfully authorized confirmation/execution claim, rather than allowing an independent idempotency reservation based only on caller-provided action/RPC/digest.
+- Ensure complete can transition only a matching reserved record with the same execution authorization and immutable action binding; enforce result-size limits and prevent caller-controlled audit payload injection.
+- Add concurrent consume/authorize/reserve/complete replay tests and verify audit correlation across confirmation, authorization, dispatch, and completion.
+
+**Disposition:** The confirmed authorization RPC has strong session, permission, confirmation, scope-marker, and replay controls, but adjacent lifecycle RPCs omit first-login. The confirmation payload-to-dispatch argument binding needs end-to-end proof before AI execution can be considered production-safe. No AI action was executed and no idempotency/confirmation rows were read or changed.
