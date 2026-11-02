@@ -241,3 +241,98 @@ The following grouping uses RPC-name heuristics for triage. It is not a semantic
 | **Total** | **189** | **176** |
 
 The strongest immediate risk concentration is ordinary Chat and student/parent functionality, followed by health/safety, billing, academics, admissions, and storage/media. These are candidate counts, not confirmed vulnerabilities per individual RPC; existing tenant, role, membership, permission, and data-scope controls must be evaluated independently. Nevertheless, because the common permission helpers do not enforce the first-login flag, helper-mediated authorization does not currently establish the missing global restriction.
+
+
+## Inventory methodology correction and domain review — 2026-11-02
+
+**This section supersedes the earlier 189 / 176 / 82 / 18 inventory counts and the earlier domain table.** The initial scan used either `app_web_sessions` or the generic `p_session_token` text marker. That over-included parent-session RPCs and functions with token-shaped parameters that were not proven to be teacher web-session paths. The earlier counts must not be used as a final teacher RPC inventory.
+
+### Corrected live inventory
+
+The corrected scan uses:
+- direct references to `public.app_web_sessions`; or
+- explicit calls to the teacher authorization helpers `private.web_has_permission`, `private.web_has_student_permission`, or `private.web_has_health_student_permission`.
+
+Results:
+- **175** public function definitions directly reference `app_web_sessions`.
+- **162 / 175** do not reference `must_change_password` in their own definition.
+- **106** public function definitions call one or more of the three teacher permission helpers above.
+- **182** functions in the deduplicated union (direct session reference or teacher helper caller).
+- **169 / 182** in that union do not reference `must_change_password` in their own definition.
+- The earlier generic-token scan separately found **5** parent-session candidates and **11** token-argument-only candidates; these must not automatically be counted as teacher-session RPCs.
+
+These are static definition-text candidate counts. They do not mean that every candidate is a user-facing business RPC, that every no-flag function is independently exploitable, or that the 13 direct definitions containing the flag all enforce it as a blocking gate. The 182-function set is the current audit inventory baseline; per-function semantic classification remains in progress.
+
+### Corrected domain distribution
+
+The grouping below is heuristic by RPC name and is intended for triage only. It covers the 182-function union, including direct teacher session references and helper-mediated callers.
+
+| Domain | Candidates | No direct first-login flag reference |
+|---|---:|---:|
+| Chat | 33 | 33 |
+| Students / parent-facing school operations | 26 | 26 |
+| Other / shared utilities | 31 | 30 |
+| Academics | 17 | 17 |
+| Billing | 11 | 11 |
+| Admin / teacher administration | 12 | 9 |
+| Health / safety | 10 | 10 |
+| Admissions | 11 | 11 |
+| AI | 7 | 5 |
+| Auth / teacher session | 8 | 1 |
+| Library | 7 | 7 |
+| Transport | 5 | 5 |
+| Attendance | 3 | 3 |
+| Storage / media | 1 | 1 |
+| **Total** | **182** | **169** |
+
+### High-priority semantic review: Chat
+
+The live Chat inventory contains **33** teacher-session candidates. The inspected examples are all `SECURITY DEFINER` functions with EXECUTE granted to `anon` and `authenticated`; therefore the session token validation inside each function remains the effective application authentication boundary. None of the inspected Chat definitions references `must_change_password`.
+
+Positive controls observed:
+- Direct messages check conversation membership and constrain message reads/writes by the session school.
+- Group messages check group membership and school scope; send also checks group OPEN status.
+- Department messages check active department and membership for non-admin staff; admin roles have a school-scoped management path.
+- Inquiry reads/sends check school and creator/member relationships; inquiry status assignment is admin-role restricted and assignee is validated within the same school.
+- Official announcement listing joins the recipient row for the current teacher and school; mark-read updates only the current teacher's recipient row.
+- Announcement creation checks communication permission or admin role and constructs recipients from the same school.
+
+First-login gap:
+- These membership, school, role, and permission checks do not establish that the actor has completed the mandatory first password change.
+- Consequently, an otherwise valid first-login teacher session may still pass Chat membership checks and read/send messages or use announcements, subject to the specific Chat operation's other authorization rules.
+- This is a first-login policy gap, not evidence of cross-school Chat leakage. Cross-school isolation still requires its own runtime tests.
+
+### High-priority semantic review: Health / safety
+
+The live Health set contains **10** candidates, all without a direct `must_change_password` reference. Inspected operations include:
+- `rpc_get_health_profile`: reads health profile, immunizations, and visit history after `health.view` student permission.
+- `rpc_add_health_visit`, `rpc_add_vaccination`, `rpc_upsert_health_profile`: write sensitive student health records after `health.edit` student permission.
+- `rpc_save_incident` / `rpc_update_incident`: use incident permission checks and school-scoped student/incident resolution.
+- Delete operations use health or incident permission checks.
+
+The health helper correctly constrains the allowed permission key to health view/edit and validates student school/class authorization, but it does not check the teacher's first-login flag. Treat these records as highly sensitive; runtime tests must assert no health data is returned and no write/delete side effect occurs while first-login is required.
+
+### High-priority semantic review: Student data
+
+The corrected inventory contains **26** student / parent-facing school-operation candidates. Representative observations:
+- `rpc_get_students` checks `students.view` and limits records to the session school and permitted classes, but returns parent contact fields including phone numbers, email, and Telegram ID along with student data.
+- `rpc_register_student` checks class-level `students.edit` permission and writes within the session school.
+- `rpc_update_student`, `rpc_delete_student`, activation/deactivation, transport, QR, and photo authorization paths use student-level permission helpers or school scoping.
+- The student permission helpers do not enforce the first-login flag.
+
+Thus the remaining first-login gap includes sensitive student/parent reads and student record mutations, even where the underlying role/class/school checks are present and effective for ordinary sessions.
+
+### Public EXECUTE posture
+
+For the inspected Chat and Health examples, function ACLs show `anon` and `authenticated` EXECUTE and the functions are `SECURITY DEFINER`. This is not automatically a defect: the RPCs are designed to validate an application session token in the function body. It does mean that a direct PostgREST call can reach the same function and must receive the same first-login denial; frontend-only gating is insufficient.
+
+### Revised next-work order
+
+1. Complete Chat's remaining 33-function semantic matrix, including direct/group/grade/department/inquiry/announcement membership, admin branches, and read-marker side effects.
+2. Complete Health's 10-function matrix and Student/Parent's 26-function matrix, emphasizing sensitive reads and destructive writes.
+3. Complete Billing's 11 and Admin's 12 candidate definitions, distinguishing helper wrappers from actual business RPCs and actor-vs-target first-login flag references.
+4. Review the remaining 90 candidate functions by domain, including admission, academic, attendance, library, transport, storage, and AI.
+5. Reconcile every inventory row against frontend callers, ACL, helper chain, school scope, side effects, and the canonical AI action registry.
+6. Build disposable-database runtime tests only after semantic classification; no live production RPC invocation with real sessions.
+
+No production data was queried beyond function catalog definitions and metadata. No student or parent records, photos, or real session tokens were accessed. No RPC was executed. No production changes, PR, merge, or n8n workflow action occurred.
