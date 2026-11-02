@@ -13,6 +13,9 @@ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='authenticated') THEN
     CREATE ROLE authenticated NOLOGIN;
   END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='service_role') THEN
+    CREATE ROLE service_role NOLOGIN;
+  END IF;
 END
 $roles$;
 
@@ -20,7 +23,8 @@ CREATE TABLE public.teachers (
   teacher_id text PRIMARY KEY,
   school_id text NOT NULL,
   role text NOT NULL,
-  status text NOT NULL DEFAULT 'active'
+  status text NOT NULL DEFAULT 'active',
+  must_change_password boolean NOT NULL DEFAULT false
 );
 
 CREATE TABLE public.app_web_sessions (
@@ -64,6 +68,18 @@ CREATE TABLE public.ai_confirmation_pending (
   cancelled_at timestamptz
 );
 
+CREATE TABLE public.audit_log (
+  id bigserial PRIMARY KEY,
+  ts timestamptz NOT NULL DEFAULT now(),
+  source text NOT NULL,
+  actor text NOT NULL,
+  action text NOT NULL,
+  school_id text NOT NULL,
+  payload jsonb NOT NULL,
+  correlation_id uuid,
+  idempotency_key text
+);
+
 CREATE TABLE private.ai_test_permission_grants (
   session_token text NOT NULL,
   permission_key text NOT NULL,
@@ -92,6 +108,8 @@ AS $function$
 $function$;
 
 \ir ../../supabase/migrations/20261031135501_ai_two_phase_authorization_contract.sql
+\ir ../../supabase/migrations/20261004150000_ai_execution_audit_idempotency_contract.sql
+\ir ../../supabase/migrations/20261102160000_ai_authorization_proof_persistence.sql
 
 INSERT INTO public.teachers(teacher_id,school_id,role,status) VALUES
   ('teacher-a','school-a','teacher','active'),
@@ -527,4 +545,152 @@ $concurrency$;
 SELECT dblink_disconnect('auth_first');
 SELECT dblink_disconnect('auth_second');
 
-SELECT 'PASS: two-phase authorization, scope/tenant isolation and concurrent same-key single-claim replay' AS result;
+-- Non-confirmation actions mint a proof only through the new 8-argument overload.
+DO $proof_nonconfirmation$
+DECLARE
+  v_result jsonb;
+  v_digest text := repeat('9',64);
+  v_key text := 'ai-noconfirm-success-001';
+  v_correlation uuid := gen_random_uuid();
+BEGIN
+  v_result := public.rpc_ai_execution_authorize(
+    'token-a','get_students','rpc_get_students','students.view',
+    null,null,v_digest,v_key
+  );
+  IF v_result->>'ok' IS DISTINCT FROM 'true'
+     OR v_result->>'proof_id' IS NULL
+     OR v_result->>'action_digest' IS DISTINCT FROM v_digest
+     OR v_result->>'execution_idempotency_key' IS DISTINCT FROM v_key THEN
+    RAISE EXCEPTION 'Non-confirmation authorization must persist and return its proof binding: %',v_result;
+  END IF;
+
+  v_result := public.rpc_ai_execution_reserve(
+    'token-a',v_key,v_correlation,'get_students','rpc_get_students',v_digest
+  );
+  IF v_result->>'ok' IS DISTINCT FROM 'true'
+     OR v_result->>'reserved' IS DISTINCT FROM 'true'
+     OR v_result->>'status' IS DISTINCT FROM 'reserved' THEN
+    RAISE EXCEPTION 'Valid non-confirmation proof must reserve exactly once: %',v_result;
+  END IF;
+
+  v_result := public.rpc_ai_execution_complete(
+    'token-a',v_key,jsonb_build_object('outcome','success'),true
+  );
+  IF v_result->>'ok' IS DISTINCT FROM 'true'
+     OR v_result->>'status' IS DISTINCT FROM 'completed' THEN
+    RAISE EXCEPTION 'Proof-bound completion must succeed: %',v_result;
+  END IF;
+
+  v_result := public.rpc_ai_execution_reserve(
+    'token-a',v_key,gen_random_uuid(),'get_students','rpc_get_students',v_digest
+  );
+  IF v_result->>'ok' IS DISTINCT FROM 'true'
+     OR v_result->>'replayed' IS DISTINCT FROM 'true'
+     OR v_result->>'status' IS DISTINCT FROM 'completed'
+     OR v_result->>'reserved' IS DISTINCT FROM 'false' THEN
+    RAISE EXCEPTION 'Completed reservation replay must not execute again: %',v_result;
+  END IF;
+
+  v_result := public.rpc_ai_execution_reserve(
+    'token-b',v_key,gen_random_uuid(),'get_students','rpc_get_students',v_digest
+  );
+  PERFORM private.assert_ai_auth_error(v_result,'authorization_proof_missing_or_invalid');
+
+  v_result := public.rpc_ai_execution_reserve(
+    'token-a',v_key,gen_random_uuid(),'get_students','rpc_get_students',repeat('8',64)
+  );
+  PERFORM private.assert_ai_auth_error(v_result,'authorization_proof_missing_or_invalid');
+END
+$proof_nonconfirmation$;
+
+-- Permission revocation between authorization and reserve must invalidate the proof.
+DO $proof_permission_recheck$
+DECLARE
+  v_result jsonb;
+  v_digest text := repeat('7',64);
+  v_key text := 'ai-noconfirm-revoked-001';
+BEGIN
+  v_result := public.rpc_ai_execution_authorize(
+    'token-a','get_students','rpc_get_students','students.view',
+    null,null,v_digest,v_key
+  );
+  IF v_result->>'ok' IS DISTINCT FROM 'true' THEN
+    RAISE EXCEPTION 'Expected proof issuance before permission revocation: %',v_result;
+  END IF;
+
+  DELETE FROM private.ai_test_permission_grants
+   WHERE session_token='token-a' AND permission_key='students.view';
+
+  v_result := public.rpc_ai_execution_reserve(
+    'token-a',v_key,gen_random_uuid(),'get_students','rpc_get_students',v_digest
+  );
+  PERFORM private.assert_ai_auth_error(v_result,'permission_revoked');
+
+  INSERT INTO private.ai_test_permission_grants(session_token,permission_key,class_name,subject_id)
+  VALUES('token-a','students.view',null,null);
+END
+$proof_permission_recheck$;
+
+-- Confirmation authorization must create a proof in the same transaction as the claim.
+DO $proof_confirmation$
+DECLARE
+  v_result jsonb;
+  v_digest text := repeat('6',64);
+  v_key text := private.ai_test_execution_key('token-a','confirm-concurrent',repeat('6',64));
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM private.ai_execution_authorization_proofs
+     WHERE idempotency_key=v_key
+       AND confirmation_id='confirm-concurrent'
+       AND authorization_source='confirmation'
+       AND session_id=encode(extensions.digest('token-a','sha256'),'hex')
+  ) THEN
+    RAISE EXCEPTION 'Confirmed authorization claim must atomically persist a tenant/session-bound proof';
+  END IF;
+
+  v_result := public.rpc_ai_execution_reserve(
+    'token-a',v_key,gen_random_uuid(),'delete_student','rpc_delete_student',v_digest
+  );
+  IF v_result->>'ok' IS DISTINCT FROM 'true'
+     OR v_result->>'reserved' IS DISTINCT FROM 'true' THEN
+    RAISE EXCEPTION 'Confirmed proof must permit one exact reservation: %',v_result;
+  END IF;
+
+  v_result := public.rpc_ai_execution_complete(
+    'token-a',v_key,jsonb_build_object('outcome','failure'),false
+  );
+  IF v_result->>'ok' IS DISTINCT FROM 'false'
+     OR v_result->>'status' IS DISTINCT FROM 'failed' THEN
+    RAISE EXCEPTION 'Business failure must persist as terminal failed status: %',v_result;
+  END IF;
+
+  v_result := public.rpc_ai_execution_reserve(
+    'token-a',v_key,gen_random_uuid(),'delete_student','rpc_delete_student',v_digest
+  );
+  IF v_result->>'ok' IS DISTINCT FROM 'false'
+     OR v_result->>'status' IS DISTINCT FROM 'failed'
+     OR v_result->>'error' IS DISTINCT FROM 'execution_already_failed' THEN
+    RAISE EXCEPTION 'Failed execution must never replay as a successful reservation: %',v_result;
+  END IF;
+
+  v_result := public.rpc_ai_execution_complete(
+    'token-a',v_key,jsonb_build_object('outcome','success'),true
+  );
+  IF v_result->>'ok' IS DISTINCT FROM 'false'
+     OR v_result->>'status' IS DISTINCT FROM 'failed' THEN
+    RAISE EXCEPTION 'Failed completion replay must preserve the terminal failed state: %',v_result;
+  END IF;
+END
+$proof_confirmation$;
+
+DO $proof_acl$
+BEGIN
+  IF has_table_privilege('anon','private.ai_execution_authorization_proofs','SELECT')
+     OR has_table_privilege('authenticated','private.ai_execution_authorization_proofs','SELECT')
+     OR has_table_privilege('service_role','private.ai_execution_authorization_proofs','SELECT') THEN
+    RAISE EXCEPTION 'Direct proof-table reads must remain unavailable to browser/service roles';
+  END IF;
+END
+$proof_acl$;
+
+SELECT 'PASS: two-phase authorization, proof persistence, reserve/complete binding, failure replay and tenant isolation' AS result;
