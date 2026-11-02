@@ -216,3 +216,28 @@ Run only against a disposable PostgreSQL/Supabase test database with synthetic s
 - This pass did not execute any RPC with a real or synthetic session; no runtime bypass has been reproduced.
 - No production mutation, migration, deployment, PR, merge, or n8n workflow change was performed.
 - Next audit work: enumerate all 189 candidates by functional domain and risk (sensitive reads, ordinary reads, writes, admin, chat, storage, AI), inspect every nontrivial helper chain and ACL, then prepare the shared-gate design and disposable test harness. Implementation remains approval-gated.
+
+
+### Domain-level candidate distribution
+
+The following grouping uses RPC-name heuristics for triage. It is not a semantic authorization classification; every candidate still needs individual body, helper-chain, ACL, and side-effect review.
+
+| Domain bucket | Session-bound candidates | No direct first-login flag reference |
+|---|---:|---:|
+| Chat | 33 | 33 |
+| Students / parent | 25 | 25 |
+| Other / shared utilities | 31 | 30 |
+| Academics | 17 | 17 |
+| Billing | 14 | 14 |
+| Admin / teacher administration | 12 | 9 |
+| Health / safety | 10 | 10 |
+| Admissions | 9 | 9 |
+| AI | 8 | 6 |
+| Auth / teacher session | 8 | 1 |
+| Library | 7 | 7 |
+| Storage / media | 7 | 7 |
+| Transport | 5 | 5 |
+| Attendance | 3 | 3 |
+| **Total** | **189** | **176** |
+
+The strongest immediate risk concentration is ordinary Chat and student/parent functionality, followed by health/safety, billing, academics, admissions, and storage/media. These are candidate counts, not confirmed vulnerabilities per individual RPC; existing tenant, role, membership, permission, and data-scope controls must be evaluated independently. Nevertheless, because the common permission helpers do not enforce the first-login flag, helper-mediated authorization does not currently establish the missing global restriction.
