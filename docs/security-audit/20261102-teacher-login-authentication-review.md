@@ -847,3 +847,16 @@ The eight inspected RPCs below are all SECURITY DEFINER, grant anon/authenticate
 **First-login disposition:** All eight omit the flag. Web teacher calls are therefore not blocked by first-login because the shared student/permission helper does not check it. The Telegram app-session branch of parent-link status is also not a web first-login flow; preserve its separate linked-session and class-assignment checks.
 
 This is another partial pass through the 31-function Other/shared-utilities bucket. Frontend/AI caller parity and disposable runtime tests remain open. No student/parent rows, Telegram IDs, or audit records were queried; no production RPC was executed and no production changes were made.
+
+
+### Shared utilities — Timetable and Homework RPC review (partial)
+
+Eight additional live RPCs were inspected: `rpc_get_timetable`, `rpc_save_timetable`, `rpc_update_timetable`, `rpc_delete_timetable`, `rpc_get_homework`, `rpc_save_homework`, `rpc_update_homework`, and `rpc_delete_homework`. All are SECURITY DEFINER, grant anon/authenticated/service_role EXECUTE, and omit `must_change_password`.
+
+**Timetable controls:** Reads filter rows by session school and apply `timetable.view` per class. Create checks `timetable.edit` for the supplied class and derives school/teacher from the session. Update checks permission on the old class and, when changed, on the new class; delete checks the existing row's class before a school-scoped delete. First-login is not enforced. Create/update do not visibly validate day/period/time bounds, subject validity, room length, or schedule conflicts; none of the four inspected definitions emits an audit event. Add server-side timetable invariants and conflict/concurrency tests.
+
+**Homework controls:** Read filters by session school and applies `homework.view` with class/subject scope. Create checks `homework.create`; update checks both old and new class/subject scope; delete checks the stored class/subject before a school-scoped delete. Create/update/delete emit actor-attributed audit events. First-login is not enforced.
+
+**Homework hardening:** `rpc_get_homework` clamps the lookback lower bound but has no visible upper cap, unlike other recent-list RPCs; cap it to a bounded maximum. Create/update resolve subject ID from active same-school subjects but do not explicitly reject a missing subject match before calling the permission helper; require a valid active same-school subject if that is the intended contract. Validate assignment/due-date ordering and text/page-field bounds. Preserve the old/new class+subject permission checks on update.
+
+This is a partial pass through the 31-function Other/shared-utilities bucket. Caller reconciliation, table constraint review, and disposable runtime tests remain pending. No production data was queried and no production RPC was executed or changed.
