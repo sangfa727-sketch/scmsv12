@@ -626,3 +626,39 @@ Counts are catalog signature counts, not unique function-name counts. Helper buc
 5. Continue read-only; no implementation, test addition, PR, migration, publish or merge without explicit authorization.
 
 Status: PER-SIGNATURE CATALOG LEDGER EXPANDED / CHAT COUNTS CORRECTED / STATIC ONLY / RUNTIME NOT TESTED / NO PRODUCTION CHANGE.
+
+
+## 2026-11-02 — Direct teacher-web session guard body review (selected edge cases)
+
+### 55-signature direct-session cohort
+- A second pass over the mutually exclusive ledger bucket identified 55 direct teacher-web session signatures (after excluding shared-helper callers, auth/session exceptions, AI, Telegram and bootstrap buckets).
+- All 55 contain lexical references to session expiry and active teacher status.
+- 54 contain a `school_id` reference and 53 contain a `role` reference. These are lexical presence counts only; they do not prove exact equality checks or caller/target binding.
+- Three contain `must_change_password` text. Exact body reads confirm these are target-account operations, not caller first-login authorization:
+  - `rpc_admin_create_teacher`: requires an existing same-school admin/super_admin session with expiry, active status, school and role parity; creates the target teacher with `must_change_password=true`.
+  - `rpc_admin_create_teacher_v2`: same caller admin/school/session checks; creates target teacher with `must_change_password=true`.
+  - `rpc_admin_reset_teacher_password`: same caller admin/school/session checks and same-school target restriction; sets target flag true and deletes the target teacher's web sessions. None of these caller paths checks the caller's own `must_change_password`.
+- Therefore the three literal flag mentions must not be counted as first-login caller gates. The admin-role restriction remains necessary but does not replace forced-password-change enforcement.
+
+### Two direct-session edge cases confirmed by exact live definitions
+1. `rpc_get_monthly_summary(p_session_token,p_year_month)`
+   - Validates token expiry and active teacher.
+   - Joins teacher by teacher_id only; does not compare session school_id to teacher school_id or session role to teacher role.
+   - Filters monthly_summary by the session's school_id and supplied/default month.
+   - Does not check `must_change_password` or an explicit permission helper.
+   - Source-level first-login and role/session-parity gaps confirmed. Cross-school data disclosure is not demonstrated; returned rows are filtered by session school_id.
+2. `rpc_set_my_ui_prefs(p_session_token,p_patch)`
+   - Validates token expiry and active teacher, then updates only the authenticated session teacher's own `ui_prefs`.
+   - Does not compare session school_id/role with teacher school_id/role and does not check `must_change_password`.
+   - Self-only write scope reduces impact, but the forced-password-change policy must explicitly decide whether even this preference mutation is denied before reset. Under the default fail-closed policy it should be blocked.
+
+### What this does and does not establish
+- The reviewed admin functions have sound-looking caller admin/school/role checks in the inspected definitions, but no caller first-login gate.
+- The 55-signature lexical counts do not establish that all direct guards are equivalent. The monthly summary and UI preference functions are concrete examples where role/school parity differs.
+- No runtime cross-school, first-login, privilege escalation or mutation test was run. No live RPC was invoked.
+- No production changes or test files were made.
+
+### Next review batch
+- Continue exact body review of the remaining direct-session endpoints, prioritizing Chat, school configuration/branding, profile/photo and remaining Admin functions.
+- Verify each function's caller teacher/session identity binding, school/role parity, explicit permission/admin checks, target-row scope, and first-login behavior independently.
+- Then classify the 24 unclassified signatures and keep parent/public/service-role operations outside the teacher-web gate until their trusted caller contracts are proven.
