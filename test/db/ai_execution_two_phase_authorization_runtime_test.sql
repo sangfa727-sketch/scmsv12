@@ -109,7 +109,7 @@ $function$;
 
 \ir ../../supabase/migrations/20261031135501_ai_two_phase_authorization_contract.sql
 \ir ../../supabase/migrations/20261004150000_ai_execution_audit_idempotency_contract.sql
-\ir ../../supabase/migrations/20261102160000_ai_authorization_proof_persistence.sql
+\ir ../../supabase/migrations/20261102192509_ai_authorization_proof_persistence.sql
 
 INSERT INTO public.teachers(teacher_id,school_id,role,status) VALUES
   ('teacher-a','school-a','teacher','active'),
