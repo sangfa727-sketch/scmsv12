@@ -635,6 +635,8 @@ $proof_permission_recheck$;
 DO $proof_confirmation$
 DECLARE
   v_result jsonb;
+  v_retained text;
+  v_sensitive_canary text := 'SCMS_PII_CANARY_DO_NOT_PERSIST_7F31';
   v_digest text := repeat('6',64);
   v_key text := private.ai_test_execution_key('token-a','confirm-concurrent',repeat('6',64));
 BEGIN
@@ -657,11 +659,29 @@ BEGIN
   END IF;
 
   v_result := public.rpc_ai_execution_complete(
-    'token-a',v_key,jsonb_build_object('outcome','failure'),false
+    'token-a',v_key,jsonb_build_object(
+      'outcome','failure',
+      'student_name',v_sensitive_canary,
+      'nested',jsonb_build_object('parent_phone',v_sensitive_canary)
+    ),false
   );
   IF v_result->>'ok' IS DISTINCT FROM 'false'
      OR v_result->>'status' IS DISTINCT FROM 'failed' THEN
     RAISE EXCEPTION 'Business failure must persist as terminal failed status: %',v_result;
+  END IF;
+
+  SELECT result::text INTO v_retained
+    FROM private.ai_execution_idempotency
+   WHERE idempotency_key=v_key;
+  IF v_retained IS NULL OR position(v_sensitive_canary in v_retained)>0 THEN
+    RAISE EXCEPTION 'Caller-controlled business payload must not be retained in idempotency result: %',v_retained;
+  END IF;
+
+  SELECT payload::text INTO v_retained
+    FROM public.audit_log
+   WHERE idempotency_key=v_key;
+  IF v_retained IS NULL OR position(v_sensitive_canary in v_retained)>0 THEN
+    RAISE EXCEPTION 'Caller-controlled business payload must not be retained in audit log: %',v_retained;
   END IF;
 
   v_result := public.rpc_ai_execution_reserve(
