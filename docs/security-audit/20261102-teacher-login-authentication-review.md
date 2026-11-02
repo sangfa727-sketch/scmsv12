@@ -1011,3 +1011,20 @@ Four live RPCs were inspected: `rpc_get_daily_reports`, `rpc_save_daily_report`,
 - All four functions rely on the shared permission helper for class authorization and therefore remain accessible to a first-login-required teacher who has the relevant permission.
 
 **Disposition:** School/class checks are present for the main mutation paths, but first-login is absent, student display name is caller-controlled, and child wellbeing fields need stronger validation. No daily report rows or student data were read or changed; no RPC was executed.
+
+
+### Incident RPC review — sensitive student safety records
+
+Four live RPCs were inspected: `rpc_get_incidents`, `rpc_save_incident`, `rpc_update_incident`, and `rpc_delete_incident`. All are SECURITY DEFINER, anon/authenticated/service_role executable, and omit `must_change_password`.
+
+**Positive controls:** All resolve data by session school and apply `incident.view/create/edit/delete` through the shared class permission helper. Create resolves the student in the session school and derives the stored class from the student row. Update/delete resolve the incident by ID plus session school and check permission against the stored class. Read caps lookback to 365 days and filters rows by school/class permission.
+
+**Findings:**
+- Incident session lookups join active teacher and same school but do not directly require `t.role=s.role`; the downstream permission helper enforces exact parity for class authorization. Make the initial session validation consistent and reject stale role sessions before any row lookup.
+- `rpc_save_incident` stores caller-supplied `p_name_en` instead of the canonical student name. Derive it from the resolved same-school student row to prevent misattribution.
+- Type/severity values, description/action text lengths, and date bounds have no visible allowlist/size validation. Add explicit incident-type and severity enums, bounded text, and a date policy.
+- Save/update/delete do not emit actor-attributed audit events in the inspected definitions. Incident records are safety-sensitive; add create/update/delete audit events with actor, school, incident ID, and changed-field metadata while avoiding unnecessary copies of sensitive narrative text.
+- Update returns the entire incident row, including sensitive description/action fields. Confirm that every caller needs the full record and minimize the response.
+- The `parent_notified` boolean is caller-controlled and is not evidence that a Telegram/email notification was actually delivered. Treat it as a manually asserted status only, or derive it from a notification-delivery event/outbox.
+
+**Disposition:** Tenant/class permission checks exist, but first-login is absent, some identity fields are caller-controlled, and audit/validation controls are insufficient for sensitive incident records. No incident rows or student data were read or changed; no RPC was executed.
