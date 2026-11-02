@@ -77,6 +77,17 @@ The Google-login Edge Function calls a privileged RPC; this review confirms its 
 
 The separate `rpc_change_password` path is designed to clear the flag after a password change, but that does not compensate for missing enforcement on other business RPCs.
 
+
+### Google first-login branch classification (full live RPC definition inspected)
+
+The complete live `rpc_google_login` definition confirms:
+- Already-linked Google account: creates a web session and returns the stored `must_change_password` value. It does not reject the session when the value is true.
+- Invite redemption: creates an active teacher and web session with `must_change_password=false`.
+- New-school registration: creates an active admin and web session with `must_change_password=false`.
+- No matching account/invite/new-school request: returns `no_account` without a session.
+
+This classifies the Google branches statically; it does not prove that invite/new-school creation is appropriate or safe under all business policies. Those branches need dedicated integration tests and invitation lifecycle review.
+
 ## Risk classification
 
 | Control | Email/password | Login name/password | Teacher ID Card | Google |
@@ -85,7 +96,7 @@ The separate `rpc_change_password` path is designed to clear the flag after a pa
 | Generic credential failure | Present | Present | Present | Token-specific errors |
 | DB/Edge application rate limit | **Not present** | **Not present** | **Not present** | **Not present in deployed Edge/RPC** |
 | Lockout / retry delay | **Not present** | **Not present** | **Not present** | **Not present in deployed Edge/RPC** |
-| Creates session with first-login flag true | **Yes** | **Yes** | **Yes** | Not fully classified |
+| Creates session with first-login flag true | **Yes** | **Yes** | **Yes** | **Yes, linked account only** |
 | Public direct RPC EXECUTE | Yes | Yes | Yes | No; service-role-only RPC via Edge |
 
 ## Required remediation sequence (not implemented)
