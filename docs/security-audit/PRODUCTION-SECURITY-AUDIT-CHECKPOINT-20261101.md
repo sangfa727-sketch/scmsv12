@@ -436,3 +436,33 @@ Therefore:
 The workflow file's presence confirms configured test jobs only. It does not prove the current checkpoint commit passed. For checkpoint commit `f8a6b92d28d97ba6c7e8ffb29014baaaa2b5eaba`, the GitHub Actions workflow-run lookup returned no runs, and the combined commit status contained only Vercel `pending`. CI Green remains NOT VERIFIED.
 
 Status: EXISTING TEST HARNESS IDENTIFIED / FIRST-LOGIN TEST FILE AND CI JOB NOT FOUND IN CURRENT DEFAULT-BRANCH TEST INVENTORY / NO TEST EXECUTED / NO CODE OR PRODUCTION CHANGE.
+
+
+## 2026-11-02 — Migration-fixture and CI evidence follow-up
+
+### Repository / PR state revalidated
+- Checkpoint branch `docs/production-security-audit-checkpoint-20261101` still exists.
+- Branch comparison: 15 commits ahead of `main`, 0 behind; base `main` remains `5d6fa5d3047bcd49ca3342c84fbf350faeabd917`.
+- Current checkpoint commit at start of this batch: `8d48c51596d0296a6ac2fcab9299fc22d5564841`.
+- Six unrelated Dependabot PRs remain open: #5, #6, #7, #8, #9, and #358. Do not create an audit PR until the one-PR-at-a-time constraint is resolved.
+- Combined status for checkpoint commit reports Vercel `success`; GitHub Actions workflow-run lookup is empty. This is not evidence of GitHub Actions CI Green.
+
+### Live migration baseline revalidated
+- Read-only Supabase migration ledger still ends at `20261101131504` — `ai_action_registry_fail_closed`.
+- Immediately preceding entries remain `20261101093316` and `20261101111851`.
+- No migration was applied and no live data/schema was modified.
+
+### Test fixture quality findings
+- `test/db/stale_web_session_invalidation_runtime_test.sql` demonstrates the preferred pattern: create a disposable minimal schema/fixture, then include the actual migration with psql `\\ir ../../supabase/migrations/...`.
+- `test/db/student_parent_link_status_runtime_test.sql` defines test-only stand-ins for `private.web_has_permission`, `private.web_has_student_class_permission`, and `private.web_has_student_permission`, then includes the actual RPC migration. It is useful for the parent-link RPC contract, but it does NOT prove the production shared permission helper's complete implementation or first-login behavior.
+- `test/db/ai_execution_two_phase_authorization_runtime_test.sql` also defines a test-only `private.web_has_permission` stand-in and a test permission-grant table before including the AI migration. Its evidence is limited to the AI authorizer contract under that stubbed permission implementation.
+- Therefore, any future first-login runtime test must load the real production helper definitions (or clearly separate and label tests that stub those helpers). A stubbed helper must never be presented as proof of first-login enforcement.
+- The expected GitHub path `supabase/migrations/20260928230549_fix_first_time_teacher_password_change.sql` could not be fetched from `main` or the checkpoint branch using that exact filename. The live ledger contains version `20260928230549` with name `fix_first_time_teacher_password_change`; exact repository filename/path reconciliation remains unresolved. Do not assume the live migration source is present in the repository until its exact path is located.
+
+### Next audit action
+1. Locate the exact committed migration file(s) defining the password-change lifecycle, shared permission helpers, and `rpc_web_bootstrap`; reconcile repository filenames/content against the live migration ledger.
+2. Determine whether the first-login test can include those exact migration files in dependency order without test-only helper substitutions.
+3. Map FL-01–FL-14 to actual fixture functions and database-state assertions. Do not add test code or change application code until the implementation/test PR scope is explicitly authorized.
+4. Recheck GitHub Actions status from a real workflow run before calling any CI Green.
+
+Status: READ-ONLY AUDIT / FIXTURE GAP IDENTIFIED / EXACT FIRST-LOGIN MIGRATION FILE PATH UNRESOLVED / NO TEST EXECUTED / NO APPLICATION OR LIVE DATABASE CHANGE.
