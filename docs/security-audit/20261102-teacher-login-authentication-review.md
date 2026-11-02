@@ -402,3 +402,18 @@ Observed operation controls:
 **First-login disposition:** The billing session helpers and business RPCs do not enforce the first-login flag. A first-login teacher with the relevant ordinary billing permission can still pass the existing billing checks; an admin with the flag set can still pass the admin-session helper and access fee-item management. This requires the common gate in the helper chain and direct RPC paths.
 
 **ACL distinction:** The two billing session helpers are not anon/authenticated executable; the nine business RPCs are. Do not confuse the internal helper ACL with the public PostgREST reachability of the business RPCs.
+
+
+### Admin / teacher-administration review — 2026-11-02
+
+The corrected Admin bucket contains 12 public teacher-session candidates. The inspected functions are SECURITY DEFINER and grant EXECUTE to anon, authenticated, and service_role. Nine do not reference must_change_password; three reference it only while initializing or resetting the target teacher account.
+
+Observed controls:
+- Teacher and invite listing validates an active admin/super_admin session and limits results to the acting admin's school.
+- Invite and teacher creation validate the acting admin role and school. New teacher records are initialized with must_change_password=true.
+- The teacher credential-reset path validates the acting admin and target teacher's school/role, updates the target credential, sets the target flag true, and revokes the target's existing sessions.
+- Teacher activation/deactivation, ID-card issue/revocation, login-name changes, and profile changes validate an active admin session and apply school/role constraints as applicable.
+
+**Actor-vs-target distinction:** The flag references in create/reset functions set the target teacher's first-login state. They do not verify whether the acting admin has completed their own required password change. An admin whose own flag is true can still pass current admin session/role checks and invoke teacher/invite management operations, subject to each function's other role checks.
+
+**Disposition:** All 12 candidates need the shared gate applied to the acting admin session. Preserve target-account initialization/reset behavior when designing remediation. Public RPC ACLs mean UI role visibility is not a security boundary.
