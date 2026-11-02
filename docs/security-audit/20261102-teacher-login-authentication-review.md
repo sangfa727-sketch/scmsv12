@@ -148,3 +148,71 @@ This classifies the Google branches statically; it does not prove that invite/ne
 - No runtime brute-force, concurrency, replay, or WAF/gateway tests were run.
 - Absence of rate limiting in inspected RPC/Edge source is confirmed; absence of protection at every upstream network layer is **not** established.
 - No remediation, deployment, PR creation, merge, or production migration was performed.
+
+
+## Expanded live first-login gate audit — 2026-11-02
+
+**Scope:** Read-only live PostgreSQL function-definition and ACL inspection. This expands the cross-cutting conclusion above; it does not change any RPC, table, policy, Edge Function, or frontend source.
+
+### Server-side gate findings
+
+1. `rpc_web_bootstrap(p_session_token)` validates session expiry, active teacher status, and school/role parity, then returns school configuration, class lists, assignments, and effective permissions. It does **not** select or test `teachers.must_change_password`. It also refreshes the session expiry to 30 days.
+2. `rpc_web_session_verify(p_session_token)` selects and returns `must_change_password`, but does not reject a valid session when the flag is true. It refreshes the session expiry to 30 days before returning success.
+3. `private.web_has_permission(...)` validates a live session, active teacher, role permission, explicit teacher override, and class/subject assignment. It does **not** check `must_change_password`.
+4. The related helpers `private.web_has_student_permission`, `private.web_has_student_class_permission`, `private.web_has_health_student_permission`, and `private.web_has_student_record_permission` also do not enforce the first-login flag. The health helper constrains permission keys to `health.view` / `health.edit` and checks student school/class scope, but it still accepts a session whose teacher must change password.
+5. Exception in the AI path: `private.rpc_ai_registry_lookup` explicitly requires an active school and teacher with `COALESCE(must_change_password,false)=false`. The live AI execution authorization function also references the flag. This is a path-specific control, not a global gate shared by ordinary application RPCs.
+
+### Breadth of the live RPC inventory
+
+A definition-text inventory of public functions returned **189 session-bound candidates** (matched by `app_web_sessions` and/or `p_session_token` references):
+- **176** do not reference `must_change_password` in their own function body.
+- **13** do reference the flag; this set includes login/session functions, teacher account administration functions, and AI execution authorization. A text reference alone does not establish that every branch is a blocking gate.
+- **82** candidates call `private.web_has_permission`; that helper itself has no first-login check.
+- **18** candidates call `private.web_has_student_permission`; its helper chain also has no first-login check.
+
+These counts are a static inventory signal, not a proof that all 189 functions are independently callable or all are business operations. The search intentionally captures helper-mediated session paths and requires per-function semantic classification. ACLs and representative definitions were inspected separately. A candidate not mentioning the flag may still have other authentication, role, tenant, or permission controls; those controls do not substitute for a first-login gate.
+
+### Representative bypass paths established by source inspection
+
+- **Bootstrap / sensitive read:** `rpc_web_bootstrap` returns school metadata, class/assignment data, and permissions before a required password change.
+- **Permission-mediated writes:** RPCs using `private.web_has_permission` inherit a helper that checks role/override/assignment but not first-login state.
+- **Student and health operations:** `private.web_has_student_permission` and `private.web_has_health_student_permission` enforce school/class/permission constraints but not first-login state; health visit and health-profile write RPCs use these helpers.
+- **Chat:** `rpc_chat_direct_send` validates active session and conversation membership without checking the flag. `rpc_chat_announcement_create` calls the permission helper, which also lacks the flag check.
+- **Admin operations:** Representative invite/list/create/deactivate teacher RPCs validate active admin session and role, but do not enforce the caller's first-login flag. Some teacher-creation/reset functions reference the flag for the *target* account's setup state; this is not evidence of a gate on the acting admin session.
+- **AI:** The AI registry lookup and execution authorization path contain first-login checks. Do not infer that this protects manual RPC callers.
+
+### Current conclusion
+
+**First-login password change is not a database-wide authorization boundary.** The flag is surfaced by session verification and login responses, and the current email/Google frontend does not enforce the change-password screen. Meanwhile, the bootstrap RPC and many session-bound business RPCs continue to accept the session. A teacher whose flag is true may therefore have access to application bootstrap data and may be able to call non-AI business RPCs directly, subject to each RPC's other permission checks.
+
+The correct remediation architecture is one shared, server-enforced session predicate that validates session expiry, active teacher, school/role parity, active school as required, and `must_change_password=false`; it must be applied consistently to all business reads, writes, admin actions, chat, storage authorization, and AI execution. The allowlist during first-login lock should be deliberately narrow: password change, logout, and only the minimum session/bootstrap response needed to render the password-change flow. Avoid using a frontend modal as the security boundary.
+
+### Disposable database runtime-test plan (not executed)
+
+Run only against a disposable PostgreSQL/Supabase test database with synthetic schools, teachers, sessions, and records. No production session token or real student data should be used.
+
+| Test | Setup / action | Required result |
+|---|---|---|
+| FL-01 | Active teacher; `must_change_password=true`; call session verify | Return state sufficient to route to password change; do not grant general app bootstrap |
+| FL-02 | Same session; call `rpc_web_bootstrap` | Deny or return only minimal password-change bootstrap; no classes, permissions, school config, or personal data |
+| FL-03 | Same session; call permission-mediated read and write RPCs | Fail closed with stable `password_change_required` result; no row read/write |
+| FL-04 | Same session; call student/health helpers and health RPCs | Fail closed before student/health data access or mutation |
+| FL-05 | Same session; call chat direct/group/department/announcement RPCs | Fail closed; no message read, send, membership, or announcement mutation |
+| FL-06 | Same session; call admin invite/list/create/deactivate/reset RPCs | Fail closed; no administrative data exposure or mutation |
+| FL-07 | Same session; call AI registry, authorize, reserve, complete, confirmation RPCs | Consistent first-login denial at every stage; no execution reservation/authorization side effects |
+| FL-08 | Same session; call password change with valid new password | Success; flag cleared atomically; session remains correctly scoped |
+| FL-09 | After FL-08, retry FL-02 through FL-07 | Normal role/permission/tenant rules apply; first-login gate no longer blocks |
+| FL-10 | Same teacher with expired/revoked session or inactive status | All protected operations fail closed |
+| FL-11 | School A first-login session supplies School B record identifiers | Denied; no cross-school read/write or existence leakage |
+| FL-12 | Two concurrent requests race password change vs business write | Business write cannot pass before committed flag clear; no TOCTOU bypass |
+| FL-13 | Change role, deactivate teacher, or deactivate school after session creation | Sensitive operations revalidate current state and deny stale session |
+| FL-14 | Direct PostgREST RPC calls bypass frontend | Same denial as UI path; no reliance on hidden buttons or modal state |
+
+**Assertions:** Verify response code/body, database row snapshots before/after, audit events, and absence of side effects. Include both anon-key direct RPC invocation and the normal frontend path. Use transaction rollback where safe, but do not rely on rollback to neutralize external side effects. Add concurrency tests with independent connections.
+
+### Evidence limits and next work
+
+- The 189/176/82/18 values are based on live function-definition text matching and should be treated as an inventory baseline, not a complete semantic review.
+- This pass did not execute any RPC with a real or synthetic session; no runtime bypass has been reproduced.
+- No production mutation, migration, deployment, PR, merge, or n8n workflow change was performed.
+- Next audit work: enumerate all 189 candidates by functional domain and risk (sensitive reads, ordinary reads, writes, admin, chat, storage, AI), inspect every nontrivial helper chain and ACL, then prepare the shared-gate design and disposable test harness. Implementation remains approval-gated.
