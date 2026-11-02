@@ -1096,3 +1096,26 @@ Seven photo-related RPCs were inspected: service-role-only `rpc_authorize_studen
 **First-login disposition:** All seven photo RPCs omit `must_change_password`. The four authorization RPCs are service_role-only, but their internal teacher web-session checks still need the first-login gate. Student/admission setters use permission helpers or school checks; teacher photo setter is a self-profile path with no first-login check.
 
 No photo objects, photo URLs from records, student/parent/admission rows, or storage object rows were read. Only RPC definitions/ACLs, bucket metadata, and Storage policy definitions were inspected. No upload, download, bucket change, or production mutation occurred.
+
+
+### Storage caller reconciliation — frontend and Edge Function source
+
+The storage RPC review was reconciled against the current GitHub main frontend and Edge Function source.
+
+**Verified frontend flows:**
+- Student list reads call API.signStudentPhotoUrls, which sends up to 100 student IDs per request to student-photo-signed-urls; the Edge Function independently calls rpc_authorize_student_photo_read for each ID and issues a 300-second signed URL. On failure, the frontend clears photo URLs rather than falling back to the stored URL.
+- Student photo upload uses upload-school-asset with kind=student; the Edge Function validates session/teacher/school parity, calls rpc_authorize_student_photo_upload, verifies image signature/MIME/size, and writes a UUID path under school_id/student_id/. The subsequent DB update uses rpc_set_student_photo.
+- Admission list/detail reads call API.signAdmissionPhotoUrls, which calls admission-photo-signed-urls and clears the image on failure rather than falling back to the stored public URL. Admission upload uses upload-school-asset with kind=admission, calls rpc_authorize_admission_photo_upload, and writes under school_id/admissions/admission_id/; the UI then stores the returned URL through rpc_set_admission_photo.
+- Teacher profile photos are intentionally uploaded to the public school-assets bucket using upload-school-asset(kind=teacher), then saved through rpc_set_teacher_photo. The branding UI describes this as self-service for the logged-in teacher.
+
+**Important distinction:** The signed-URL frontend behavior is correctly fail-closed and short-lived, but the live student-photos bucket remains public. A stored public object URL can still be fetched directly outside these UI flows, so signing does not enforce confidentiality until the bucket and public SELECT policy are changed. Do not interpret the signed-URL flow as proof that current photos are private.
+
+**Edge Function source controls and gaps:**
+- Repository upload-school-asset validates a bounded multipart body, allowed kinds, file size, declared MIME and image signature; verifies an unexpired web session, active teacher, exact teacher/session school+role parity, active school; and delegates student/admission authorization to the dedicated RPCs. Service-role credentials remain server-side. This is a positive control.
+- The upload handler has no explicit must_change_password=false check in its own session validation. Its student/admission authorization RPCs also omit the flag. Thus a first-login-required teacher can still upload photos if their underlying edit/manage permission passes.
+- The student/admission signed-URL Edge Functions use server-side service-role calls to the corresponding authorization RPCs, bounded JSON input, per-ID authorization, 300-second signed URLs, and private/no-store response headers. The student signing flow also supports a valid parent session for the exact student. The teacher authorization RPCs do not enforce first-login.
+- The repository upload handler returns a public URL and comments that bucket privacy is a separate rollout gate. The separate deployment-drift audit records that live upload-school-asset v6 still uses year-long public cache headers for student/admission objects, while current repository source uses private/no-store for these uploads. Treat deployed code, not GitHub main, as production truth until parity is proven.
+- rpc_set_admission_photo is only called after the trusted upload flow in the inspected UI, but its own server-side contract still accepts arbitrary URL values. A caller bypassing the normal UI can store an external or wrong-object URL if it has admissions.manage.
+- Teacher photo uploads use the public school-assets bucket by design; this is different from student/admission photos and should remain a separate explicit product/privacy policy.
+
+**Caller-trace disposition:** The normal frontend upload/signing paths are identified in js/02C_api_students.js, js/02G_api_admissions.js, and js/26_branding.js. Runtime behavior and deployed frontend/Edge version parity remain unverified. No real photo, object path from a database row, or Storage object was accessed; no Edge Function was invoked.
