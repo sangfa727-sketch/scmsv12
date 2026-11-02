@@ -417,3 +417,23 @@ Observed controls:
 **Actor-vs-target distinction:** The flag references in create/reset functions set the target teacher's first-login state. They do not verify whether the acting admin has completed their own required password change. An admin whose own flag is true can still pass current admin session/role checks and invoke teacher/invite management operations, subject to each function's other role checks.
 
 **Disposition:** All 12 candidates need the shared gate applied to the acting admin session. Preserve target-account initialization/reset behavior when designing remediation. Public RPC ACLs mean UI role visibility is not a security boundary.
+
+
+### Admissions / School Website review — 2026-11-02
+
+The corrected Admissions bucket contains **11** teacher-session candidates by the inventory's RPC-name grouping. Definition review covered the standard admissions CRUD/conversion functions, school-website authorization/review functions, and admission-photo authorization functions.
+
+Observed controls:
+- Standard admission create/update/delete and status changes use `admissions.manage`; detail/list reads use `admissions.view`; admission conversion uses `admissions.manage` and checks the admission belongs to the actor's session school.
+- Admission-photo read/upload authorization uses the relevant admission permission, validates active teacher/session and active school, and constrains the admission row to the resolved school. Photo-read additionally validates the stored object path against the admission-specific school/path prefix and allowed filename shape.
+- School Website authorization validates active teacher/session school and role parity, then checks `website.manage`; it separately reports admission-review and publish permissions.
+- School Website admission listing and status updates validate the active session, require `website.admissions.review`, and constrain application reads/updates to the session school. Listing uses bounded pagination; status update uses row locking, optimistic updated_at matching, and allowed status transitions.
+
+Sensitive data exposure:
+- Standard admission detail/list returns applicant and guardian identity/contact fields, date of birth, notes, and photo reference.
+- School Website admission listing returns applicant and guardian contact details, date of birth, prior-school/contact preference, and message.
+- Conversion copies admission and guardian fields into the student record.
+
+**First-login disposition:** These permission checks and school boundaries do not check the actor's first-login flag. A first-login admin or admissions-authorized staff session can still read or manage admission records, review website applications, authorize admission photo operations, or convert an application into a student record, subject to the existing role/permission rules. These paths must be blocked by the shared gate before any read, object authorization, or mutation.
+
+**Implementation caution:** Keep the existing school/path validation, application state-transition checks, optimistic concurrency, and permission separation intact when adding the first-login gate. Do not broaden website review permission into general admissions management.
