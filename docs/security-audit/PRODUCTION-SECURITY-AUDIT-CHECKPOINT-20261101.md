@@ -504,3 +504,62 @@ Status: READ-ONLY AUDIT / FIXTURE GAP IDENTIFIED / EXACT FIRST-LOGIN MIGRATION F
 4. Keep implementation separate; no code/test additions, live migration, PR, or merge without explicit authorization.
 
 Status: SOURCE-LEVEL FIRST-LOGIN GAP CONFIRMED / EXACT MIGRATION SOURCE LOCATED / MIGRATION VERSION TIMESTAMP DRIFT FLAGGED / RUNTIME TEST NOT RUN / READ-ONLY.
+
+
+## 2026-11-02 — Teacher-web RPC gate-path inventory expansion
+
+### Scope and method
+- Read-only catalog query against live project `rszgbryucqwmrdbsgwbb`; inspected function names, signatures, SECURITY DEFINER flags, function-definition text and references to teacher web sessions/shared helpers.
+- This is an inventory and source-pattern classification, not an execution test. No business RPC was invoked with a real token; no student, parent or school business rows were read or modified.
+- Counts below are query-specific signature counts. They overlap across endpoint families and must not be added into a single RPC total.
+
+### Direct teacher-web-session endpoints without shared-helper references
+The catalog query found the following groups. “No gate text” means the definition did not contain `must_change_password`; this is a static indicator, not proof of exploitability or runtime behavior.
+
+| Group | Signatures | No direct first-login gate text | Interpretation |
+|---|---:|---:|---|
+| Admin/config | 18 | 15 | Direct role/session guards are present on many endpoints, but admin role is not a substitute for the first-login gate. Three definitions mention the flag in target-account creation/reset logic; that mention does not prove the caller is gated. |
+| Chat | 34 | 34 | 33 are teacher-session RPCs; `rpc_chat_send` is service_role-only. The 33 teacher-session functions have no direct first-login gate text. |
+| AI lifecycle helpers | 5 | 5 | Confirmation create/consume/cancel and execution reserve/complete are state-lifecycle helpers. Their missing direct gate is not equivalent to business execution bypass; the two `rpc_ai_execution_authorize` overloads are separately first-login-gated. |
+| Auth/bootstrap | 10 | 2 | The two without gate text are `rpc_web_bootstrap` and `rpc_web_logout`. Logout is an intentional exception; bootstrap is a confirmed full-data bootstrap gap described above. |
+| Other business | 3 | 3 | `rpc_get_monthly_summary`, `rpc_set_my_ui_prefs`, `rpc_set_teacher_photo`. These are teacher-web endpoints; their specific read/write scope and permission semantics differ. |
+| Telegram | 3 | 3 | `rpc_telegram_connect_start/finish/disconnect`; lifecycle/session-binding gaps already recorded in Section 5. |
+
+### Shared-helper caller inventory
+The separate helper-call query found these public RPC signature groups:
+
+| Shared helper | Caller signatures | Definitions with direct gate text | Key impact |
+|---|---:|---:|---|
+| `private.web_has_permission` | 74 | 2 | Broadest teacher-web permission path across modules, including Student, Attendance, Academics, Homework, Daily Reports, Communication, Admissions, Library, Transport and School Website. The two direct gate mentions correspond to AI authorization paths; they do not make the helper itself first-login-aware. |
+| `private.web_has_student_permission` | 17 | 0 | Student-specific reads/writes, QR, transport and photo/link operations inherit the helper's missing first-login control where this helper is the only authorization gate. |
+| `private.web_has_health_student_permission` | 6 | 0 | Health profile/visit/vaccination read and write paths inherit the health helper's missing first-login control. |
+| `private.web_has_student_class_permission` | 3 | 0 | Includes `rpc_get_my_data` (one overload), `rpc_register_student`, and `rpc_update_student`; these inherit the class helper path. |
+| `_billing_session` | 7 | 0 | Invoice, payment and fee-item business paths inherit the billing helper's missing first-login control. |
+| `_billing_admin_session` | 3 | 0 | Fee-item admin mutations inherit the billing-admin helper's missing first-login control. |
+
+These groups are overlapping by design (for example, some RPCs may call more than one helper). Do not sum them as unique functions. The shared helpers themselves were already inspected directly and confirmed not to check `teachers.must_change_password`.
+
+### Endpoint-specific interpretation and priorities
+1. **Highest-priority shared path:** the permission helper plus student/class/health and billing helpers. Any business RPC relying only on those helpers remains available to a valid first-login teacher unless it has an independent gate. This is a source-level gate-path gap, not a runtime exploit demonstration.
+2. **Chat:** the 33 teacher-session Chat RPCs have direct session/school/role checks but no first-login check. The service_role-only `rpc_chat_send` is not part of the teacher-web token test set. Preserve the separate parent/mobile token boundary.
+3. **Admin/config:** role checks do not satisfy forced password change. Admin/super_admin accounts must also be restricted until the first-login password change completes. The three flag mentions in teacher creation/reset definitions relate to target-account state and must not be misclassified as caller gating.
+4. **AI lifecycle:** keep the distinction between helper state mutations and business execution. The 7-arg preflight and 10-arg execution authorization overloads have explicit first-login checks; helper create/consume/cancel/reserve/complete functions do not. Test whether lifecycle helper calls can cause state/audit abuse, but do not label them a business execution bypass without evidence.
+5. **Monthly summary:** direct source filters by session school and month, but it does not use the shared permission helper or directly compare teacher school/role parity. First-login and explicit permission behavior remain gaps to test; cross-school disclosure is not confirmed because the query is filtered by session school.
+6. **Telegram:** start/finish/disconnect have direct web-session references but omit the first-login gate and have the separate token replay/session-binding issues recorded in Section 5.
+7. **UI preferences and teacher photo:** self-scoped operations still count as teacher-web business operations under the proposed forced-reset policy unless product/security explicitly allow a minimal subset. Their self-only scope is not a reason to assume the first-login policy should be bypassed.
+8. **Bootstrap/logout:** logout remains an intentional exception. Full `rpc_web_bootstrap` is not a safe exception while the flag is true; a restricted response is required.
+
+### Updated evidence boundary
+- Exact live catalog definitions and helper references were queried; this expands static inventory coverage.
+- No runtime exploit was demonstrated; no test code was added or run.
+- The live database remains unchanged. No migration, Storage, Edge Function, n8n, application-code or production configuration change was made.
+- First-login gate implementation remains NOT STARTED; FL-01–FL-14 remain NOT TESTED.
+- CI Green remains NOT VERIFIED for the checkpoint branch; this batch did not create a PR or merge.
+
+### Next audit actions
+1. Build a complete per-signature gate-path ledger: shared helper, direct role/session guard, AI authorizer, intentional auth exception, parent/mobile-only token, or unresolved. Include every overload.
+2. Exact-review the remaining admin/config and other-business endpoint bodies where only pattern inventory exists; verify whether any function has an independent caller gate hidden behind indirect helper calls.
+3. Reconcile the full 34 Chat signatures against the exact catalog/grant inventory; then prepare disposable School A/School B first-login runtime coverage using real production helper definitions, not test-only stubs.
+4. Keep the work read-only. Do not add code/tests, create a PR, deploy, migrate, publish n8n workflows or merge without explicit authorization.
+
+Status: EXPANDED LIVE SOURCE INVENTORY / SHARED HELPER GAPS CONFIRMED / ENDPOINT-SPECIFIC RUNTIME TESTS NOT RUN / NO PRODUCTION CHANGE.
