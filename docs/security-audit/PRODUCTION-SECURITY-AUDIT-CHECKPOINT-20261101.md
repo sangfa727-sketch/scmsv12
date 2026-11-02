@@ -519,7 +519,7 @@ The catalog query found the following groups. “No gate text” means the defin
 | Group | Signatures | No direct first-login gate text | Interpretation |
 |---|---:|---:|---|
 | Admin/config | 18 | 15 | Direct role/session guards are present on many endpoints, but admin role is not a substitute for the first-login gate. Three definitions mention the flag in target-account creation/reset logic; that mention does not prove the caller is gated. |
-| Chat / legacy Staff Chat | 34 | 34 | This direct/no-shared-helper bucket contains 31 `rpc_chat_%` signatures plus the two legacy Staff Chat RPCs. The 31 include `rpc_chat_send` (service_role-only); the other 30 are teacher-session endpoints. `rpc_chat_announcement_create` is not in this bucket because it routes through `web_has_permission`; it remains part of the separate 34-signature Chat inventory. |
+| Chat / legacy Staff Chat | 34 | 34 | The direct/no-shared-helper teacher-web bucket contains 32 `rpc_chat_%` signatures plus the two legacy Staff Chat RPCs (`rpc_get_chat_messages`, `rpc_send_chat_message`), for 34 direct-session signatures. `rpc_chat_announcement_create` is in the shared-helper bucket; `rpc_chat_send` is a separate service_role-only signature and is not counted as a teacher-web-session endpoint. The complete Chat inventory remains 34 `rpc_chat_%` signatures: 32 direct-session, 1 shared-helper, and 1 service_role-only. |
 | AI lifecycle helpers | 5 | 5 | Confirmation create/consume/cancel and execution reserve/complete are state-lifecycle helpers. Their missing direct gate is not equivalent to business execution bypass; the two `rpc_ai_execution_authorize` overloads are separately first-login-gated. |
 | Auth/bootstrap | 10 | 2 | The two without gate text are `rpc_web_bootstrap` and `rpc_web_logout`. Logout is an intentional exception; bootstrap is a confirmed full-data bootstrap gap described above. |
 | Other business | 3 | 3 | `rpc_get_monthly_summary`, `rpc_set_my_ui_prefs`, `rpc_set_teacher_photo`. These are teacher-web endpoints; their specific read/write scope and permission semantics differ. |
@@ -563,3 +563,66 @@ These groups are overlapping by design (for example, some RPCs may call more tha
 4. Keep the work read-only. Do not add code/tests, create a PR, deploy, migrate, publish n8n workflows or merge without explicit authorization.
 
 Status: EXPANDED LIVE SOURCE INVENTORY / SHARED HELPER GAPS CONFIRMED / ENDPOINT-SPECIFIC RUNTIME TESTS NOT RUN / NO PRODUCTION CHANGE.
+
+
+## 2026-11-02 — Per-signature gate-path ledger (catalog reconciliation)
+
+### Method and classification rules
+- Re-queried every public `rpc_%` function signature in the live catalog, including overloads, SECURITY DEFINER, EXECUTE grants, direct `app_web_sessions` / `app_sessions` references, helper call references and literal `must_change_password` text.
+- Gate-path buckets below are mutually exclusive *classification labels* based on ordered pattern matching; they are not unique-risk counts and do not replace exact body review.
+- A literal `must_change_password` mention is only a search indicator. For Admin create/reset functions it may describe the target teacher's flag, not a gate on the caller.
+
+### Mutually exclusive signature buckets from the latest query
+
+| Gate-path bucket | Signatures | Literal gate mentions | Anon EXECUTE | Authenticated EXECUTE |
+|---|---:|---:|---:|---:|
+| Shared `web_has_permission` helper (exclusive bucket) | 72 | 0 | 69 | 69 |
+| Student helper | 17 | 0 | 15 | 15 |
+| Health helper | 6 | 0 | 6 | 6 |
+| Class helper | 3 | 0 | 2 | 2 |
+| Billing helper | 7 | 0 | 7 | 7 |
+| Billing-admin helper | 3 | 0 | 3 | 3 |
+| Direct teacher-web session guard | 55 | 3 | 53 | 55 |
+| AI execution authorization | 2 | 2 | 2 | 2 |
+| AI lifecycle / registry | 6 | 0 | 6 | 6 |
+| Auth/session exceptions | 9 | 8 | 8 | 8 |
+| Bootstrap | 1 | 0 | 1 | 1 |
+| Telegram lifecycle | 3 | 0 | 0 | 0 |
+| Legacy/mobile session | 3 | 0 | 0 | 0 |
+| Unclassified / public / service-only | 24 | 0 | 6 | 6 |
+
+Counts are catalog signature counts, not unique function-name counts. Helper buckets are exclusive because the query assigns one label per signature; earlier overlapping helper searches returned different totals (e.g. direct `web_has_permission` text count 74). Do not compare or sum overlapping and exclusive counts as though they used the same method.
+
+### Chat signature reconciliation — corrected
+- Complete `rpc_chat_%` inventory: 34 signatures.
+- 32 teacher-session signatures use direct `app_web_sessions` checks and have no literal first-login gate.
+- `rpc_chat_announcement_create` uses the shared `web_has_permission` helper; that helper itself lacks the first-login check.
+- `rpc_chat_send` is a separate service_role-only signature, not a teacher-web-session endpoint.
+- Legacy Staff Chat adds two separate direct-session RPCs: `rpc_get_chat_messages` and `rpc_send_chat_message`.
+- Therefore the direct teacher-web-session bucket for Chat + legacy Staff Chat is 34 signatures (32 + 2). The earlier checkpoint wording that included `rpc_chat_send` in that bucket was incorrect and is corrected in this commit.
+- All 34 `rpc_chat_%` signatures have no literal `must_change_password` text, but the actual gate path differs as listed above.
+
+### Interpretation and audit priorities
+1. **Shared-helper paths:** the shared permission/student/health/class/billing helpers remain the broadest cross-module first-login gate gap. The proposed durable fix point should be a canonical teacher-web session authorization primitive, but implementation design must preserve the password-change exception and intentional login/logout/bootstrap behavior.
+2. **Direct-session paths:** 55 signatures directly reference teacher web sessions. Three mention `must_change_password`; exact body review is required to distinguish target-account state from caller authorization. Existing review found those mentions in teacher creation/reset paths, not proof of caller gating.
+3. **AI lifecycle:** latest catalog inventory is six signatures, not five: confirmation create/consume/cancel, execution reserve/complete, plus registry lookup. The two `rpc_ai_execution_authorize` overloads remain separately gated. Registry lookup and lifecycle helper behavior require body-level review and must not be mistaken for business execution.
+4. **Auth/session:** nine auth/session signatures are classified as exceptions; eight contain the flag text. Logout intentionally does not require a password change and must remain callable. Login/session verification return the flag; password change is the intended reset path.
+5. **Legacy/mobile:** three service_role-only functions reference `app_sessions`; keep these separate from teacher-web gating and test parent/mobile regression independently.
+6. **Unclassified bucket:** 24 signatures require individual endpoint classification. It includes parent portal, public website, provisioning/maintenance and service-role operations; absence of a recognized pattern is not evidence of missing authorization. Verify grants and call paths before assigning risk.
+7. **EXECUTE grants:** many session-token RPCs are executable by anon/authenticated intentionally because authorization is inside SECURITY DEFINER function bodies. Do not blanket revoke anon EXECUTE. Service-role-only endpoints must be validated against actual trusted caller boundaries.
+
+### Evidence boundary and current state
+- This is a live catalog/static source inventory only. No business RPC invocation, token replay, real student/parent row access, or mutation occurred.
+- No runtime SQL harness was run; no new test files or application code were added.
+- No live Supabase migration or configuration change occurred.
+- FL-01–FL-14 runtime tests remain NOT TESTED; first-login implementation remains NOT STARTED.
+- CI status must be checked against the latest checkpoint commit; a pending Vercel deployment or absent workflow run is not CI Green.
+
+### Next
+1. Exact-review all 55 direct-session signatures in module batches, first the Admin/config and Chat paths, separating caller authorization from target-account flag writes.
+2. Exact-review all 24 unclassified signatures and identify parent/public/service-only contracts.
+3. Reconcile migration timestamps and function overloads, then complete a full per-signature ledger with source file/migration origin and intended caller.
+4. Only after source review, build a disposable DB fixture using the actual production helper definitions and run FL-01–FL-14, including School A/School B isolation and parent/mobile regression.
+5. Continue read-only; no implementation, test addition, PR, migration, publish or merge without explicit authorization.
+
+Status: PER-SIGNATURE CATALOG LEDGER EXPANDED / CHAT COUNTS CORRECTED / STATIC ONLY / RUNTIME NOT TESTED / NO PRODUCTION CHANGE.
