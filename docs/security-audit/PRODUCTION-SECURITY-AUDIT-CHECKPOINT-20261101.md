@@ -466,3 +466,41 @@ Status: EXISTING TEST HARNESS IDENTIFIED / FIRST-LOGIN TEST FILE AND CI JOB NOT 
 4. Recheck GitHub Actions status from a real workflow run before calling any CI Green.
 
 Status: READ-ONLY AUDIT / FIXTURE GAP IDENTIFIED / EXACT FIRST-LOGIN MIGRATION FILE PATH UNRESOLVED / NO TEST EXECUTED / NO APPLICATION OR LIVE DATABASE CHANGE.
+
+
+## 2026-11-02 — Exact first-login source mapping and live-definition confirmation
+
+### Exact first-time password migration located
+- The exact committed repository path is `supabase/migrations/20260929090000_fix_first_time_teacher_password_change.sql` (blob `3c34be5d702a0f4c17143a370ff6021412c15826`).
+- The live migration ledger records the same migration name under version `20260928230549`, not the repository filename timestamp `20260929090000`. The migration-name/source mapping is now identified, but the timestamp discrepancy remains a repository-vs-live migration history reconciliation item. Do not rename or rewrite migration history during this audit.
+- The committed migration only defines `public.rpc_change_password(text,text,text)`. It permits skipping old-password verification only when `must_change_password=true`, writes a new hash, clears the flag and stamps `password_changed_at`. It does not install a global first-login gate for business RPCs.
+
+### Exact shared helper source located
+- Repository source: `supabase/migrations/20260929071000_teacher_permission_engine.sql` (blob `947432b8f19d1b60e3314727bd7c55ec05e8c456`).
+- Live `private.web_has_permission(text,text,text,bigint)` definition was read directly from the live catalog and matches the source's authorization pattern: valid non-expired web session, active teacher, exact teacher/session school and role parity, role permission, teacher override, and scope/assignment checks.
+- Neither the live helper definition nor repository migration source checks `teachers.must_change_password`.
+- The live `private.web_has_student_class_permission`, `private.web_has_student_permission`, and `private.web_has_health_student_permission` definitions were also read. None checks `must_change_password`. Student permission helper delegates to class permission; health helper independently validates session/teacher/school/role and health permission but omits the first-login flag.
+- Therefore the shared authorization-helper gap is confirmed at live source level, not merely inferred from lexical search.
+
+### Exact bootstrap source and live behavior confirmed
+- Repository source: `supabase/migrations/20261006122628_sync_web_bootstrap_teacher_permissions.sql` (blob `b6ed35174d8d17d800819229d88700d4d58272ad`).
+- Live `rpc_web_bootstrap(text)` was read directly from `pg_get_functiondef` and confirms it validates active teacher + session school/role parity, then reads and returns school identity/config, active classes, assigned classes/subjects, effective permissions, admin status, teacher identity/profile, and UI preferences.
+- It does not select or check `must_change_password`, does not branch into restricted bootstrap, and refreshes the session to 30 days. This is a confirmed first-login full-bootstrap disclosure/gating gap at source level.
+- Live `rpc_web_session_verify(text)` returns `must_change_password` but still refreshes the session to 30 days. This is consistent with a session-establishment/verification exception only if all subsequent business access is blocked; current shared helper definitions do not provide that block.
+- Login RPCs return `must_change_password` with the session token. `rpc_change_password` is the intended reset exception. Do not treat parent/mobile token flows as teacher-web sessions.
+
+### Important scope and evidence boundaries
+- These are live catalog source inspections and repository source comparisons, not runtime exploit demonstrations.
+- No real teacher account, password, session token, school data, or student data was used.
+- No RPC was invoked with a real session token; no business data was read or modified.
+- No SQL test harness was run and no new test file was added.
+- Runtime behavior, client routing/bootstrapping sequence, and the exact full set of business RPCs reachable before the UI gate remain NOT TESTED.
+- Migration timestamp drift requires a systematic migration-history reconciliation; do not infer a live schema regression from filename timestamp difference alone.
+
+### Updated next action
+1. Continue exact source-level inventory of all teacher-web business RPCs that do not route through the shared permission helpers (including legacy, billing, chat and admin endpoints); distinguish parent/mobile token endpoints.
+2. Finish mapping every business endpoint to a gate path and identify any endpoint-specific first-login exception that is intentional.
+3. Prepare a production-faithful disposable DB fixture using the exact source migrations and dependencies; only then run FL-01–FL-14. A test stub for permission helpers is insufficient to prove the global first-login gate.
+4. Keep implementation separate; no code/test additions, live migration, PR, or merge without explicit authorization.
+
+Status: SOURCE-LEVEL FIRST-LOGIN GAP CONFIRMED / EXACT MIGRATION SOURCE LOCATED / MIGRATION VERSION TIMESTAMP DRIFT FLAGGED / RUNTIME TEST NOT RUN / READ-ONLY.
