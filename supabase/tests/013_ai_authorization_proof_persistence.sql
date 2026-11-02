@@ -1,5 +1,5 @@
 -- AI authorization proof persistence contract regression checks.
--- Requires migration 20261102160000_ai_authorization_proof_persistence.sql.
+-- Requires migration 20261102192509_ai_authorization_proof_persistence.sql.
 -- Structural checks only; valid-session execution tests are run in isolated E2E.
 
 DO $$
