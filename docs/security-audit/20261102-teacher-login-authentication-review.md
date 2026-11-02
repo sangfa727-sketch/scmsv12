@@ -704,3 +704,58 @@ The functions resolve the actor's session school and use the shared permission h
 - Apply the shared first-login gate before any Library read or mutation, without weakening the existing school/permission checks.
 
 **Disposition:** Library is **in progress / not approved**. The shared permission model and school filters provide useful controls, but first-login remains unguarded, and the delete side channel plus data-integrity/auditability items require resolution. No production changes or data access occurred.
+
+
+### Transport / student-route RPC review — 2026-11-02
+
+**Scope:** Read-only inspection of eight live Transport-related RPC definitions (the earlier 182-function inventory's five-item Transport bucket is a heuristic name grouping and does not align one-to-one with this broader route/assignment name search). SECURITY DEFINER status, EXECUTE ACLs, first-login references, and key index metadata were reviewed. No student transport rows or photos were accessed.
+
+#### Function inventory
+
+All eight functions are `SECURITY DEFINER`, grant EXECUTE to anon/authenticated/service_role, and omit `must_change_password`.
+
+| Function | Operation | Authorization |
+|---|---|---|
+| `rpc_get_routes` | List routes | `transport.view` |
+| `rpc_get_route_detail` | Read route + assigned students | `transport.view` |
+| `rpc_add_route` | Create route | `transport.manage` |
+| `rpc_update_route` | Update route metadata | `transport.manage` |
+| `rpc_delete_route` | Delete route | `transport.manage` |
+| `rpc_assign_student_transport` | Assign student to route | `students.edit` via student helper |
+| `rpc_get_student_transport` | Read one student's transport assignment | `students.view` via student helper |
+| `rpc_remove_student_transport` | Remove student assignment | `students.edit` via student helper |
+
+#### Positive controls observed
+
+- Route list/detail and route create/update/delete derive school scope from the session and constrain route rows by the actor's school. Route CRUD uses the shared `transport.view` / `transport.manage` permission helper.
+- Student assignment/get/remove use the student permission helper, which resolves the student against the actor's school and applies class/role/assignment checks. Assignment also validates that the route belongs to the actor's session school.
+- Student assignment uses a primary key on `student_transport.student_id` and an upsert, enforcing one active transport-assignment row per student at the table level.
+- Route detail filters assignment rows by the session school and returns only selected student/route fields. No student photo was retrieved; the function definition includes a `photo_url` field in its JSON response.
+- Route CRUD and student assignment functions do not accept arbitrary caller-supplied school IDs; school scope is resolved from the session.
+
+#### First-login and data-protection findings
+
+- All eight definitions omit `must_change_password`. The shared route permission helper and student permission helper do not enforce first-login. A first-login-required teacher with the relevant transport/student permission can therefore access route and student transport data or mutate assignments.
+- Route detail returns student ID, name, class, photo URL reference, pickup stop, pickup time, and dropoff time. This combination reveals a child's routine and location. Keep access tightly scoped to authorized school staff and avoid exposing this payload through broad AI or public endpoints.
+- Route list returns driver name, driver phone, vehicle information, notes, and student counts. Driver phone and route notes are sensitive operational information and should remain behind the intended permission boundary.
+
+#### Tenant and integrity hardening items
+
+1. **Explicit tenant join on route detail:** The route-detail aggregation joins `students` by student ID while filtering `student_transport` by school. Add `st.school_id = stt.school_id` to make the tenant relationship explicit and robust.
+2. **Explicit tenant scope on route counts:** The route-list aggregate counts `student_transport` rows by route ID without carrying the school ID into the aggregate. Add school ID to the subquery and join on both route ID and school ID to protect against inconsistent legacy rows.
+3. **Explicit route tenant join on student assignment read:** `rpc_get_student_transport` left-joins the route by route ID. Add `r.school_id = stt.school_id` so a corrupted or mismatched assignment cannot surface another school's route metadata.
+4. **Route deletion with assigned students:** `rpc_delete_route` attempts a hard delete without first checking for active student assignments or returning a domain-specific conflict. Verify the foreign-key delete behavior and define whether route deletion must be blocked or converted to archive/deactivation while assignments exist.
+5. **Student active status:** `rpc_assign_student_transport` checks same-school student existence but does not require `students.status='Active'`. Confirm whether inactive students may retain or receive route assignments; reject new assignments to inactive students if that is not intended.
+6. **Schedule validation:** Pickup/dropoff times and pickup stop are accepted without visible ordering, allowed-stop, or text-length validation. Define route-specific constraints and enforce them server-side.
+7. **Auditability:** The inspected route create/update/delete and student assignment/remove functions do not emit actor-attributed audit events. Add auditable history for route metadata changes and student transport assignment changes, including previous/new route and schedule data where appropriate.
+8. **Global permission semantics:** Route list/detail use global transport permissions rather than class-scoped student permission. Confirm this is intentional for transport coordinators and staff; if class-limited roles should only see assigned classes, use a scoped permission contract and filter the returned student set accordingly.
+
+#### Required follow-up
+
+- Run disposable two-school tests for route IDs, student IDs, mismatched `student_transport.school_id`, foreign route metadata, and route counts.
+- Test route deletion while students remain assigned; test inactive student assignment and route schedule validation.
+- Reconcile all eight functions against frontend callers and canonical AI action registry. No caller parity is established by this source-only pass.
+- Apply the shared first-login gate before route metadata, student transport details, or mutations are returned/performed.
+- No live student data, student photos, or route records were accessed; no production RPC was executed and no production code/database/n8n changes were made.
+
+**Disposition:** Transport remains **in progress / not approved**. School-scoped permission controls exist, but first-login enforcement is missing and several explicit tenant-join, child-routine privacy, lifecycle, and auditability improvements remain.
