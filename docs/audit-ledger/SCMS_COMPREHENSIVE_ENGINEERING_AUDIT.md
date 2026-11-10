@@ -253,3 +253,184 @@ Version change since the 2026-11-09 morning report:
 7. P2: reconcile 93/117 AI action catalog, complete PR #360 teacher-scoped chat path, and add action-by-action parity reasons.
 8. P2: fix bounded request-body handling for student-photo signed URL endpoint and recover/track live google-login source.
 9. P2: add page-insights tests and Shan locale implementation/tests.
+
+
+## Run 2026-11-11 — comprehensive refresh (03:47:56 Asia/Yangon)
+
+### Run environment and source snapshot
+
+| Source | Refreshed evidence |
+|---|---|
+| GitHub repository | sangfa727-sketch/scmsv12; private; default branch main |
+| Main HEAD | 5d6fa5d3047bcd49ca3342c84fbf350faeabd917; unchanged from prior ledger; Vercel combined status success; no PR-triggered Actions runs returned for this main commit |
+| Branch inventory | First two GitHub branch pages returned 200 branch entries; listing not exhausted beyond page 2 |
+| Open PRs | 9 open: #359, #360, #361, #358, and Dependabot #5–#9. Core PR states: #359 Draft, #360 Draft, #361 Ready; all three mergeable and unmerged |
+| PR heads | #359 1fd9f042bcde366fab0a0525a07189a16f0ffab7; #360 ddbc f2f72685feaee88d70b98a9e94f2084fbb9d (see PR API); #361 f61943497ec4918ff7e58ce57725b47ec989af4f |
+| Supabase | Project rszgbryucqwmrdbsgwbb; ACTIVE_HEALTHY; PostgreSQL 17.6.1.063 |
+| Live migrations | 222; latest 20261109041913_harden_library_ai_rpc_integrity |
+| Main migration files | 180; latest 20261101130000_ai_action_registry_fail_closed.sql |
+| n8n connector-visible workflows | One unrelated workflow only: “My workflow”, inactive, 0 triggers, updated 2026-11-10T19:19:17Z; workflow detail access disabled by n8n MCP |
+| Historical SCMS n8n IDs | SIkhKoTi6wHg51aZ and 57DeEQ1Vbmei0KZN both return “archived and cannot be accessed” |
+| SCMS workflow search | Search query “SCMS” returned 0 workflows; global execution search returned 0 records |
+| Daily automation | Enabled; Asia/Yangon daily 03:00; last_run_time was null at this snapshot; next scheduled time reported 2026-11-11T03:00:00+06:30 |
+
+The former “Production Core active / 51 nodes” record is now STALE. Do not assume the historical webhook is still active. No webhook request was sent because it could invoke production writes.
+
+### Application inventory and source review coverage
+
+| Layer | Current inventory | Evidence / limitation |
+|---|---:|---|
+| Main SPA page shells | 18/18 | Enumerated from main index.html: dashboard, leave, students, attend, daily, hw, grades, billing, admissions, library, transport, parents, incidents, timetable, insights, summary, more, chat |
+| Parent Portal | 1 HTML entry | parent.html; 3 button tags inventoried |
+| School Website | 3 HTML pages | index.html, create.html, admission.html; 17 files in the website directory |
+| JavaScript | 61 .js files | Directory inventory complete; 24/61 source files were targeted-read this run, not all 61 deeply reviewed |
+| API facade modules | 12/12 | 02A–02L read; 137 RPC references including duplicate chat references, approximately 135 unique RPC names in these API facades |
+| Data loader/state/i18n | Targeted | 02M_data_loader.js, 01B_state.js, 00c_i18n.js and 01_config.js read |
+| Selected feature modules | 8 | Chat, Library, Admissions, Health, Billing, Teacher Access, Google Auth, Dashboard |
+| Page-shell unit contract | 17/18 | test/unit/page-coverage.test.js omits page-insights |
+| Test artifacts | 150 | 98 unit, 31 test/db runtime SQL harnesses, 2 test/security, 7 test/e2e, 12 supabase/tests |
+| Browser smoke | Partial | PR CI automatic local Playwright smoke passed; scheduled/manual Playwright job skipped |
+| Runtime UI | NOT TESTED | No authenticated staging backend/test accounts; no production browser or mobile E2E run |
+
+Static HTML/JS sink inventory in selected modules: 16_chat.js 51 innerHTML assignments; 24_library.js 10; 22_admissions.js 20; 23_health.js 5; 21_billing.js 15; 19_google_auth.js 7; 27_dashboard.js 4. These are review targets, not confirmed XSS vulnerabilities. Dynamic source-to-sink sanitization was not exhaustively verified.
+
+Frontend locale files observed: en, my, th, jp, ms, km, zh. No shn locale file or language entry was found in the current JS directory inventory. The Shan locale issue remains FAIL / NOT IMPLEMENTED.
+
+### Live database / authorization refresh
+
+| Check | Result |
+|---|---|
+| Public tables | 68; RLS enabled 68/68; 6 FORCE RLS |
+| Public tables with school_id/tenant_id | 64/68 |
+| Public tables without explicit policies | 43; default-deny expected where no browser grants exist |
+| Private tables | 4; ai_execution_idempotency and ai_execution_authorization_proofs have RLS; global registry and parent rate-limit tables do not; anon/authenticated have no private schema USAGE |
+| Storage tables | 10; RLS enabled 10/10 |
+| Functions | 1,342 public/private; 223 SECURITY DEFINER; 0 missing pinned search_path |
+| Client-executable SECURITY DEFINER | 181; 8 without a session-token argument are the expected pre-session/auth entry points listed below |
+| Default ACL | supabase_admin public-schema defaults still grant anon/authenticated broad table CRUD and EXECUTE on future functions |
+| Direct base-table browser grant | app_sessions INSERT only, under its pending-session policy |
+| Diagnostic views | pg_all_foreign_keys and tap_funky are views with broad DML grants reported by role_table_grants; definitions expose catalog/FK/function metadata, not application rows. Retain as LOW / REVIEW, not a confirmed data-write path |
+| Schools / teachers | 6 schools; 6 teacher rows across 5 schools |
+| Permission definitions | 49 |
+| Role permissions | 9 roles, 310 rows total: 237 allowed and 73 denied |
+| teacher_permissions | 0 rows; teacher_class_assignments 4; teacher_subject_assignments 1 |
+
+Live role permission counts (allowed / denied):
+- super_admin 47 / 0
+- admin 47 / 0
+- school_coordinator 36 / 6
+- senior_teacher 30 / 12
+- teacher 26 / 16
+- administrative_assistant 25 / 17
+- assistant_teacher 20 / 22
+- owner 3 / 0 and school_owner 3 / 0; these two are present in role_permissions but not in the seven-role teachers.role constraint.
+
+The 6 live teachers represent only admin (4), senior_teacher (1), and super_admin (1). No live teacher account exists for administrative_assistant, school_coordinator, teacher, or assistant_teacher. Therefore the full 7-role × school × module × action matrix remains NOT TESTED at live runtime. CI synthetic role/tenant tests are not equivalent to live role coverage.
+
+### AI Registry / authorization lifecycle
+
+| Item | Live result |
+|---|---:|
+| Canonical Registry | 117 |
+| Active / inactive | 108 / 9 |
+| Active mapped permission + scope | 97 |
+| Active unmapped | 11 |
+| Duplicate action names | 0 |
+| Authorization proofs | 16 total; 16 completed; 0 reserved |
+| Idempotency | 19 total; 18 completed; 1 failed; 0 reserved |
+| Confirmations | 9 total; 5 consumed; 4 cancelled; 0 pending |
+
+The 8-argument non-confirmation authorization overload delegates to the 7-argument preflight. The 7-argument and 10-argument overloads directly check active teacher/session and must_change_password. Reserve and complete also recheck session state. This call chain is structurally present in live SQL definitions.
+
+Build AI Context and its 93-action catalog cannot be re-read because the historical SCMS n8n workflow is archived/inaccessible. The former 93/117 comparison is now STALE, not re-confirmed. Current exact catalog-to-registry parity is BLOCKED until the correct n8n workspace/workflow is made accessible.
+
+### Function-to-function / manual integration traces
+
+Static source traces completed for the 12 API facade modules and selected features:
+- Chat UI: 16_chat.js → 02L_api_chat.js → rpc_chat_* / rpc_get_chat_messages → Supabase. The legacy rpc_get_chat_messages filters by school_id from the session but does not call web_has_permission and does not check must_change_password. All current operational roles have communication.view=true, but future permission revocation would not be enforced by this RPC.
+- Library UI: 24_library.js → 02I_api_resources.js → rpc_get_books/add/update/delete/checkout/return → library_books/library_checkouts. rpc_get_books checks library.view and school scope but does not check must_change_password.
+- Billing UI: 21_billing.js → 02F_api_billing.js → invoice/payment RPCs.
+- Admissions UI: 22_admissions.js → 02G_api_admissions.js plus billing RPC calls.
+- Teacher Access UI: 29_teacher_access.js → rpc_manage_teacher_access / rpc_get_students.
+- AI webhook chain: BLOCKED because current SCMS n8n workflow is archived and not accessible; do not infer current node graph from prior versions.
+
+### Confirmed findings and status changes
+
+| ID | Severity / status | Current evidence / root cause | Affected scope | Safe remediation / verification |
+|---|---|---|---|---|
+| AI-004 | HIGH / BLOCKED — NEW | n8n search exposes no SCMS workflow. Historical Production and rollback IDs both report archived; current unrelated “My workflow” is inactive, 0 triggers and MCP detail access disabled. UI config still points to /webhook/scms/v12/ai. | AI Chat, all AI actions, UI-to-n8n integration, operations | Reconnect the correct n8n workspace and restore read access first. Do not unarchive, activate, publish or change endpoint without explicit approval. |
+| SEC-001 | CRITICAL / FAIL — persists | student-photos bucket remains public=true with public SELECT policy on storage.objects. school-assets is also public, likely for public branding. | Student/admission photos, Parent Portal, cross-school privacy | Use the existing private-photo rollout design only after isolated UI/Parent Portal compatibility tests and explicit Production approval. No Storage change made. |
+| SEC-002 | HIGH / FAIL — persists, evidence refreshed | Live upload-school-asset v6 always uploads with Cache-Control public,max-age=31536000,immutable and returns public object URL. Main source conditionally uses private,no-store for student/admission photo kinds. Live code therefore differs from main and exposes personal-photo caching semantics. | Student/admission photo upload and retrieval | Reconcile deployed code to reviewed source only after private-bucket rollout and explicit Edge Function deployment approval. |
+| SEC-003 | HIGH / FAIL — persists | pg_default_acl owned by supabase_admin still grants anon/authenticated broad table CRUD and EXECUTE on future public functions. | Future schema/function objects | Owner-level ACL review; no blanket revoke or Production mutation. |
+| AUTH-001 | HIGH / FAIL — persists | rpc_get_books(text) and rpc_get_chat_messages(text,text,integer) are executable by anon/authenticated, validate active session/school, but neither checks must_change_password. rpc_get_chat_messages also omits the permission helper. | First-login gate; Library and Staff Chat direct RPC boundary | Add fail-closed checks and isolated negative tests; no Production SQL mutation. |
+| AUTH-002 | HIGH / FAIL — root cause confirmed | Main contains 20261014133000_lock_teacher_invite_redemption.sql and 20261014134000_serialize_school_id_generation.sql from merged PR #317. Live migration ledger lacks both versions; live rpc_google_login has no FOR UPDATE on invite lookup and live rpc_generate_school_id still uses MAX()+1 without advisory lock. | Concurrent invite redemption and school registration | Reconcile exact migration state; test in disposable PostgreSQL; do not apply to Production without approval. |
+| AUTH-005 | MEDIUM / FAIL — NEW | rpc_get_chat_messages has school scope but no web_has_permission call; current role_permissions grants communication.view to all seven operational roles, so current role behavior is broad, but future revocation would not be enforced at RPC boundary. | Staff Chat read authorization | Bind the RPC to the permission helper and add revoked-permission negative tests in isolated fixtures. |
+| EDGE-001 | MEDIUM / FAIL — persists | student-photo-signed-urls reads req.text() fully before checking the 32 KB cap; same pattern exists in main source. | Signed-photo endpoint request memory/DoS | Replace with bounded streaming read and chunked oversized-body tests in an isolated branch. |
+| EDGE-002 | MEDIUM / FAIL — persists | google-login is active v3, verify_jwt=false, has no main repository source, uses req.json() without body bound, and has no rate-limit guard in the live source. | Teacher Google login abuse and reproducibility | Recover source of truth, add bounded body/rate-limit/timeout tests; deployment requires separate approval. |
+| EDGE-003 | MEDIUM / REVIEW — NEW | All five deployed Edge Functions have verify_jwt=false; each must therefore maintain its own auth contract. Parent login and photo endpoints show custom checks; google-login is pre-session Google token validation. | Edge Function auth boundary | Keep verify_jwt=false only where custom authentication is intentional; add explicit contract tests per function. No setting changed. |
+| DATA-001 | HIGH / BLOCKED — persists | Live migration ledger 222 vs main migration files 180. Main lacks live-applied 20261102192509 (PR #359) and 20261109041913 (PR #361). Live lacks main migrations 20261014133000 and 20261014134000. | Reproducibility, rollback, schema/function drift | Build a version/name/object reconciliation map; never replay migrations blindly. |
+| AI-001 | HIGH / BLOCKED — stale | Live Registry 117/108 active/97 mapped/11 active unmapped confirmed; Build AI Context is inaccessible, so 93-action catalog is historical only. | AI action coverage and policy parity | Re-read exact workflow catalog once n8n access is restored; compare action-by-action. |
+| AI-003 | MEDIUM / FAIL — persists | public.rpc_get_ai_chat_context(text,integer) does not exist live; PR #360 remains open. | Teacher-scoped AI context | Complete existing PR #360 gates; no Production workflow switch. |
+| UI-001 | LOW / FAIL — persists | index.html has 18 page IDs; page-coverage.test.js has 17 and omits page-insights. | Insights regression detection | Add Insights shell/browser contract after existing PR queue is resolved. |
+| LOC-001 | MEDIUM / FAIL — persists | Locale inventory contains en/my/th/jp/ms/km/zh; no shn. | Shan UI/manual/AI parity | Add Shan-only locale and tests in a future isolated workstream. |
+| TEST-001 | CRITICAL / BLOCKED — persists | docs/RELEASE-GATES.md states no authenticated staging backend/test accounts; production E2E not run. | All module/role/tenant/browser release proof | Provision isolated staging and synthetic accounts before release claims. |
+| OBS-001 | HIGH / BLOCKED — worsened | Current n8n workflow history/execution data is inaccessible; global execution search returned 0; prior execution-persistence settings cannot be revalidated. | AI auditability and incident response | Restore correct n8n read access; define privacy-safe redacted telemetry in non-production. |
+
+### Edge Function deployment inventory
+
+| Function | Live version/status | Repo source | Current note |
+|---|---|---|---|
+| google-login | v3 ACTIVE, verify_jwt=false | Missing from main | Live-only source; no rate-limit/body-size guard found |
+| parent-google-login | v3 ACTIVE, verify_jwt=false | Present | Live and repo feature checks match; bounded streaming/rate-limit logic present |
+| upload-school-asset | v6 ACTIVE, verify_jwt=false | Present | Live cache behavior differs from main; public cache directive for all upload kinds |
+| student-photo-signed-urls | v2 ACTIVE, verify_jwt=false | Present | Full req.text() read precedes size check |
+| admission-photo-signed-urls | v2 ACTIVE, verify_jwt=false | Present | Bounded streaming body guard and school/session checks |
+| public-admission-submit | Not deployed | Present | Intentional release gate per docs/RELEASE-GATES.md |
+
+### CI / PR / release gate
+
+| PR | State | Head SHA | CI / evidence |
+|---|---|---|---|
+| #359 | Open / Draft | 1fd9f042bcde366fab0a0525a07189a16f0ffab7 | Vercel success; AI two-phase authorization PostgreSQL runtime and SCMS tests passed; scheduled/manual Playwright skipped |
+| #360 | Open / Draft | ddbc f2f72685feaee88d70b98a9e94f2084fbb9d | Vercel success; AI chat context teacher+tenant runtime test passed; scheduled/manual Playwright skipped |
+| #361 | Open / Ready | f61943497ec4918ff7e58ce57725b47ec989af4f | Vercel success; SCMS tests passed; no Library-specific runtime job in this Actions run; scheduled/manual Playwright skipped |
+
+PR #361 description reports 11/11 Library RPC/inventory tests, 7/7 cross-school tests and concurrency smoke. These are PR-author-reported results; the current Actions job list does not contain a dedicated Library runtime job, so they are not independently confirmed by this audit. PR #317 is merged, but its two concurrency migrations are not in the live migration ledger.
+
+No new PR was opened. No PR was merged. The existing queue remains unresolved; do not open another PR until the active queue is completed or the user explicitly authorizes an exception.
+
+### Completed / fixed but not fully verified
+
+- PASS / LIVE-READ: public tables all have RLS enabled; private schema has no anon/authenticated USAGE; AI proof/idempotency tables have RLS.
+- PASS / LIVE-READ: all 223 SECURITY DEFINER functions have pinned search_path.
+- PASS / LIVE-READ: 117 registry actions, 108 active, 97 active mapped, 11 active unmapped, no duplicate action names.
+- PASS / LIVE-READ: AI authorization proof/reserve/complete tables show 16 completed proofs, 0 reserved; idempotency 18 completed/1 failed/0 reserved; confirmations 5 consumed/4 cancelled/0 pending.
+- PASS / CI-ISOLATED: PR #359 two-phase authorization runtime job passed.
+- PASS / CI-ISOLATED: PR #360 teacher+tenant AI chat context runtime job passed; not deployed.
+- PASS / CI-ISOLATED: PR #359/#360/#361 automatic local Playwright smoke and other CI jobs passed; scheduled/manual Playwright skipped.
+- FIXED IN MAIN / NOT LIVE-VERIFIED: PR #317 concurrency migration source exists in main; live functions remain old because the exact migration versions are absent from live ledger.
+- LIVE-APPLIED / SOURCE NOT MERGED: #359 proof migration and #361 Library migration exist in live migration ledger but their exact migration files are not in main.
+- NOT VERIFIED: get_books formatter in current Production n8n; old workflow is archived/inaccessible, so previous active-version PASS is stale.
+
+### Run actions and safety
+
+- Refreshed GitHub repository, main commit/status, first two branch pages, all open PR search results, PR heads/statuses, CI runs/jobs, main page/module/test inventories, release gates, and audit ledger.
+- Refreshed Supabase project status, migration ledger, table/RLS metadata, role permissions, function definitions/grants, Storage buckets/policies, Edge Function versions/source, AI registry and lifecycle counts using SELECT-only queries.
+- Refreshed n8n workflow search, SCMS search, historical workflow IDs, and execution search. No production webhook was called.
+- Updated only this append-only audit ledger on audit/scms-comprehensive-engineering-ledger. No application source file changed.
+- No PR opened or merged.
+- No Supabase schema/data/Storage mutation; no test or real record changed.
+- No Edge Function deployed; no n8n workflow/node/version/activation/webhook changed.
+- No session token, password, key or credential value was stored or reported.
+
+### Next priority order
+
+1. P0: restore read access to the correct n8n workspace and determine why both historical SCMS workflows are archived; do not unarchive/activate or change UI endpoint without approval.
+2. P0: prepare student-photo private-bucket rollout with staff, ID-card, admission and Parent Portal compatibility tests; request Production approval only after isolated verification.
+3. P0: reconcile and remediate direct RPC first-login/password-change and chat permission enforcement in isolated PostgreSQL.
+4. P1: reconcile live migration ledger against main; specifically review the missing PR #317 invite-lock and school-ID-lock migrations before any deployment.
+5. P1: complete the existing PR queue (#359, #360, #361 and older dependency PRs); do not open a new PR while unresolved work remains.
+6. P1: recover google-login source and add bounded body/rate limiting; reconcile upload-school-asset live v6 with reviewed source.
+7. P1: establish isolated staging and run role × school × module × action E2E; no production guessed-ID tests.
+8. P2: restore AI action catalog visibility, compare 117 registry actions against the exact n8n catalog and policy matrix, and verify AI/manual parity.
+9. P2: add page-insights tests, review selected innerHTML sinks, and implement/test Shan locale.
