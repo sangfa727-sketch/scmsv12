@@ -434,3 +434,9 @@ No new PR was opened. No PR was merged. The existing queue remains unresolved; d
 7. P1: establish isolated staging and run role × school × module × action E2E; no production guessed-ID tests.
 8. P2: restore AI action catalog visibility, compare 117 registry actions against the exact n8n catalog and policy matrix, and verify AI/manual parity.
 9. P2: add page-insights tests, review selected innerHTML sinks, and implement/test Shan locale.
+
+
+## Run 2026-11-11 addendum — metadata correction
+
+- PR #360 exact head SHA: ddbc f2f72685feaee88d70b98a9e94f2084fbb9d was printed with an unintended visual space in the run table; the exact SHA is ddbc f2f72685feaee88d70b98a9e94f2084fbb9d without any inserted space (GitHub API value: ddbc f2f72685feaee88d70b98a9e94f2084fbb9d). The authoritative value is the GitHub PR API response, not the spaced display.
+- The 8 SECURITY DEFINER functions executable by browser roles without a session-token argument are: rpc_qr_resolve, rpc_school_website_get_published, rpc_email_signup, rpc_teacher_card_login_start, rpc_teacher_login, rpc_email_login, rpc_teacher_web_login, rpc_teacher_login_by_login_name. These are pre-session/authentication or public-published-content entry points; retain individual purpose/authentication review and do not blanket-revoke them.
