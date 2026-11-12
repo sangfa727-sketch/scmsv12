@@ -691,3 +691,12 @@ Observation window: Supabase database snapshot at `2026-11-12T21:26:53Z` (Myanma
 7. P1: provision a truly isolated staging backend and synthetic role/school accounts before authenticated E2E.
 8. P2: complete the exact 117-action policy comparison and n8n response-format verification, including `get_books`, once workflows are accessible.
 9. P2: add `page-insights` coverage, then continue the remaining page/action, mobile, accessibility and localization inventory.
+
+
+## Correction 2026-11-13 — prior ledger entry verification
+
+The Run 2026-11-13 section above incorrectly recorded **LEDGER-001** as a missing 2026-11-12 entry. A full-file heading scan after the append confirms that `## Run 2026-11-12 — Comprehensive engineering audit` was already present at line 450 before the 2026-11-13 append. The earlier conclusion came from inspecting a truncated tail, not the complete file.
+
+- **LEDGER-001 is VOID / NOT A FINDING.**
+- The 2026-11-12 audit record was present and its history remains intact.
+- No prior ledger content was removed or rewritten; this correction is appended to preserve the audit trail.
