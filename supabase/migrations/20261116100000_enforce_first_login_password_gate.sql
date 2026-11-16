@@ -133,6 +133,9 @@ DECLARE
     'public.rpc_add_term(text,text,text,integer,date,date,boolean)',
     'public.rpc_add_vaccination(text,text,text,date,text)',
     'public.rpc_admin_create_invite(text,text,text)',
+    'public.rpc_admin_create_teacher(text,text,text,text,text,text)',
+    'public.rpc_admin_create_teacher_v2(text,text,text,text,text,text,text)',
+    'public.rpc_admin_reset_teacher_password(text,text,text)',
     'public.rpc_admin_create_teacher_card(text,text,timestamp with time zone)',
     'public.rpc_admin_deactivate_teacher(text,text)',
     'public.rpc_admin_list_invites(text)',
@@ -225,8 +228,8 @@ BEGIN
     v_patched := v_patched + 1;
   END LOOP;
 
-  IF v_patched <> 60 THEN
-    RAISE EXCEPTION 'Expected to harden 60 Manual staff RPCs, hardened %', v_patched;
+  IF v_patched <> 63 THEN
+    RAISE EXCEPTION 'Expected to harden 63 Manual staff RPCs, hardened %', v_patched;
   END IF;
 END;
 $direct_staff_gate$;
