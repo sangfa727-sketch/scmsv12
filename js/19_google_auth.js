@@ -165,6 +165,16 @@ function _completeLogin(result, authMode, remember) {
       sessionStorage.removeItem('scms_web_session');
     }
   } catch (e) {}
+  if (webSession.must_change_password) {
+    if (typeof window.openChangePasswordModal === 'function') {
+      window.openChangePasswordModal({ first_time: true });
+    } else {
+      // Fail closed: never enter the application while the first-login
+      // password requirement is pending. A reload retries the normal boot path.
+      window.location.reload();
+    }
+    return;
+  }
   if (typeof window.bootAfterLogin === 'function') window.bootAfterLogin();
   else window.location.reload();
 }

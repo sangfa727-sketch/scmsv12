@@ -119,6 +119,20 @@ async function initApp() {
           window.APP.teacher_name = webSession.teacher_name;
           window.APP.school_id = webSession.school_id;
           window.APP.role = webSession.role;
+
+          // A persisted first-login session must complete the mandatory
+          // password change before bootstrap can expose school data or permissions.
+          if (webSession.must_change_password) {
+            if (typeof window.openChangePasswordModal === 'function') {
+              window.openChangePasswordModal({ first_time: true });
+            } else {
+              showError(
+                t('pw.titleFirst'),
+                'A password change is required before accessing the school workspace. Please reload and try again.'
+              );
+            }
+            return;
+          }
         } else if (typeof shouldShowLanding === 'function' && shouldShowLanding()) {
           // No session anywhere — show landing
           if (typeof renderLanding === 'function') renderLanding();
