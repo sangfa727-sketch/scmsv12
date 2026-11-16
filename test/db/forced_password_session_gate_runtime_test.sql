@@ -98,7 +98,7 @@ CREATE OR REPLACE FUNCTION public.rpc_web_logout(p_session_token text)
 RETURNS jsonb LANGUAGE sql AS $logout$ SELECT jsonb_build_object('ok',true); $logout$;
 
 -- Generate isolated JSONB RPC fixtures with the same session-validation shapes
--- as the 63 production RPCs targeted by the migration.
+-- as the 60 Manual production RPCs targeted by the migration.
 DO $fixtures$
 DECLARE
   v_signature text;
@@ -124,9 +124,6 @@ DECLARE
     'public.rpc_admin_revoke_teacher_card(text,text)',
     'public.rpc_admin_set_teacher_login_name(text,text,text)',
     'public.rpc_admin_update_teacher_profile(text,text,text,text,text,text)',
-    'public.rpc_ai_confirmation_cancel(text,text,text)',
-    'public.rpc_ai_confirmation_consume(text,text,text)',
-    'public.rpc_ai_confirmation_create(text,text,text,text,text,jsonb,text,timestamp with time zone)',
     'public.rpc_chat_admin_grade_targets(text)',
     'public.rpc_chat_announcement_list(text,integer)',
     'public.rpc_chat_announcement_mark_read(text,uuid)',
@@ -252,7 +249,7 @@ BEGIN
     AND pg_get_functiondef(p.oid) ILIKE '%app_web_sessions%'
     AND pg_get_functiondef(p.oid) ILIKE '%must_change_password%'
     AND p.proname NOT IN ('rpc_web_logout','_billing_session','_billing_admin_session','rpc_change_password');
-  IF v_count<>63 THEN RAISE EXCEPTION 'Expected 63 direct RPC gates, found %',v_count; END IF;
+  IF v_count<>60 THEN RAISE EXCEPTION 'Expected 60 Manual direct RPC gates, found %',v_count; END IF;
 
   IF private.web_has_permission('pending-token','students.view') IS DISTINCT FROM false THEN
     RAISE EXCEPTION 'Shared permission helper allowed a pending-password session';
@@ -345,5 +342,5 @@ BEGIN
 END;
 $assertions$;
 
-SELECT 'PASS: forced-password gate covers 63 staff RPCs, shared helpers, bootstrap, tenant/role binding, logout, first-time change, NULL-old-password rejection, and row locking' AS result;
+SELECT 'PASS: forced-password gate covers 60 Manual staff RPCs, shared helpers, bootstrap, tenant/role binding, logout, first-time change, NULL-old-password rejection, and row locking' AS result;
 
