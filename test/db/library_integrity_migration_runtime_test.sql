@@ -70,6 +70,7 @@ INSERT INTO public.app_web_sessions(session_token, teacher_id, school_id, role, 
   ('session-b', 'teacher-b', 'school-b', 'admin', now() + interval '1 day');
 INSERT INTO public.students(student_id, school_id, name_en, status) VALUES
   ('student-a', 'school-a', 'Student A', 'active'),
+  ('student-a2', 'school-a', 'Student A2', 'active'),
   ('student-b', 'school-b', 'Student B', 'active');
 
 \ir ../../supabase/migrations/20261109041913_harden_library_ai_rpc_integrity.sql
@@ -79,6 +80,7 @@ DECLARE
   v jsonb;
   v_book_id bigint;
   v_checkout_id bigint;
+  v_second_checkout_id bigint;
   v_other_book_id bigint;
 BEGIN
   -- Valid book creation and bounded inventory.
@@ -121,19 +123,17 @@ BEGIN
   IF v->>'ok' IS DISTINCT FROM 'true' THEN RAISE EXCEPTION 'valid checkout failed: %', v; END IF;
   v_checkout_id := (v->'checkout'->>'id')::bigint;
   IF (SELECT available_copies FROM public.library_books WHERE id = v_book_id) <> 1 THEN
-    RAISE EXCEPTION 'checkout did not decrement inventory exactly once';
+    RAISE EXCEPTION 'first checkout did not decrement inventory exactly once';
   END IF;
-  v := public.rpc_update_book('session-a', v_book_id, null, null, null, null, 0, null);
-  IF v->>'ok' IS DISTINCT FROM 'false' OR v->>'error' IS DISTINCT FROM 'invalid_total_copies' THEN
-    RAISE EXCEPTION 'invalid total copies accepted: %', v;
+  v := public.rpc_checkout_book('session-a', v_book_id, 'student-a2', current_date + 7, null);
+  IF v->>'ok' IS DISTINCT FROM 'true' THEN RAISE EXCEPTION 'second valid checkout failed: %', v; END IF;
+  v_second_checkout_id := (v->'checkout'->>'id')::bigint;
+  IF (SELECT available_copies FROM public.library_books WHERE id = v_book_id) <> 0 THEN
+    RAISE EXCEPTION 'second checkout did not exhaust inventory';
   END IF;
-  v := public.rpc_update_book('session-a', v_book_id, null, null, null, null, 0 + 0, null);
-  IF v->>'ok' IS DISTINCT FROM 'false' THEN RAISE EXCEPTION 'zero total unexpectedly accepted: %', v; END IF;
-  v := public.rpc_update_book('session-a', v_book_id, null, null, null, null, 0 + 0 + 1 - 1, null);
-  IF v->>'ok' IS DISTINCT FROM 'false' THEN RAISE EXCEPTION 'total below active checkout unexpectedly accepted: %', v; END IF;
   v := public.rpc_update_book('session-a', v_book_id, null, null, null, null, 1, null);
-  IF v->>'ok' IS DISTINCT FROM 'true' OR (v->'book'->>'available_copies')::integer <> 0 THEN
-    RAISE EXCEPTION 'valid inventory reduction did not preserve active checkout: %', v;
+  IF v->>'ok' IS DISTINCT FROM 'false' OR v->>'error' IS DISTINCT FROM 'copies_below_active_checkouts' THEN
+    RAISE EXCEPTION 'total copies below two active loans was not rejected: %', v;
   END IF;
 
   v := public.rpc_delete_book('session-a', v_book_id);
@@ -155,6 +155,13 @@ BEGIN
     RAISE EXCEPTION 'duplicate return inflated inventory';
   END IF;
 
+  -- One remaining active checkout still blocks deletion; then history blocks it too.
+  v := public.rpc_delete_book('session-a', v_book_id);
+  IF v->>'ok' IS DISTINCT FROM 'false' OR v->>'error' IS DISTINCT FROM 'has_active_checkouts' THEN
+    RAISE EXCEPTION 'book with remaining active checkout was deleted: %', v;
+  END IF;
+  v := public.rpc_return_book('session-a', v_second_checkout_id);
+  IF v->>'ok' IS DISTINCT FROM 'true' THEN RAISE EXCEPTION 'second return failed: %', v; END IF;
   -- Historical checkout rows are retained; deleting the book is prohibited.
   v := public.rpc_delete_book('session-a', v_book_id);
   IF v->>'ok' IS DISTINCT FROM 'false' OR v->>'error' IS DISTINCT FROM 'has_checkout_history' THEN
