@@ -200,7 +200,14 @@ BEGIN
     END IF;
 
     SELECT pg_get_functiondef(v_oid) INTO v_definition;
-    IF position('must_change_password' in lower(v_definition)) > 0 THEN
+    -- Three admin RPCs already mention must_change_password when setting
+    -- the target teacher's initial/reset password. That is not a session gate.
+    -- Only reject an existing alias-qualified predicate on the session teacher.
+    IF v_signature NOT IN (
+      'public.rpc_admin_create_teacher(text,text,text,text,text,text)',
+      'public.rpc_admin_create_teacher_v2(text,text,text,text,text,text,text)',
+      'public.rpc_admin_reset_teacher_password(text,text,text)'
+    ) AND position('must_change_password' in lower(v_definition)) > 0 THEN
       RAISE EXCEPTION 'Unexpected existing password gate in direct RPC %', v_signature;
     END IF;
 
@@ -221,8 +228,8 @@ BEGIN
       'i'
     );
 
-    IF position('must_change_password' in lower(v_definition)) = 0 THEN
-      RAISE EXCEPTION 'Password gate patch did not apply to %', v_signature;
+    IF position(format('COALESCE(%s.must_change_password, false) = false', v_alias) in v_definition) = 0 THEN
+      RAISE EXCEPTION 'Password gate predicate patch did not apply to %', v_signature;
     END IF;
     EXECUTE v_definition;
     v_patched := v_patched + 1;
