@@ -141,9 +141,6 @@ DECLARE
     'public.rpc_admin_revoke_teacher_card(text,text)',
     'public.rpc_admin_set_teacher_login_name(text,text,text)',
     'public.rpc_admin_update_teacher_profile(text,text,text,text,text,text)',
-    'public.rpc_ai_confirmation_cancel(text,text,text)',
-    'public.rpc_ai_confirmation_consume(text,text,text)',
-    'public.rpc_ai_confirmation_create(text,text,text,text,text,jsonb,text,timestamp with time zone)',
     'public.rpc_chat_admin_grade_targets(text)',
     'public.rpc_chat_announcement_list(text,integer)',
     'public.rpc_chat_announcement_mark_read(text,uuid)',
@@ -228,8 +225,8 @@ BEGIN
     v_patched := v_patched + 1;
   END LOOP;
 
-  IF v_patched <> 63 THEN
-    RAISE EXCEPTION 'Expected to harden 63 direct staff RPCs, hardened %', v_patched;
+  IF v_patched <> 60 THEN
+    RAISE EXCEPTION 'Expected to harden 60 Manual staff RPCs, hardened %', v_patched;
   END IF;
 END;
 $direct_staff_gate$;
