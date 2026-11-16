@@ -5,6 +5,7 @@ on:
     paths:
       - 'supabase/migrations/20261109041913_harden_library_ai_rpc_integrity.sql'
       - 'test/db/library_integrity_migration_runtime_test.sql'
+      - 'test/scripts/library-concurrency-smoke.sh'
       - '.github/workflows/library-integrity.yml'
   push:
     branches: [main]
@@ -45,7 +46,16 @@ jobs:
             sleep 1
           done
           exit 1
+      - name: Install jq for structured concurrency assertions
+        run: sudo apt-get install -y jq
       - name: Apply Library migration and run integrity/tenant-boundary assertions
         env:
           PGPASSWORD: scms_library_test
         run: psql -h 127.0.0.1 -U scms_library_test -d scms_library_test -v ON_ERROR_STOP=1 -f test/db/library_integrity_migration_runtime_test.sql
+      - name: Exercise concurrent duplicate-title and checkout races
+        env:
+          PGPASSWORD: scms_library_test
+          PGHOST: 127.0.0.1
+          PGUSER: scms_library_test
+          PGDATABASE: scms_library_test
+        run: bash test/scripts/library-concurrency-smoke.sh
