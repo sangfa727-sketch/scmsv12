@@ -212,6 +212,22 @@ BEGIN
   RETURN jsonb_build_object('ok',true);
 END;
 $body$;
+    ELSIF v_name IN ('rpc_admin_create_teacher','rpc_admin_create_teacher_v2','rpc_admin_reset_teacher_password') THEN
+      v_body := format($body$
+DECLARE v_sess record;
+BEGIN
+  SELECT s.teacher_id,s.school_id,s.role INTO v_sess
+    FROM public.app_web_sessions s
+    %s
+   WHERE s.session_token=p_session_token AND s.expires_at>now()
+     AND %s.status='active'
+   LIMIT 1;
+  IF NOT FOUND THEN RETURN jsonb_build_object('ok',false,'error','invalid_session'); END IF;
+  -- Model the existing target-teacher write; this is not a session gate.
+  UPDATE public.teachers SET must_change_password=true WHERE teacher_id=v_sess.teacher_id;
+  RETURN jsonb_build_object('ok',true);
+END;
+$body$,v_join,v_alias);
     ELSE
       v_body := format($body$
 DECLARE v_sess record;
@@ -250,7 +266,8 @@ BEGIN
   WHERE n.nspname='public'
     AND pg_get_function_identity_arguments(p.oid) LIKE 'p_session_token text%'
     AND pg_get_functiondef(p.oid) ILIKE '%app_web_sessions%'
-    AND pg_get_functiondef(p.oid) ILIKE '%must_change_password%'
+    AND regexp_match(pg_get_functiondef(p.oid),
+       'COALESCE\\([a-z_][a-z_0-9]*[.]must_change_password,[[:space:]]*false\\)[[:space:]]*=[[:space:]]*false','i') IS NOT NULL
     AND p.proname NOT IN ('rpc_web_logout','_billing_session','_billing_admin_session','rpc_change_password');
   IF v_count<>63 THEN RAISE EXCEPTION 'Expected 63 Manual direct RPC gates, found %',v_count; END IF;
 
