@@ -14,7 +14,6 @@ trap 'rm -rf "$tmpdir"' EXIT
 # Two simultaneous inserts with the same normalized title must serialize:
 # exactly one succeeds and the other receives duplicate_title.
 "${psql_cmd[@]}" -c "select public.rpc_add_book('session-a','Concurrent Duplicate Seed',null,null,null,1,null);" >/dev/null
-"${psql_cmd[@]}" -c "select public.rpc_add_book('session-a','Concurrent   Duplicate Race',null,null,null,1,null);" >/dev/null
 "${psql_cmd[@]}" -c "select public.rpc_add_book('session-a','Concurrent Duplicate Race',null,null,null,1,null);" >"$tmpdir/add1" &
 pid1=$!
 "${psql_cmd[@]}" -c "select public.rpc_add_book('session-a','  concurrent duplicate   race ',null,null,null,1,null);" >"$tmpdir/add2" &
