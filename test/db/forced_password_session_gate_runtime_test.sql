@@ -252,7 +252,7 @@ $body$,v_join,v_alias);
 END;
 $fixtures$;
 
-\ir ../../supabase/migrations/20261116100000_enforce_first_login_password_gate.sql
+\ir ../../supabase/migrations/20261116131916_enforce_first_login_password_gate.sql
 
 DO $assertions$
 DECLARE
