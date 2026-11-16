@@ -98,7 +98,7 @@ CREATE OR REPLACE FUNCTION public.rpc_web_logout(p_session_token text)
 RETURNS jsonb LANGUAGE sql AS $logout$ SELECT jsonb_build_object('ok',true); $logout$;
 
 -- Generate isolated JSONB RPC fixtures with the same session-validation shapes
--- as the 60 Manual production RPCs targeted by the migration.
+-- as the 63 Manual production RPCs targeted by the migration.
 DO $fixtures$
 DECLARE
   v_signature text;
@@ -116,6 +116,9 @@ DECLARE
     'public.rpc_add_term(text,text,text,integer,date,date,boolean)',
     'public.rpc_add_vaccination(text,text,text,date,text)',
     'public.rpc_admin_create_invite(text,text,text)',
+    'public.rpc_admin_create_teacher(text,text,text,text,text,text)',
+    'public.rpc_admin_create_teacher_v2(text,text,text,text,text,text,text)',
+    'public.rpc_admin_reset_teacher_password(text,text,text)',
     'public.rpc_admin_create_teacher_card(text,text,timestamp with time zone)',
     'public.rpc_admin_deactivate_teacher(text,text)',
     'public.rpc_admin_list_invites(text)',
@@ -249,7 +252,7 @@ BEGIN
     AND pg_get_functiondef(p.oid) ILIKE '%app_web_sessions%'
     AND pg_get_functiondef(p.oid) ILIKE '%must_change_password%'
     AND p.proname NOT IN ('rpc_web_logout','_billing_session','_billing_admin_session','rpc_change_password');
-  IF v_count<>60 THEN RAISE EXCEPTION 'Expected 60 Manual direct RPC gates, found %',v_count; END IF;
+  IF v_count<>63 THEN RAISE EXCEPTION 'Expected 63 Manual direct RPC gates, found %',v_count; END IF;
 
   IF private.web_has_permission('pending-token','students.view') IS DISTINCT FROM false THEN
     RAISE EXCEPTION 'Shared permission helper allowed a pending-password session';
@@ -342,5 +345,5 @@ BEGIN
 END;
 $assertions$;
 
-SELECT 'PASS: forced-password gate covers 60 Manual staff RPCs, shared helpers, bootstrap, tenant/role binding, logout, first-time change, NULL-old-password rejection, and row locking' AS result;
+SELECT 'PASS: forced-password gate covers 63 Manual staff RPCs, shared helpers, bootstrap, tenant/role binding, logout, first-time change, NULL-old-password rejection, and row locking' AS result;
 
