@@ -267,7 +267,7 @@ BEGIN
     AND pg_get_function_identity_arguments(p.oid) LIKE 'p_session_token text%'
     AND pg_get_functiondef(p.oid) ILIKE '%app_web_sessions%'
     AND regexp_match(pg_get_functiondef(p.oid),
-       'COALESCE\\([a-z_][a-z_0-9]*[.]must_change_password,[[:space:]]*false\\)[[:space:]]*=[[:space:]]*false','i') IS NOT NULL
+       'COALESCE[(][a-z_][a-z_0-9]*[.]must_change_password,[[:space:]]*false[)][[:space:]]*=[[:space:]]*false','i') IS NOT NULL
     AND p.proname NOT IN ('rpc_web_logout','_billing_session','_billing_admin_session','rpc_change_password');
   IF v_count<>63 THEN RAISE EXCEPTION 'Expected 63 Manual direct RPC gates, found %',v_count; END IF;
 
