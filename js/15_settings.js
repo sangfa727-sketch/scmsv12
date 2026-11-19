@@ -535,7 +535,7 @@ window.doCreateTeacher = async function() {
   btn.textContent = t('ct.creating');
   let created = false;
   try {
-    await _webRpc('rpc_admin_create_teacher_v2', {
+    const result = await _webRpc('rpc_admin_create_teacher_v2', {
       p_session_token: sess.session_token,
       p_teacher_id: id,
       p_login_name: login,
