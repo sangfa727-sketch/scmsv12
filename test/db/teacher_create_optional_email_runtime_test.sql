@@ -38,6 +38,8 @@ BEGIN
   IF (SELECT email IS NOT NULL OR school_id <> 'school-A' OR password_hash <> 'test-hash:secret1' OR must_change_password IS NOT TRUE FROM teachers WHERE teacher_id='teacher-1') THEN
     RAISE EXCEPTION 'optional-email teacher row integrity failed';
   END IF;
+  r := public.rpc_admin_create_teacher_v2('session-A','TEACHER-1','teacherx','Teacher Duplicate ID','secret2','teacher',NULL);
+  IF r->>'error' <> 'duplicate_id' THEN RAISE EXCEPTION 'case-insensitive teacher ID guard failed: %',r; END IF;
   r := public.rpc_admin_create_teacher_v2('session-A','teacher-2','TEACHER1','Teacher Two','secret2','teacher',NULL);
   IF r->>'error' <> 'duplicate_login_name' THEN RAISE EXCEPTION 'duplicate login guard failed: %',r; END IF;
   r := public.rpc_admin_create_teacher_v2('session-A','teacher-3','teacher3','Teacher Three','secret3','teacher','bad-email');
