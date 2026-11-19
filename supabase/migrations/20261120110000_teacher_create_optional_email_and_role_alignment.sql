@@ -1,6 +1,10 @@
 -- Teacher creation: align the existing Production RPC contract with the UI.
 -- Only the email-required branch is relaxed; existing session/tenant authorization,
 -- bcrypt hashing, function signature, SECURITY DEFINER and pinned search_path remain.
+-- The live table had no case-insensitive teacher-ID collisions; add the unique guard
+-- so concurrent requests cannot race around the existing pre-insert duplicate check.
+CREATE UNIQUE INDEX IF NOT EXISTS teachers_teacher_id_lower_uq
+  ON public.teachers (lower(trim(teacher_id)));
 CREATE OR REPLACE FUNCTION public.rpc_admin_create_teacher_v2(
   p_session_token text,
   p_teacher_id text,
@@ -96,7 +100,7 @@ BEGIN
 EXCEPTION
   WHEN unique_violation THEN
     GET STACKED DIAGNOSTICS v_constraint = CONSTRAINT_NAME;
-    IF v_constraint = 'teachers_pkey' THEN
+    IF v_constraint IN ('teachers_pkey', 'teachers_teacher_id_lower_uq') THEN
       RETURN jsonb_build_object('ok', false, 'error', 'duplicate_id');
     ELSIF v_constraint = 'teachers_login_name_lower_uq' THEN
       RETURN jsonb_build_object('ok', false, 'error', 'duplicate_login_name');
