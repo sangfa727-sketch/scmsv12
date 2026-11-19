@@ -544,6 +544,18 @@ window.doCreateTeacher = async function() {
       p_role: role,
       p_email: email,
     });
+    const safeCodes = new Set([
+      'not_admin', 'invalid_role', 'insufficient_role', 'invalid_login_name',
+      'invalid_teacher_id', 'invalid_teacher_name', 'pin_too_short',
+      'invalid_email', 'email_required', 'duplicate_id',
+      'duplicate_login_name', 'duplicate_email', 'AUTH_REQUIRED', 'TIMEOUT'
+    ]);
+    if (!result || result.ok !== true) {
+      const code = safeCodes.has(result?.error) ? result.error : null;
+      errEl.textContent = code ? t('ct.createFailed') + ' (' + code + ')' : t('ct.createFailed');
+      errEl.style.display = 'block';
+      return;
+    }
     created = true;
     _invalidateTeacherManagerCache();
     closeModal();
@@ -552,12 +564,6 @@ window.doCreateTeacher = async function() {
     // A card-generation failure must never cause the account to be created twice.
     setTimeout(() => openTeacherCardModal(id, name, login), 280);
   } catch (e) {
-    const safeCodes = new Set([
-      'not_admin', 'invalid_role', 'insufficient_role', 'invalid_login_name',
-      'invalid_teacher_id', 'invalid_teacher_name', 'pin_too_short',
-      'invalid_email', 'email_required', 'duplicate_id',
-      'duplicate_login_name', 'duplicate_email', 'AUTH_REQUIRED', 'TIMEOUT'
-    ]);
     const code = safeCodes.has(e?.error) ? e.error : (safeCodes.has(e?.code) ? e.code : null);
     errEl.textContent = code ? t('ct.createFailed') + ' (' + code + ')' : t('ct.connErr');
     errEl.style.display = 'block';
