@@ -1,6 +1,6 @@
--- Make Teacher email genuinely optional and align supported roles with the UI.
--- Preserve session-bound admin authorization, school binding, password hashing,
--- and the existing function signature/ACLs.
+-- Teacher creation: align the existing Production RPC contract with the UI.
+-- Only the email-required branch is relaxed; existing session/tenant authorization,
+-- bcrypt hashing, function signature, SECURITY DEFINER and pinned search_path remain.
 CREATE OR REPLACE FUNCTION public.rpc_admin_create_teacher_v2(
   p_session_token text,
   p_teacher_id text,
@@ -17,9 +17,7 @@ SET search_path TO 'public', 'pg_temp'
 AS $function$
 DECLARE
   v_admin record;
-  v_teacher_id text := trim(coalesce(p_teacher_id, ''));
-  v_login_name text := trim(coalesce(p_login_name, ''));
-  v_teacher_name text := trim(coalesce(p_teacher_name, ''));
+  v_login_name text := trim(p_login_name);
   v_email text := nullif(lower(trim(coalesce(p_email, ''))), '');
   v_constraint text;
 BEGIN
@@ -51,14 +49,6 @@ BEGIN
     RETURN jsonb_build_object('ok', false, 'error', 'insufficient_role');
   END IF;
 
-  IF v_teacher_id = '' OR char_length(v_teacher_id) > 128 THEN
-    RETURN jsonb_build_object('ok', false, 'error', 'invalid_teacher_id');
-  END IF;
-
-  IF v_teacher_name = '' OR char_length(v_teacher_name) > 160 THEN
-    RETURN jsonb_build_object('ok', false, 'error', 'invalid_teacher_name');
-  END IF;
-
   IF char_length(v_login_name) < 3
      OR char_length(v_login_name) > 64
      OR v_login_name !~ '^[A-Za-z0-9][A-Za-z0-9._-]*$' THEN
@@ -73,33 +63,32 @@ BEGIN
     RETURN jsonb_build_object('ok', false, 'error', 'invalid_email');
   END IF;
 
-  IF EXISTS (SELECT 1 FROM public.teachers WHERE lower(teacher_id) = lower(v_teacher_id)) THEN
-    RETURN jsonb_build_object('ok', false, 'error', 'duplicate_id');
+  IF EXISTS (SELECT 1 FROM public.teachers WHERE lower(teacher_id) = lower(p_teacher_id)) THEN
+    RETURN jsonb_build_object('ok', false, 'error', 'duplicate_id', 'message', 'ဒီ Teacher ID နဲ့ account ရှိနေပါပြီ');
   END IF;
 
   IF EXISTS (SELECT 1 FROM public.teachers WHERE lower(login_name) = lower(v_login_name)) THEN
-    RETURN jsonb_build_object('ok', false, 'error', 'duplicate_login_name');
+    RETURN jsonb_build_object('ok', false, 'error', 'duplicate_login_name', 'message', 'ဒီ Login name ကို အသုံးပြုထားပြီးပါပြီ');
   END IF;
 
   IF v_email IS NOT NULL AND EXISTS (
     SELECT 1 FROM public.teachers WHERE lower(trim(email)) = v_email
   ) THEN
-    RETURN jsonb_build_object('ok', false, 'error', 'duplicate_email');
+    RETURN jsonb_build_object('ok', false, 'error', 'duplicate_email', 'message', 'ဒီ email ကို အသုံးပြုထားပြီးပါပြီ');
   END IF;
 
-  INSERT INTO public.teachers (
-    teacher_id, login_name, teacher_name, school_id, status, role, email,
-    password_hash, must_change_password, password_changed_at
-  ) VALUES (
-    v_teacher_id, v_login_name, v_teacher_name, v_admin.school_id, 'active',
-    p_role, v_email, public._scms_hash_password(p_initial_pin), true, now()
-  );
+  INSERT INTO public.teachers
+    (teacher_id, login_name, teacher_name, school_id, status, role, email,
+     password_hash, must_change_password, password_changed_at)
+  VALUES
+    (p_teacher_id, v_login_name, p_teacher_name, v_admin.school_id, 'active',
+     p_role, v_email, public._scms_hash_password(p_initial_pin), true, now());
 
   RETURN jsonb_build_object(
     'ok', true,
-    'teacher_id', v_teacher_id,
+    'teacher_id', p_teacher_id,
     'login_name', v_login_name,
-    'teacher_name', v_teacher_name,
+    'teacher_name', p_teacher_name,
     'school_id', v_admin.school_id,
     'role', p_role,
     'message', 'Teacher account ဖန်တီးပြီးပါပြီ။ ပထမဆုံး login တွင် password ပြောင်းရပါမယ်။'
