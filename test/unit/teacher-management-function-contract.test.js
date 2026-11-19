@@ -47,7 +47,8 @@ test('Manage Teachers list has loading, empty, error, and escaped teacher-row st
 test('Create and edit teacher forms validate required fields and restore save controls', () => {
   const source = read('js/15_settings.js');
   const create = block(source, 'window.doCreateTeacher = async function()', 'window.openTeacherCardModal');
-  assert.match(create, /if \(!id \|\| !login \|\| !name \|\| !pw\)/);\n  assert.match(create, /emailInput\?\.value\.trim\(\) \|\| null/);\n  assert.match(create, /emailInput\.checkValidity\(\)/);\n  assert.match(create, /p_email: email/);\n  assert.match(create, /safeCodes/);
+  assert.match(create, /if \(!id \|\| !login \|\| !name \|\| !pw\)/);
+  assert.match(create, /emailInput\?\.value\.trim\(\) \|\| null/);\n  assert.match(create, /emailInput\.checkValidity\(\)/);\n  assert.match(create, /p_email: email/);\n  assert.match(create, /safeCodes/);
   assert.match(create, /pw\.length < 6/);
   assert.match(create, /btn\.disabled = true/);
   assert.match(create, /btn\.disabled = false/);
