@@ -48,7 +48,12 @@ test('Create and edit teacher forms validate required fields and restore save co
   const source = read('js/15_settings.js');
   const create = block(source, 'window.doCreateTeacher = async function()', 'window.openTeacherCardModal');
   assert.match(create, /if \(!id \|\| !login \|\| !name \|\| !pw\)/);
-  assert.match(create, /emailInput\?\.value\.trim\(\) \|\| null/);\n  assert.match(create, /emailInput\.checkValidity\(\)/);\n  assert.match(create, /p_email: email/);\n  assert.match(create, /safeCodes/);
+  assert.match(create, /emailInput\?\.value\.trim\(\) \|\| null/);
+  assert.match(create, /emailInput\.checkValidity\(\)/);
+  assert.match(create, /const result = await _webRpc\('rpc_admin_create_teacher_v2'/);
+  assert.match(create, /result\.ok !== true/);
+  assert.match(create, /p_email: email/);
+  assert.match(create, /safeCodes/);
   assert.match(create, /pw\.length < 6/);
   assert.match(create, /btn\.disabled = true/);
   assert.match(create, /btn\.disabled = false/);
