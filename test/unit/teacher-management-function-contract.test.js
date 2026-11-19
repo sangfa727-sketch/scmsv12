@@ -54,6 +54,7 @@ test('Create and edit teacher forms validate required fields and restore save co
   assert.match(create, /result\.ok !== true/);
   assert.match(create, /p_email: email/);
   assert.match(create, /safeCodes/);
+  assert.ok(create.indexOf('const safeCodes') < create.indexOf('try {'), 'safe error-code allowlist must be visible in catch');
   assert.match(create, /pw\.length < 6/);
   assert.match(create, /btn\.disabled = true/);
   assert.match(create, /btn\.disabled = false/);
