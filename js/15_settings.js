@@ -534,6 +534,12 @@ window.doCreateTeacher = async function() {
   btn.disabled = true;
   btn.textContent = t('ct.creating');
   let created = false;
+  const safeCodes = new Set([
+    'not_admin', 'invalid_role', 'insufficient_role', 'invalid_login_name',
+    'invalid_teacher_id', 'invalid_teacher_name', 'pin_too_short',
+    'invalid_email', 'email_required', 'duplicate_id',
+    'duplicate_login_name', 'duplicate_email', 'AUTH_REQUIRED', 'TIMEOUT'
+  ]);
   try {
     const result = await _webRpc('rpc_admin_create_teacher_v2', {
       p_session_token: sess.session_token,
@@ -544,12 +550,6 @@ window.doCreateTeacher = async function() {
       p_role: role,
       p_email: email,
     });
-    const safeCodes = new Set([
-      'not_admin', 'invalid_role', 'insufficient_role', 'invalid_login_name',
-      'invalid_teacher_id', 'invalid_teacher_name', 'pin_too_short',
-      'invalid_email', 'email_required', 'duplicate_id',
-      'duplicate_login_name', 'duplicate_email', 'AUTH_REQUIRED', 'TIMEOUT'
-    ]);
     if (!result || result.ok !== true) {
       const code = safeCodes.has(result?.error) ? result.error : null;
       errEl.textContent = code ? t('ct.createFailed') + ' (' + code + ')' : t('ct.createFailed');
