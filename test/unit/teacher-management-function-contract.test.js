@@ -80,7 +80,7 @@ test('Manage Teacher errors use localized copy and never expose raw RPC/database
   const edit = block(source, 'window.saveTeacherEdit = async function(teacherId)', 'window.doCreateTeacher');
   assert.match(edit, /err\.textContent = t\('common\.saveFailed'\)/);
   const create = block(source, 'window.doCreateTeacher = async function()', 'window.openTeacherCardModal');
-  assert.match(create, /errEl\.textContent = t\('ct\.createFailed'\)/);
+  assert.match(create, /t\('ct\.createFailed'\)/);\n  assert.match(create, /result\.ok !== true/);\n  assert.match(create, /safeCodes\.has\(e\?\.error\)/);
   assert.doesNotMatch(create, /result\.message/);
   const card = block(source, 'window.openTeacherCardModal = async function(teacherId, teacherName, teacherLoginName)', 'window.resetTeacherPassword');
   assert.match(card, /esc\(t\('tm\.cardFailed'\)\)/);
