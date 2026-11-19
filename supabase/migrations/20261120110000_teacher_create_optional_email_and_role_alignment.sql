@@ -1,6 +1,7 @@
--- Teacher creation: align the existing Production RPC contract with the UI.
--- Only the email-required branch is relaxed; existing session/tenant authorization,
--- bcrypt hashing, function signature, SECURITY DEFINER and pinned search_path remain.
+-- Teacher creation: align optional email and operational roles with the UI, and
+-- protect case-insensitive teacher IDs against concurrent duplicate inserts.
+-- Existing session/tenant authorization, bcrypt hashing, function signature,
+-- SECURITY DEFINER and pinned search_path remain unchanged.
 -- The live table had no case-insensitive teacher-ID collisions; add the unique guard
 -- so concurrent requests cannot race around the existing pre-insert duplicate check.
 CREATE UNIQUE INDEX IF NOT EXISTS teachers_teacher_id_lower_uq
