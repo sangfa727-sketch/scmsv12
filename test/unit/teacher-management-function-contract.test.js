@@ -47,7 +47,7 @@ test('Manage Teachers list has loading, empty, error, and escaped teacher-row st
 test('Create and edit teacher forms validate required fields and restore save controls', () => {
   const source = read('js/15_settings.js');
   const create = block(source, 'window.doCreateTeacher = async function()', 'window.openTeacherCardModal');
-  assert.match(create, /if \(!id \|\| !login \|\| !name \|\| !email \|\| !pw\)/);
+  assert.match(create, /if \(!id \|\| !login \|\| !name \|\| !pw\)/);\n  assert.match(create, /emailInput\?\.value\.trim\(\) \|\| null/);\n  assert.match(create, /emailInput\.checkValidity\(\)/);\n  assert.match(create, /p_email: email/);\n  assert.match(create, /safeCodes/);
   assert.match(create, /pw\.length < 6/);
   assert.match(create, /btn\.disabled = true/);
   assert.match(create, /btn\.disabled = false/);
@@ -87,7 +87,7 @@ test('Role picker never offers admin or super_admin unless the current actor is 
   assert.match(source, /SCMS_OPERATIONAL_ROLES = Object\.freeze\(\['teacher','assistant_teacher','senior_teacher','school_coordinator','administrative_assistant','admin','super_admin'\]\)/);
   const roles = block(source, 'function _teacherRoleOptions', 'function _loginMethodLabel');
   assert.match(roles, /window\.APP\?\.teacher_role==='super_admin'/);
-  assert.match(roles, /role=>isSuperAdmin\|\|!\['admin','super_admin'\]\.includes\(role\)/);
+  assert.match(roles, /role!=='super_admin'&&\(isSuperAdmin\|\|role!=='admin'\)/);
   assert.match(roles, /esc\(role\)/);
   assert.match(roles, /esc\(_teacherRoleLabel\(role\)\)/);
 });
