@@ -12,7 +12,7 @@ test('Teacher creation keeps email optional end-to-end', () => {
   assert.match(create, /if \(!id \|\| !login \|\| !name \|\| !pw\)/);
   assert.doesNotMatch(create, /!email\s*\|\|/);
   assert.match(create, /p_email: email/);
-  assert.match(create, /emailInput\.checkValidity\(\)/);
+  assert.match(create, /emailInput\.checkValidity\(\)/);\n  assert.match(create, /result\.ok !== true/);\n  assert.match(create, /duplicate_login_name/);
   assert.match(migration, /v_email text := nullif\(lower\(trim\(coalesce\(p_email, ''\)\)\), ''\)/);
   assert.doesNotMatch(migration, /v_email\s*=\s*''\s+or/i);
 });
