@@ -41,7 +41,7 @@ test('teacher ID card foundation stays protected', () => {
   assert.ok(html.includes('qrcode@1.5.4'));
   assert.ok(html.includes('qrcodejs/1.0.0'));
   assert.match(html, /29_teacher_access\.js\?v=20261007b/);
-  assert.match(html, /15_settings\.js\?v=20261007b/);
+  assert.match(html, /15_settings\.js\?v=20261120b/);
   assert.match(html, /style\.css\?v=20261029a/);
 });
 
@@ -494,7 +494,7 @@ test('teacher QR login requires a short-lived one-time challenge', () => {
   assert.match(migration, /'challenge_id', raw_challenge/);
   assert.match(migration, /'error', 'invalid_challenge'/);
 
-  assert.ok(html.includes('js/00_landing.js?v=20261006a'));
+  assert.ok(html.includes('js/00_landing.js?v=20261120a'));
 });
 
 test('official announcement stays disabled while recipient verification is pending and explains missing grade assignments', () => {

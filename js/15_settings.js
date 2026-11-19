@@ -7,7 +7,7 @@
 
 const SCMS_OPERATIONAL_ROLES = Object.freeze(['teacher','assistant_teacher','senior_teacher','school_coordinator','administrative_assistant','admin','super_admin']);
 function _teacherRoleLabel(role) { const key='enum.roleName.'+String(role||'teacher'); const translated=typeof t==='function'?t(key):''; return translated&&translated!==key?translated:String(role||'teacher'); }
-function _teacherRoleOptions(currentRole='teacher') { const isSuperAdmin=window.APP?.teacher_role==='super_admin'; return SCMS_OPERATIONAL_ROLES.filter(role=>isSuperAdmin||!['admin','super_admin'].includes(role)).map(role=>'<option value="'+esc(role)+'"'+(role===currentRole?' selected':'')+'>'+esc(_teacherRoleLabel(role))+'</option>').join(''); }
+function _teacherRoleOptions(currentRole='teacher') { const isSuperAdmin=window.APP?.teacher_role==='super_admin'; return SCMS_OPERATIONAL_ROLES.filter(role=>role!=='super_admin'&&(isSuperAdmin||role!=='admin')).map(role=>'<option value="'+esc(role)+'"'+(role===currentRole?' selected':'')+'>'+esc(_teacherRoleLabel(role))+'</option>').join(''); }
 
 function _loginMethodLabel(isWeb) {
   if (!isWeb) return t('settings.telegram');
@@ -496,18 +496,25 @@ window.doCreateTeacher = async function() {
     return;
   }
 
-  const id    = document.getElementById('newTId')?.value.trim();
-  const login = document.getElementById('newTLogin')?.value.trim();
-  const name  = document.getElementById('newTName')?.value.trim();
-  const email = document.getElementById('newTEmail')?.value.trim() || null;
-  const role  = document.getElementById('newTRole')?.value;
-  const pw    = document.getElementById('newTPw')?.value;
+  const id = document.getElementById('newTId')?.value.trim() || '';
+  const login = document.getElementById('newTLogin')?.value.trim() || '';
+  const name = document.getElementById('newTName')?.value.trim() || '';
+  const emailInput = document.getElementById('newTEmail');
+  const email = emailInput?.value.trim() || null;
+  const role = document.getElementById('newTRole')?.value || 'teacher';
+  const pw = document.getElementById('newTPw')?.value || '';
   const errEl = document.getElementById('newTError');
-  const btn   = document.getElementById('newTBtn');
+  const btn = document.getElementById('newTBtn');
+  if (!errEl || !btn || btn.disabled) return;
   errEl.style.display = 'none';
 
-  if (!id || !login || !name || !email || !pw) {
+  if (!id || !login || !name || !pw) {
     errEl.textContent = t('ct.needFields');
+    errEl.style.display = 'block';
+    return;
+  }
+  if (email && emailInput && !emailInput.checkValidity()) {
+    errEl.textContent = t('ct.createFailed') + ' (invalid_email)';
     errEl.style.display = 'block';
     return;
   }
@@ -518,7 +525,7 @@ window.doCreateTeacher = async function() {
   }
 
   const sess = getWebSession();
-  if (!sess || !sess.session_token) {
+  if (!sess?.session_token) {
     errEl.textContent = t('ct.sessionExpired');
     errEl.style.display = 'block';
     return;
@@ -526,35 +533,45 @@ window.doCreateTeacher = async function() {
 
   btn.disabled = true;
   btn.textContent = t('ct.creating');
-
+  let created = false;
+  const safeCodes = new Set([
+    'not_admin', 'invalid_role', 'insufficient_role', 'invalid_login_name',
+    'invalid_teacher_id', 'invalid_teacher_name', 'pin_too_short',
+    'invalid_email', 'email_required', 'duplicate_id',
+    'duplicate_login_name', 'duplicate_email', 'AUTH_REQUIRED', 'TIMEOUT'
+  ]);
   try {
     const result = await _webRpc('rpc_admin_create_teacher_v2', {
-      p_session_token:    sess.session_token,
-      p_teacher_id:       id,
-      p_login_name:       login,
-      p_teacher_name:     name,
-      p_initial_pin:      pw,
-      p_role:             role,
-      p_email:            email,
+      p_session_token: sess.session_token,
+      p_teacher_id: id,
+      p_login_name: login,
+      p_teacher_name: name,
+      p_initial_pin: pw,
+      p_role: role,
+      p_email: email,
     });
-    if (!result || !result.ok) {
-      errEl.textContent = t('ct.createFailed');
+    if (!result || result.ok !== true) {
+      const code = safeCodes.has(result?.error) ? result.error : null;
+      errEl.textContent = code ? t('ct.createFailed') + ' (' + code + ')' : t('ct.createFailed');
       errEl.style.display = 'block';
-      btn.disabled = false;
-      btn.textContent = t('ct.create');
       return;
     }
+    created = true;
     _invalidateTeacherManagerCache();
     closeModal();
     showToast(t('ct.created'));
-    // A newly-created teacher should receive their secure ID card immediately.
-    // The card RPC generates a fresh token and revokes any previous active card.
+    // Account creation is complete before the optional ID-card step.
+    // A card-generation failure must never cause the account to be created twice.
     setTimeout(() => openTeacherCardModal(id, name, login), 280);
   } catch (e) {
-    errEl.textContent = t('ct.connErr');
+    const code = safeCodes.has(e?.error) ? e.error : (safeCodes.has(e?.code) ? e.code : null);
+    errEl.textContent = code ? t('ct.createFailed') + ' (' + code + ')' : t('ct.connErr');
     errEl.style.display = 'block';
-    btn.disabled = false;
-    btn.textContent = t('ct.create');
+  } finally {
+    if (!created) {
+      btn.disabled = false;
+      btn.textContent = t('ct.create');
+    }
   }
 };
 
