@@ -17,6 +17,7 @@ test('Teacher creation keeps email optional end-to-end', () => {
   assert.match(create, /result\.ok !== true/);
   assert.match(create, /result\.ok !== true/);
   assert.match(create, /duplicate_login_name/);
+  assert.match(migration, /CREATE UNIQUE INDEX IF NOT EXISTS teachers_teacher_id_lower_uq/);
   assert.match(migration, /v_email text := nullif\(lower\(trim\(coalesce\(p_email, ''\)\)\), ''\)/);
   assert.doesNotMatch(migration, /v_email\s*=\s*''\s+or/i);
 });
@@ -44,4 +45,5 @@ test('Concurrent unique conflicts return safe duplicate error codes', () => {
   assert.match(migration, /teachers_email_ci_unique_idx/);
   assert.match(migration, /duplicate_login_name/);
   assert.match(migration, /duplicate_email/);
+  assert.match(migration, /teachers_teacher_id_lower_uq/);
 });
