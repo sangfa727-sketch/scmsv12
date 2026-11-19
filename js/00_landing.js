@@ -509,7 +509,7 @@ window.openWebLoginModal = function () {
       <input class="form-input" id="webLoginIdentity" type="text" autocomplete="username"
              placeholder="${t('login.loginName')}" autocapitalize="off" autocorrect="off">
 
-      <label class="field-label">Password</label>
+      <label class="field-label">${t('login.pin')}</label>
       <input class="form-input" id="webLoginPin" type="password" autocomplete="current-password"
              placeholder="••••••••" onkeydown="if(event.key==='Enter')doWebLogin()">
 
