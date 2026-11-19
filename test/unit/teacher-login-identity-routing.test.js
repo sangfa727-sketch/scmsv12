@@ -15,7 +15,7 @@ test('Teacher Login Name/PIN uses its dedicated login-name RPC', () => {
   assert.doesNotMatch(modal, />Email<|Email address/);
 
   const loginStart = landing.indexOf('window.doWebLogin = async function');
-  const loginEnd = landing.indexOf('\nwindow.handleTeacherCardQuery', loginStart);
+  const loginEnd = landing.indexOf('\nwindow.getWebSession', loginStart);
   assert.ok(loginStart >= 0 && loginEnd > loginStart);
   const login = landing.slice(loginStart, loginEnd);
   assert.match(login, /rpc_teacher_login_by_login_name/);
