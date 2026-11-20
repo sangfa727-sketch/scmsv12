@@ -494,7 +494,6 @@ jobs:
   playwright-ci:
     name: Playwright local smoke test (automatic PR/push)
     if: github.event_name == 'push' || github.event_name == 'pull_request'
-    if: github.event_name == 'pull_request' || github.event_name == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -503,6 +502,7 @@ jobs:
         with:
           node-version: 20
       - name: Cache npm packages
+        if: steps.staging_gate.outputs.enabled == 'true'
         uses: actions/cache@v4
         with:
           path: ~/.npm
@@ -512,6 +512,7 @@ jobs:
       - name: Install dependencies
         run: npm install --no-audit --no-fund
       - name: Cache Playwright browsers
+        if: steps.staging_gate.outputs.enabled == 'true'
         uses: actions/cache@v4
         with:
           path: ~/.cache/ms-playwright
