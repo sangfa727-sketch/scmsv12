@@ -323,10 +323,29 @@ Object.assign(API, {
   },
 
   async getStudentById(studentId) {
-    return _webRpc('rpc_get_student_by_id', {
+    const result = await _webRpc('rpc_get_student_by_id', {
       p_session_token: _webSessionToken(),
       p_student_id: studentId,
     });
+    if (!result?.student) return result;
+
+    try {
+      const [student] = await API.signStudentPhotoUrls([result.student]);
+      return {
+        ...result,
+        student: student || { ...result.student, photo_url: null },
+      };
+    } catch (_) {
+      // Never expose a stored public object URL when signing is unavailable.
+      return {
+        ...result,
+        student: {
+          ...result.student,
+          photo_url: null,
+          photo_source_available: !!(result.student.photo_source_available || result.student.photo_url),
+        },
+      };
+    }
   },
 
   async getOrCreateStudentQr(studentId) {
