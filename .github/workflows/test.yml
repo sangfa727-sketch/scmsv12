@@ -502,7 +502,6 @@ jobs:
         with:
           node-version: 20
       - name: Cache npm packages
-        if: steps.staging_gate.outputs.enabled == 'true'
         uses: actions/cache@v4
         with:
           path: ~/.npm
@@ -512,7 +511,6 @@ jobs:
       - name: Install dependencies
         run: npm install --no-audit --no-fund
       - name: Cache Playwright browsers
-        if: steps.staging_gate.outputs.enabled == 'true'
         uses: actions/cache@v4
         with:
           path: ~/.cache/ms-playwright
@@ -602,6 +600,7 @@ jobs:
         with:
           node-version: 20
       - name: Cache npm packages
+        if: steps.staging_gate.outputs.enabled == 'true'
         uses: actions/cache@v4
         with:
           path: ~/.npm
@@ -617,6 +616,7 @@ jobs:
         if: steps.staging_gate.outputs.enabled == 'true'
         run: npm test
       - name: Cache Playwright browsers
+        if: steps.staging_gate.outputs.enabled == 'true'
         uses: actions/cache@v4
         with:
           path: ~/.cache/ms-playwright
