@@ -102,3 +102,15 @@ test('cached student roster refreshes expiring signed photo URLs without refetch
   assert.match(loader, /API\.signStudentPhotoUrls\(cached\)/);
   assert.match(loader, /cache\.set\(key, refreshed\)/);
 });
+
+
+test('single-student detail RPC resolves photo URLs through the same tenant-authorized signer', () => {
+  assert.match(api, /async getStudentById\(studentId\) \{[\s\S]*?rpc_get_student_by_id[\s\S]*?API\.signStudentPhotoUrls\(\[result\.student\]\)/);
+  assert.match(api, /student: student \|\| \{ \.\.\.result\.student, photo_url: null \}/);
+});
+
+test('single-student detail fails closed and preserves non-photo RPC fields when signing fails', () => {
+  const detail = api.slice(api.indexOf('async getStudentById(studentId)'), api.indexOf('async getOrCreateStudentQr', api.indexOf('async getStudentById(studentId)')));
+  assert.match(detail, /return \{[\s\S]*?\.\.\.result,[\s\S]*?student: \{[\s\S]*?\.\.\.result\.student,[\s\S]*?photo_url: null/);
+  assert.match(detail, /photo_source_available: !!\(result\.student\.photo_source_available \|\| result\.student\.photo_url\)/);
+});
