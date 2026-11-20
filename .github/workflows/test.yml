@@ -563,7 +563,7 @@ jobs:
     name: Playwright (scheduled/manual only)
     runs-on: ubuntu-latest
     timeout-minutes: 25
-    if: github.event_name == 'workflow_dispatch' || github.event_name == 'schedule'
+    if: github.event_name == 'workflow_dispatch'
     env:
       SCMS_STAGING_URL: ${{ secrets.SCMS_STAGING_URL }}
       SCMS_TEST_TEACHER: ${{ secrets.SCMS_TEST_TEACHER }}
