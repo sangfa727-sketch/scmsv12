@@ -10,12 +10,10 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch: {}
-  schedule:
-    - cron: '0 20 * * *'
-
 jobs:
   frontend:
     name: Frontend syntax + regression tests
+    if: github.event_name == 'push' || github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -30,6 +28,7 @@ jobs:
 
   teacher-create-runtime:
     name: Teacher creation RPC runtime test
+    if: github.event_name == 'push' || github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -65,6 +64,7 @@ jobs:
 
   teacher-id-card-runtime:
     name: Teacher ID card optional-email runtime test
+    if: github.event_name == 'push' || github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -100,6 +100,7 @@ jobs:
 
   web-session-logout-runtime:
     name: Web session logout RPC runtime test
+    if: github.event_name == 'push' || github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -135,6 +136,7 @@ jobs:
 
   website-rls:
     name: Public website RLS runtime test
+    if: github.event_name == 'push' || github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -179,6 +181,7 @@ jobs:
 
   website-verified-host-runtime:
     name: School Website verified-host registry runtime test
+    if: github.event_name == 'push' || github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -214,6 +217,7 @@ jobs:
 
   school-website-delegation-runtime:
     name: School Website delegation authorization runtime test
+    if: github.event_name == 'push' || github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -249,6 +253,7 @@ jobs:
 
   public-website-admission-runtime:
     name: School Website admission, draft, publication, and subdomain runtime tests
+    if: github.event_name == 'push' || github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -292,6 +297,7 @@ jobs:
 
   staff-chat-group-runtime:
     name: Staff Chat Group Chat backend runtime test
+    if: github.event_name == 'push' || github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -327,6 +333,7 @@ jobs:
 
   staff-chat-direct-tenant-runtime:
     name: Staff Chat Direct Chat tenant-isolation runtime test
+    if: github.event_name == 'push' || github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -362,6 +369,7 @@ jobs:
 
   non-ai-tenant-crud-security:
     name: Non-AI tenant identity and student CRUD response runtime test
+    if: github.event_name == 'push' || github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -449,6 +457,7 @@ jobs:
 
   dcc-persistence-migration-runtime:
     name: DCC persistence migration runtime test
+    if: github.event_name == 'push' || github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -484,6 +493,7 @@ jobs:
 
   playwright-ci:
     name: Playwright local smoke test (automatic PR/push)
+    if: github.event_name == 'push' || github.event_name == 'pull_request'
     if: github.event_name == 'pull_request' || github.event_name == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -492,8 +502,22 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 20
+      - name: Cache npm packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.npm
+          key: ${{ runner.os }}-npm-${{ hashFiles('package.json') }}
+          restore-keys: |
+            ${{ runner.os }}-npm-
       - name: Install dependencies
         run: npm install --no-audit --no-fund
+      - name: Cache Playwright browsers
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-${{ hashFiles('package.json') }}
+          restore-keys: |
+            ${{ runner.os }}-playwright-
       - name: Install Chromium
         run: npx playwright install --with-deps chromium
       - name: Start SCMS locally
@@ -538,6 +562,7 @@ jobs:
   e2e:
     name: Playwright (scheduled/manual only)
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     if: github.event_name == 'workflow_dispatch' || github.event_name == 'schedule'
     env:
       SCMS_STAGING_URL: ${{ secrets.SCMS_STAGING_URL }}
@@ -575,6 +600,13 @@ jobs:
         if: steps.staging_gate.outputs.enabled == 'true'
         with:
           node-version: 20
+      - name: Cache npm packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.npm
+          key: ${{ runner.os }}-npm-${{ hashFiles('package.json') }}
+          restore-keys: |
+            ${{ runner.os }}-npm-
       - run: npm install --no-audit --no-fund
         if: steps.staging_gate.outputs.enabled == 'true'
       - name: Run dependency security audit
@@ -583,6 +615,13 @@ jobs:
       - name: Run frontend syntax and regression tests
         if: steps.staging_gate.outputs.enabled == 'true'
         run: npm test
+      - name: Cache Playwright browsers
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-${{ hashFiles('package.json') }}
+          restore-keys: |
+            ${{ runner.os }}-playwright-
       - run: npx playwright install --with-deps chromium
         if: steps.staging_gate.outputs.enabled == 'true'
       - name: Run e2e smoke tests against staging
@@ -605,6 +644,7 @@ jobs:
 
   session-tenant-binding-runtime:
     name: Session tenant/role binding runtime test
+    if: github.event_name == 'push' || github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -665,6 +705,7 @@ jobs:
 
   rpc-session-identity-binding-runtime:
     name: School RPC session identity binding runtime test
+    if: github.event_name == 'push' || github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -700,6 +741,7 @@ jobs:
 
   parent-login-rate-limit-runtime:
     name: Parent login rate-limit runtime test
+    if: github.event_name == 'push' || github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -752,6 +794,7 @@ jobs:
 
   health-rpc-dedicated-permissions-runtime:
     name: Health RPC dedicated permissions migration runtime test
+    if: github.event_name == 'push' || github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -787,6 +830,7 @@ jobs:
 
   ai-two-phase-authorization-runtime:
     name: AI two-phase authorization and confirmation replay runtime test
+    if: github.event_name == 'push' || github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     services:
       postgres:
