@@ -17,13 +17,19 @@ const BASE_URL = process.env.SCMS_URL ?? 'http://localhost:5173';
 const TEACHER_ID = process.env.SCMS_TEST_TEACHER ?? 'T-A1';
 const TEACHER_PW = process.env.SCMS_TEST_PW ?? 'change-me';
 
+async function signIn(page: import('@playwright/test').Page, teacherId = TEACHER_ID, teacherPw = TEACHER_PW) {
+  await page.goto(BASE_URL);
+  await page.locator('.landing-btn-secondary').click();
+  await page.locator('#webLoginIdentity').fill(teacherId);
+  await page.locator('#webLoginPin').fill(teacherPw);
+  await page.locator('#webLoginBtn').click();
+  await expect(page.locator('#sidebar')).toBeVisible();
+}
+
 test.describe('Admissions -> billing-gated enrollment (regression: modal-stacking bug)', () => {
   test('enroll, bill, pay, activate — without orphaning a modal layer', async ({ page }) => {
-    await page.goto(BASE_URL);
-    await page.getByTestId('login-teacher-id').fill(TEACHER_ID);
-    await page.getByTestId('login-password').fill(TEACHER_PW);
-    await page.getByTestId('login-submit').click();
-    await expect(page.getByTestId('sidebar')).toBeVisible();
+    await signIn(page);
+    await expect(page.locator('#sidebar')).toBeVisible();
 
     await page.getByTestId('nav-admissions').click();
     await page.getByTestId('admission-card').first().click();
@@ -67,12 +73,9 @@ test.describe('Parent Portal (regression: QR scan silently failing to reach Supa
 
 test.describe('Staff Chat entry (authenticated shell)', () => {
   test('opens the Chat workspace from the authenticated navigation', async ({ page }) => {
-    await page.goto(BASE_URL);
-    await page.getByTestId('login-teacher-id').fill(TEACHER_ID);
-    await page.getByTestId('login-password').fill(TEACHER_PW);
-    await page.getByTestId('login-submit').click();
+    await signIn(page);
 
-    await expect(page.getByTestId('sidebar')).toBeVisible();
+    await expect(page.locator('#sidebar')).toBeVisible();
     await page.getByTestId('nav-chat').click();
     await expect(page.locator('#page-chat')).toBeVisible();
     await expect(page.locator('#chatRoot')).toBeVisible();
@@ -84,11 +87,8 @@ test.describe('Staff Chat entry (authenticated shell)', () => {
 test.describe('Department Chat (authenticated staging)', () => {
   test('opens an authorized department conversation from Chat', async ({ page }) => {
     test.skip(process.env.SCMS_REQUIRE_STAGING !== '1', 'Department Chat E2E requires the staging/manual E2E run');
-    await page.goto(BASE_URL);
-    await page.getByTestId('login-teacher-id').fill(TEACHER_ID);
-    await page.getByTestId('login-password').fill(TEACHER_PW);
-    await page.getByTestId('login-submit').click();
-    await expect(page.getByTestId('sidebar')).toBeVisible();
+    await signIn(page);
+    await expect(page.locator('#sidebar')).toBeVisible();
 
     await page.getByTestId('nav-chat').click();
     await page.getByTestId('chat-channel-departments').click();
@@ -114,22 +114,16 @@ test.describe('Department Chat authorization isolation (two-account staging)', (
 
     const authorized = await browser.newContext();
     const page1 = await authorized.newPage();
-    await page1.goto(BASE_URL);
-    await page1.getByTestId('login-teacher-id').fill(TEACHER_ID);
-    await page1.getByTestId('login-password').fill(TEACHER_PW);
-    await page1.getByTestId('login-submit').click();
-    await expect(page1.getByTestId('sidebar')).toBeVisible();
+    await signIn(page1);
+    await expect(page1.locator('#sidebar')).toBeVisible();
     await page1.getByTestId('nav-chat').click();
     await page1.getByTestId('chat-channel-departments').click();
     await expect(page1.locator(`[data-testid="department-row-${departmentId}"]`)).toBeVisible();
 
     const nonMember = await browser.newContext();
     const page2 = await nonMember.newPage();
-    await page2.goto(BASE_URL);
-    await page2.getByTestId('login-teacher-id').fill(teacher2);
-    await page2.getByTestId('login-password').fill(pw2);
-    await page2.getByTestId('login-submit').click();
-    await expect(page2.getByTestId('sidebar')).toBeVisible();
+    await signIn(page2, teacher2, pw2);
+    await expect(page2.locator('#sidebar')).toBeVisible();
     await page2.getByTestId('nav-chat').click();
     await page2.getByTestId('chat-channel-departments').click();
     await expect(page2.locator(`[data-testid="department-row-${departmentId}"]`)).toHaveCount(0);
@@ -144,10 +138,7 @@ test.describe('Department Chat mobile navigation', () => {
   test('returns from a selected department to the department list', async ({ page }) => {
     test.skip(process.env.SCMS_REQUIRE_STAGING !== '1', 'Department Chat mobile E2E requires the staging/manual E2E run');
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto(BASE_URL);
-    await page.getByTestId('login-teacher-id').fill(TEACHER_ID);
-    await page.getByTestId('login-password').fill(TEACHER_PW);
-    await page.getByTestId('login-submit').click();
+    await signIn(page);
     await page.getByTestId('nav-chat').click();
     await page.getByTestId('chat-channel-departments').click();
     const row = page.locator('[data-testid^="department-row-"]').first();
