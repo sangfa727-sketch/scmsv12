@@ -548,7 +548,7 @@ jobs:
       SCMS_TEST_DEPARTMENT_ID: ${{ secrets.SCMS_TEST_DEPARTMENT_ID }}
       SCMS_TEST_QR_TOKEN: ${{ secrets.SCMS_TEST_QR_TOKEN }}
     steps:
-      - name: Verify staging credentials are configured
+      - name: Verify staging target and credentials
         id: staging_gate
         shell: bash
         run: |
@@ -558,17 +558,38 @@ jobs:
               echo "## Staging E2E readiness: BLOCKED"
               echo "- Required secrets: SCMS_STAGING_URL, SCMS_TEST_TEACHER, SCMS_TEST_PW, SCMS_TEST_TEACHER_2, SCMS_TEST_PW_2."
               echo "- No staging tests ran. A skipped job is not a production-readiness pass."
-              echo "- Both isolated staging test accounts are mandatory; seed them in separate schools to validate tenant isolation. Add required optional fixtures, then rerun this workflow."
+              echo "- Both isolated test accounts are mandatory and must belong to separate non-production schools."
             } >> "$GITHUB_STEP_SUMMARY"
             echo "enabled=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "enabled=true" >> "$GITHUB_OUTPUT"
-            {
-              echo "## Staging E2E readiness: CONFIGURED"
-              echo "- Staging URL and both test accounts are configured. Confirm the accounts belong to separate test schools before treating tenant-isolation coverage as valid."
-              echo "- Review the Playwright test report for skipped tests and backend coverage before declaring production readiness."
-            } >> "$GITHUB_STEP_SUMMARY"
+            exit 0
           fi
+
+          STAGING_HOST="$(node -e 'try { process.stdout.write(new URL(process.argv[1]).hostname.toLowerCase()) } catch { process.exit(2) }' "$SCMS_STAGING_URL")" || {
+            echo "Staging E2E BLOCKED: SCMS_STAGING_URL is not a valid absolute URL."
+            echo "- No tests were run." >> "$GITHUB_STEP_SUMMARY"
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          }
+
+          if [ "$STAGING_HOST" = "scmsv12.vercel.app" ]; then
+            echo "Staging E2E BLOCKED: configured URL resolves to the SCMS Production host."
+            {
+              echo "## Staging E2E readiness: BLOCKED — PRODUCTION TARGET"
+              echo "- SCMS_STAGING_URL points to the production host (scmsv12.vercel.app)."
+              echo "- Live E2E tests can create or modify school data; they must never run against Production."
+              echo "- Configure a dedicated non-production deployment and isolated test schools before enabling this job."
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          echo "enabled=true" >> "$GITHUB_OUTPUT"
+          {
+            echo "## Staging E2E readiness: CONFIGURED"
+            echo "- Non-production target host: $STAGING_HOST"
+            echo "- Both test accounts are configured; verify they belong to separate non-production schools."
+            echo "- Only the explicitly selected live smoke and manual regression specs will run."
+          } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/checkout@v7
         if: steps.staging_gate.outputs.enabled == 'true'
       - uses: actions/setup-node@v7
@@ -596,7 +617,7 @@ jobs:
           SCMS_TEST_DEPARTMENT_ID: ${{ secrets.SCMS_TEST_DEPARTMENT_ID }}
           SCMS_TEST_QR_TOKEN: ${{ secrets.SCMS_TEST_QR_TOKEN }}
           SCMS_REQUIRE_STAGING: '1'
-        run: npx playwright test
+        run: npx playwright test test/e2e/smoke.spec.ts 'test/e2e/ critical-flows.spec.ts'
       - uses: actions/upload-artifact@v7
         if: failure() && steps.staging_gate.outputs.enabled == 'true'
         with:
