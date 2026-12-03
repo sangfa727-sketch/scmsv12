@@ -40,7 +40,9 @@ INSERT INTO public.teachers(teacher_id,school_id,role,status,must_change_passwor
 
 INSERT INTO public.app_web_sessions(session_token,teacher_id,school_id,role,expires_at) VALUES
  ('pending-token','pending-admin','school-a','admin',now()+interval '1 day'),
+ ('pending-token-other','pending-admin','school-a','admin',now()+interval '1 day'),
  ('normal-token','normal-admin','school-a','admin',now()+interval '1 day'),
+ ('normal-token-other','normal-admin','school-a','admin',now()+interval '1 day'),
  ('stale-school-token','moved-teacher','school-a','teacher',now()+interval '1 day'),
  ('stale-role-token','role-changed','school-a','teacher',now()+interval '1 day');
 
@@ -253,6 +255,7 @@ END;
 $fixtures$;
 
 \ir ../../supabase/migrations/20261116131916_enforce_first_login_password_gate.sql
+\ir ../../supabase/migrations/20261204100000_revoke_other_web_sessions_on_password_change.sql
 
 DO $assertions$
 DECLARE
@@ -331,6 +334,10 @@ BEGIN
   IF (SELECT must_change_password FROM public.teachers WHERE teacher_id='pending-admin') IS DISTINCT FROM false THEN
     RAISE EXCEPTION 'First-time password change did not clear must_change_password';
   END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.app_web_sessions WHERE session_token='pending-token')
+     OR EXISTS (SELECT 1 FROM public.app_web_sessions WHERE session_token='pending-token-other') THEN
+    RAISE EXCEPTION 'First-time password change must preserve only the current session';
+  END IF;
   IF private.web_has_permission('pending-token','students.view') IS DISTINCT FROM true THEN
     RAISE EXCEPTION 'Password-complete session remains blocked';
   END IF;
@@ -351,6 +358,13 @@ BEGIN
   IF v_result->>'ok' IS DISTINCT FROM 'true' THEN
     RAISE EXCEPTION 'Correct old password was rejected: %',v_result;
   END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.app_web_sessions WHERE session_token='normal-token')
+     OR EXISTS (SELECT 1 FROM public.app_web_sessions WHERE session_token='normal-token-other') THEN
+    RAISE EXCEPTION 'Normal password change must preserve only the current session';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.app_web_sessions WHERE session_token='stale-school-token') THEN
+    RAISE EXCEPTION 'Password change revoked another teacher session';
+  END IF;
 
   v_definition := pg_get_functiondef('public.rpc_change_password(text,text,text)'::regprocedure);
   IF v_definition NOT ILIKE '%FOR UPDATE OF t%' THEN
@@ -358,6 +372,10 @@ BEGIN
   END IF;
   IF v_definition NOT ILIKE '%IS NOT TRUE%' THEN
     RAISE EXCEPTION 'NULL-safe old-password comparison is missing';
+  END IF;
+  IF v_definition NOT ILIKE '%DELETE FROM public.app_web_sessions%'
+     OR v_definition NOT ILIKE '%session_token <> p_session_token%' THEN
+    RAISE EXCEPTION 'Password change does not revoke other sessions while preserving the current session';
   END IF;
 END;
 $assertions$;
