@@ -367,7 +367,7 @@ BEGIN
   END IF;
 
   v_definition := pg_get_functiondef('public.rpc_change_password(text,text,text)'::regprocedure);
-  IF v_definition NOT ILIKE '%FOR UPDATE OF t%' THEN
+  IF v_definition NOT ILIKE '%FOR UPDATE OF s, t%' THEN
     RAISE EXCEPTION 'Password change does not serialize concurrent attempts';
   END IF;
   IF v_definition NOT ILIKE '%IS NOT TRUE%' THEN

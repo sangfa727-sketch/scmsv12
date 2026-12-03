@@ -25,7 +25,7 @@ BEGIN
    WHERE s.session_token = p_session_token
      AND s.expires_at > now()
    LIMIT 1
-   FOR UPDATE OF t;
+   FOR UPDATE OF s, t;
 
   IF v_sess IS NULL
      OR v_sess.status <> 'active'
