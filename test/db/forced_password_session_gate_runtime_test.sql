@@ -354,6 +354,9 @@ BEGIN
   IF (SELECT password_hash FROM public.teachers WHERE teacher_id='normal-admin') IS DISTINCT FROM v_before_hash THEN
     RAISE EXCEPTION 'Rejected NULL old-password attempt changed the stored hash';
   END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.app_web_sessions WHERE session_token='normal-token-other') THEN
+    RAISE EXCEPTION 'Rejected password change revoked another session';
+  END IF;
   v_result := public.rpc_change_password('normal-token','CorrectOldPassword','AnotherPassword123');
   IF v_result->>'ok' IS DISTINCT FROM 'true' THEN
     RAISE EXCEPTION 'Correct old password was rejected: %',v_result;
