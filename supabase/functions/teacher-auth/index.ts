@@ -142,6 +142,11 @@ function validText(value: unknown, maxLength: number): value is string {
   return typeof value === "string" && value.trim().length > 0 && value.length <= maxLength;
 }
 
+// Passwords are opaque secrets: validate length without trimming or normalizing.
+function validSecret(value: unknown, maxLength: number): value is string {
+  return typeof value === "string" && value.length > 0 && value.length <= maxLength;
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS_HEADERS });
   if (req.method !== "POST") return json({ ok: false, error: "method_not_allowed" }, 405);
@@ -185,7 +190,7 @@ Deno.serve(async (req) => {
   if (action === "teacher_login") {
     const loginName = typeof body?.p_login_name === "string" ? body.p_login_name.trim() : "";
     const password = body?.p_password;
-    if (!/^[A-Za-z0-9][A-Za-z0-9._-]{2,63}$/.test(loginName) || !validText(password, 1024)) {
+    if (!/^[A-Za-z0-9][A-Za-z0-9._-]{2,63}$/.test(loginName) || !validSecret(password, 1024)) {
       return json({ ok: false, error: "invalid_credentials", message: "Login name သို့မဟုတ် password မှားနေပါတယ်" }, 400);
     }
     rpcName = "rpc_teacher_login_by_login_name";
@@ -199,7 +204,7 @@ Deno.serve(async (req) => {
   } else if (action === "email_login") {
     const email = typeof body?.p_email === "string" ? body.p_email.trim().toLowerCase() : "";
     const password = body?.p_password;
-    if (!validText(email, 254) || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !validText(password, 1024)) {
+    if (!validText(email, 254) || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !validSecret(password, 1024)) {
       return json({ ok: false, error: "invalid_credentials", message: "Email သို့မဟုတ် password မှားနေပါတယ်" }, 400);
     }
     rpcName = "rpc_email_login";
@@ -217,7 +222,7 @@ Deno.serve(async (req) => {
     const inviteCode = typeof body?.p_invite_code === "string" ? body.p_invite_code.trim().toUpperCase() : "";
     const schoolName = typeof body?.p_new_school_name === "string" ? body.p_new_school_name.trim() : "";
     if (!validText(email, 254) || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
-        || !validText(password, 1024) || password.length < 6
+        || !validSecret(password, 1024) || password.length < 6
         || !validText(teacherName, 120)
         || Boolean(inviteCode) === Boolean(schoolName)
         || (inviteCode && inviteCode.length > 128)
