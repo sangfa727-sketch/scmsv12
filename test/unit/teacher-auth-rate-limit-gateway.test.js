@@ -14,7 +14,7 @@ test('teacher auth gateway accepts only the three intended auth actions', () => 
 
 test('auth rate limits use trusted client IP and HMAC-only identifiers', () => {
   assert.match(edge, /cf-connecting-ip/i);
-  assert.doesNotMatch(edge, /headers\\.get\\([\"']x-forwarded-for/i);
+  assert.doesNotMatch(edge, /headers\.get\([\"']x-forwarded-for/i);
   assert.match(edge, /HMAC/);
   assert.match(edge, /SUPABASE_SERVICE_ROLE_KEY/);
   assert.match(edge, /scms-auth:v1:/);
