@@ -48,6 +48,6 @@ test('normal teacher/card login keeps its existing first-time password gate', ()
 
 test('changed auth scripts use refreshed cache-busting versions', () => {
   const index = read('index.html');
-  assert.match(index, /js\/19_google_auth\.js\?v=20261116a/);
+  assert.match(index, /js\/19_google_auth\.js\?v=20261204a/);
   assert.match(index, /js\/14_app\.js\?v=20261116a/);
 });
