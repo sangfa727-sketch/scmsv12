@@ -10,6 +10,8 @@ test('teacher auth gateway accepts only the three intended auth actions', () => 
   assert.match(edge, /method_not_allowed/);
   assert.match(edge, /readBoundedJson/);
   assert.match(edge, /MAX_BODY_BYTES = 16 \* 1024/);
+  assert.match(edge, /function validSecret\([\s\S]*?value\.length > 0 && value\.length <= maxLength/);
+  assert.match(edge, /!validSecret\(password, 1024\)/);
 });
 
 test('auth rate limits use trusted client IP and HMAC-only identifiers', () => {
