@@ -255,6 +255,14 @@ Deno.serve(async (req) => {
           : "Email သို့မဟုတ် password မှားနေပါတယ်",
       }, 401, { "Cache-Control": "no-store" });
     }
+    if (action === "email_signup" && result.error === "email_in_use") {
+      // Keep the existing-account check from becoming an email enumeration oracle.
+      return json({
+        ok: false,
+        error: "signup_unavailable",
+        message: "ဒီအချက်အလက်များဖြင့် account ဖန်တီး၍မရပါ။ Account ရှိပြီးသားဖြစ်ပါက Sign in လုပ်ပါ။",
+      }, 400, { "Cache-Control": "no-store" });
+    }
     return json(result, result.ok === true ? 200 : 400, { "Cache-Control": "no-store" });
   } catch {
     return json({ ok: false, error: "auth_service_unavailable" }, 502, { "Cache-Control": "no-store" });
