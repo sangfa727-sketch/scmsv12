@@ -28,5 +28,5 @@ test('Teacher Login Name/PIN uses its dedicated rate-limited login-name gateway 
 });
 
 test('Teacher login script cache key is refreshed for deployed clients', () => {
-  assert.match(index, /js\/00_landing\.js\?v=20261120a/);
+  assert.match(index, /js\/00_landing\.js\?v=20261204a/);
 });
