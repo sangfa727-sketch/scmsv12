@@ -46,6 +46,8 @@ test('login errors are normalized to prevent account-state enumeration', () => {
   assert.match(edge, /Do not disclose whether an account exists or is inactive/);
   assert.match(edge, /error: "invalid_credentials"/);
   assert.match(edge, /Cache-Control/);
+  assert.match(edge, /signup_unavailable/);
+  assert.match(edge, /Keep the existing-account check from becoming an email enumeration oracle/);
 });
 
 test('database limiter is atomic, bounded, and inaccessible to browser roles', () => {
