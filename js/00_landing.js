@@ -43,6 +43,24 @@ async function _fetchWithTimeout(url, options = {}, timeoutMs = 10000) {
   }
 }
 
+
+// Route password-based teacher authentication through the rate-limited Edge
+// Function. Do not send the public anon key: the gateway does not need it, and
+// its CORS policy intentionally accepts only Content-Type for browser requests.
+window.callTeacherAuthGateway = async function (action, payload) {
+  const endpoint = `${SCMS_CONFIG.SUPABASE_URL}/functions/v1/teacher-auth`;
+  const resp = await _fetchWithTimeout(endpoint, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action, ...payload }),
+  }, 12000);
+  const result = await resp.json().catch(() => null);
+  if (!result || typeof result !== 'object') {
+    throw new Error(`Authentication gateway returned an invalid response (HTTP ${resp.status})`);
+  }
+  return result;
+};
+
 let _loginPollTimer = null;
 let _loginToken     = null;
 let _loginPollCount = 0;
@@ -677,21 +695,11 @@ window.doWebLogin = async function () {
   btn.textContent = t('login.signingIn');
 
   try {
-    const resp = await _fetchWithTimeout(`${SCMS_CONFIG.SUPABASE_URL}/rest/v1/rpc/rpc_teacher_login_by_login_name`, {
-      method: 'POST',
-      headers: {
-        'apikey':        SCMS_CONFIG.SUPABASE_ANON,
-        'Authorization': `Bearer ${SCMS_CONFIG.SUPABASE_ANON}`,
-        'Content-Type':  'application/json',
-      },
-      body: JSON.stringify({
-        p_login_name: identity,
-        p_password: pin,
-        p_device_ua:  navigator.userAgent.slice(0, 200),
-      }),
-    }, 10000);
-
-    const result = await resp.json();
+    const result = await window.callTeacherAuthGateway('teacher_login', {
+      p_login_name: identity,
+      p_password: pin,
+      p_device_ua: navigator.userAgent.slice(0, 200),
+    });
 
     if (!result || !result.ok) {
       const msg = (result && result.message) || t('login.failed');
