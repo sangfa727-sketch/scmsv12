@@ -360,16 +360,11 @@ window.submitEmailLogin = async function () {
   if (!email || !pw) { _setGoogleStatus(t('ga.enterEmailPw'), true); return; }
   _setGoogleStatus(t('ga.signingIn'));
   try {
-    const resp = await fetch(`${SCMS_CONFIG.SUPABASE_URL}/rest/v1/rpc/rpc_email_login`, {
-      method: 'POST',
-      headers: {
-        'apikey': SCMS_CONFIG.SUPABASE_ANON,
-        'Authorization': `Bearer ${SCMS_CONFIG.SUPABASE_ANON}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({ p_email: email, p_password: pw, p_device_ua: navigator.userAgent.slice(0, 200) }),
+    const result = await window.callTeacherAuthGateway('email_login', {
+      p_email: email,
+      p_password: pw,
+      p_device_ua: navigator.userAgent.slice(0, 200),
     });
-    const result = await resp.json();
     if (result && result.ok) { _completeLogin(result, 'email', remember); return; }
     _setGoogleStatus(result?.message || t('ga.loginFailed'), true);
   } catch (e) {
@@ -468,16 +463,7 @@ window.submitEmailSignup = async function () {
 
   _setGoogleStatus(t('ga.creatingAccount'));
   try {
-    const resp = await fetch(`${SCMS_CONFIG.SUPABASE_URL}/rest/v1/rpc/rpc_email_signup`, {
-      method: 'POST',
-      headers: {
-        'apikey': SCMS_CONFIG.SUPABASE_ANON,
-        'Authorization': `Bearer ${SCMS_CONFIG.SUPABASE_ANON}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(payload),
-    });
-    const result = await resp.json();
+    const result = await window.callTeacherAuthGateway('email_signup', payload);
     if (result && result.ok) { _completeLogin(result, 'email'); return; }
     _setGoogleStatus(result?.message || t('ga.signupFailed'), true);
   } catch (e) {
