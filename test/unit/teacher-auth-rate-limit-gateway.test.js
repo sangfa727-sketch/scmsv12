@@ -61,3 +61,21 @@ test('database limiter is atomic, bounded, and inaccessible to browser roles', (
   assert.match(migration, /REVOKE ALL ON FUNCTION public\.rpc_auth_rate_limit\(text, integer, integer\)[\s\S]*FROM PUBLIC, anon, authenticated/i);
   assert.match(migration, /GRANT EXECUTE ON FUNCTION public\.rpc_auth_rate_limit\(text, integer, integer\)[\s\S]*TO service_role/i);
 });
+
+
+const landing = fs.readFileSync('js/00_landing.js', 'utf8');
+const googleAuth = fs.readFileSync('js/19_google_auth.js', 'utf8');
+
+test('teacher login uses the rate-limited Edge Function gateway', () => {
+  assert.match(landing, /callTeacherAuthGateway\('teacher_login'/);
+  assert.doesNotMatch(landing, /\/rest\/v1\/rpc\/rpc_teacher_login_by_login_name/);
+});
+
+test('email login and signup use the shared auth gateway without browser RPC credentials', () => {
+  assert.match(googleAuth, /callTeacherAuthGateway\('email_login'/);
+  assert.match(googleAuth, /callTeacherAuthGateway\('email_signup'/);
+  assert.doesNotMatch(googleAuth, /\/rest\/v1\/rpc\/rpc_email_(?:login|signup)/);
+  assert.match(landing, /functions\/v1\/teacher-auth/);
+  assert.match(landing, /headers: \{ 'Content-Type': 'application\/json' \}/);
+  assert.doesNotMatch(landing, /callTeacherAuthGateway[\s\S]{0,500}SUPABASE_ANON/);
+});
