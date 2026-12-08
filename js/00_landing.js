@@ -614,7 +614,19 @@ window.handleTeacherCardQuery = async function () {
 
     window._teacherCardLoginContext = { challengeId: result.challenge_id };
   } catch (e) {
-    if (typeof renderLanding === 'function') renderLanding();
+    if (typeof renderLanding === 'function') {
+      renderLanding();
+      const landing = document.querySelector('#bootScreen .landing-inner');
+      if (landing) {
+        const feedback = document.createElement('p');
+        feedback.className = 'form-error';
+        feedback.setAttribute('role', 'alert');
+        feedback.style.textAlign = 'center';
+        feedback.style.marginTop = '12px';
+        feedback.textContent = t('login.connErr');
+        landing.querySelector('.landing-subtitle')?.after(feedback);
+      }
+    }
   }
   return true;
 };
