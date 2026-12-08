@@ -38,3 +38,16 @@ test('Direct Messages renders one de-duplicated, scrollable people list', () => 
   assert.ok(source.includes('smart-chat-direct-item smart-chat-directory-item'), 'use one consistent, visible row style for existing and new contacts');
   assert.ok(source.includes('smart-chat-direct-people{display:flex;flex:1 1 auto;flex-direction:column'), 'make the unified list independently scrollable');
 });
+
+
+test('desktop Staff Chat keeps a bounded conversation and independently scrollable message stream', () => {
+  const css = fs.readFileSync(path.resolve(__dirname, '../../style.css'), 'utf8');
+  const start = css.indexOf('/* Staff Chat desktop scroll containment');
+  assert.notEqual(start, -1, 'include the desktop scroll containment contract');
+  const desktop = css.slice(start);
+  assert.match(desktop, /@media\s*\(min-width:\s*761px\)/, 'scope the fixed-height behavior to desktop');
+  assert.match(desktop, /height:\s*clamp\(420px,calc\(100dvh\s*-\s*300px\),720px\)/, 'bound the conversation workspace to the viewport');
+  assert.match(desktop, /\.smart-chat-conversation \.chat-stream[\s\S]*?min-height:\s*0[\s\S]*?overflow-y:\s*auto/, 'allow messages to scroll inside the conversation');
+  assert.match(desktop, /\.smart-chat-conversation \.chat-composer[\s\S]*?flex:\s*0 0 auto/, 'keep the composer outside the scrolling message stream');
+  assert.match(desktop, /\.smart-chat-direct-shell[\s\S]*?min-height:\s*420px/, 'bound direct/group conversation workspaces too');
+});

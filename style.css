@@ -10324,3 +10324,61 @@ html.scms-chat-workspace #pages{overflow:auto}
   .smart-chat-ai-confirm-controls { width:100%; }
   .smart-chat-ai-confirm-controls button { flex:1 1 auto; }
 }
+
+
+/* Staff Chat desktop scroll containment — keep the conversation viewport fixed
+   while the message stream scrolls independently. Mobile layout is intentionally
+   left to its existing touch-specific rules above. */
+@media (min-width:761px) {
+  #page-chat .smart-chat-school-grid {
+    height:clamp(420px,calc(100dvh - 300px),720px);
+    min-height:420px;
+    grid-template-rows:minmax(0,1fr);
+    align-items:stretch;
+  }
+  #page-chat .smart-chat-school-grid > .smart-chat-conversation {
+    height:100%;
+    min-height:0;
+    max-height:100%;
+    overflow:hidden;
+  }
+  #page-chat .smart-chat-conversation .chat-stream,
+  #page-chat .smart-chat-direct-conversation .chat-stream,
+  #page-chat #gradeConversation .chat-stream,
+  #page-chat #departmentConversation .chat-stream,
+  #page-chat #chatGroupConversation .chat-stream {
+    display:block;
+    flex:1 1 0;
+    min-height:0;
+    height:auto;
+    max-height:none;
+    overflow-x:hidden;
+    overflow-y:auto;
+    overscroll-behavior-y:contain;
+    -webkit-overflow-scrolling:touch;
+    touch-action:pan-y;
+  }
+  #page-chat .smart-chat-conversation .chat-composer,
+  #page-chat .smart-chat-direct-conversation .chat-composer {
+    flex:0 0 auto;
+  }
+  #page-chat .smart-chat-direct-shell,
+  #page-chat .smart-chat-group-shell,
+  #page-chat .smart-chat-grade-shell,
+  #page-chat .smart-chat-department-shell {
+    height:clamp(420px,calc(100dvh - 300px),720px);
+    min-height:420px;
+    max-height:calc(100dvh - 220px);
+    grid-template-rows:minmax(0,1fr);
+    align-items:stretch;
+  }
+  #page-chat .smart-chat-direct-shell > .smart-chat-direct-conversation,
+  #page-chat .smart-chat-group-shell > .smart-chat-direct-conversation,
+  #page-chat .smart-chat-grade-shell > .smart-chat-direct-conversation,
+  #page-chat .smart-chat-department-shell > .smart-chat-direct-conversation {
+    height:100%;
+    min-height:0;
+    max-height:100%;
+    overflow:hidden;
+  }
+}
