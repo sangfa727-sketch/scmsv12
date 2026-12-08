@@ -302,7 +302,7 @@ test('teacher QR auth challenge contract stays one-time and school-bound', () =>
 
   assert.ok(landing.includes("p_challenge: ctx.challengeId"));
   assert.ok(!landing.includes("p_teacher_id: ctx.teacherId"));
-  assert.ok(landing.includes("window._teacherCardLoginContext = { challengeId: result.challenge_id, cardToken: token }"));
+  assert.ok(landing.includes("window._teacherCardLoginContext = { challengeId: result.challenge_id }"));
 });
 
 
