@@ -4,8 +4,9 @@ const fs = require('node:fs');
 
 const edge = fs.readFileSync('supabase/functions/teacher-auth/index.ts', 'utf8');
 const migration = fs.readFileSync('supabase/migrations/20261204130000_auth_rate_limit_foundation.sql', 'utf8');
+const cardMigration = fs.readFileSync('supabase/migrations/20261208110000_teacher_card_auth_gateway_only.sql', 'utf8');
 
-test('teacher auth gateway accepts only the three intended auth actions', () => {
+test('teacher auth gateway accepts only the explicitly supported auth actions', () => {
   assert.match(edge, /\["teacher_login", "email_login", "email_signup", "teacher_card_start", "teacher_card_login"\]/);
   assert.match(edge, /method_not_allowed/);
   assert.match(edge, /readBoundedJson/);
