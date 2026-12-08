@@ -81,7 +81,8 @@ test('teacher card start and PIN login use the shared rate-limited gateway', () 
   assert.doesNotMatch(landing, /\/rest\/v1\/rpc\/rpc_teacher_card_login_start/);
   assert.doesNotMatch(landing, /\/rest\/v1\/rpc\/rpc_teacher_web_login/);
   assert.match(edge, /MAX_TEACHER_CARD_ATTEMPTS = 5/);
-  assert.match(edge, /identityKey = `teacher-card:\$\{cardToken\}`/);
+  assert.match(edge, /identityKey = `teacher-card-start:\$\{cardToken\}`/);
+  assert.match(edge, /identityKey = `teacher-card-login:\$\{cardToken\}`/);
   assert.match(edge, /p_challenge: challenge/);
 });
 
