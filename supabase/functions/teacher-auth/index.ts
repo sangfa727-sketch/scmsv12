@@ -8,6 +8,7 @@ const MAX_IP_LOGIN_ATTEMPTS = 60;
 const MAX_IDENTITY_LOGIN_ATTEMPTS = 10;
 const MAX_IP_SIGNUP_ATTEMPTS = 10;
 const MAX_EMAIL_SIGNUP_ATTEMPTS = 3;
+const MAX_TEACHER_CARD_ATTEMPTS = 5;
 
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
@@ -165,7 +166,7 @@ Deno.serve(async (req) => {
   }
 
   const action = body?.action;
-  if (!["teacher_login", "email_login", "email_signup"].includes(action)) {
+  if (!["teacher_login", "email_login", "email_signup", "teacher_card_start", "teacher_card_login"].includes(action)) {
     return json({ ok: false, error: "invalid_action" }, 400);
   }
 
@@ -187,7 +188,33 @@ Deno.serve(async (req) => {
   let identityKey: string;
   let identityLimit: number;
 
-  if (action === "teacher_login") {
+  if (action === "teacher_card_start") {
+    const cardToken = typeof body?.p_token === "string" ? body.p_token.trim() : "";
+    if (cardToken.length < 20 || cardToken.length > 256) {
+      return json({ ok: false, error: "invalid_card" }, 400);
+    }
+    rpcName = "rpc_teacher_card_login_start";
+    payload = { p_token: cardToken };
+    identityKey = `teacher-card:${cardToken}`;
+    identityLimit = MAX_TEACHER_CARD_ATTEMPTS;
+  } else if (action === "teacher_card_login") {
+    const cardToken = typeof body?.p_card_token === "string" ? body.p_card_token.trim() : "";
+    const challenge = body?.p_challenge;
+    const password = body?.p_password;
+    if (cardToken.length < 20 || cardToken.length > 256
+        || typeof challenge !== "string" || !/^[a-f0-9]{64}$/i.test(challenge)
+        || !validSecret(password, 1024)) {
+      return json({ ok: false, error: "invalid_credentials", message: "Teacher card သို့မဟုတ် password မှားနေပါတယ်" }, 400);
+    }
+    rpcName = "rpc_teacher_web_login";
+    payload = {
+      p_challenge: challenge,
+      p_password: password,
+      p_device_ua: typeof body?.p_device_ua === "string" ? body.p_device_ua.slice(0, 200) : null,
+    };
+    identityKey = `teacher-card:${cardToken}`;
+    identityLimit = MAX_TEACHER_CARD_ATTEMPTS;
+  } else if (action === "teacher_login") {
     const loginName = typeof body?.p_login_name === "string" ? body.p_login_name.trim() : "";
     const password = body?.p_password;
     if (!/^[A-Za-z0-9][A-Za-z0-9._-]{2,63}$/.test(loginName) || !validSecret(password, 1024)) {
@@ -250,7 +277,7 @@ Deno.serve(async (req) => {
 
   try {
     const result = await callRpc(rpcName, payload);
-    if (action !== "email_signup" && result.ok !== true) {
+    if ((action === "teacher_login" || action === "email_login") && result.ok !== true) {
       // Do not disclose whether an account exists or is inactive.
       return json({
         ok: false,
