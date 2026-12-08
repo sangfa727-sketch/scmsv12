@@ -612,7 +612,7 @@ window.handleTeacherCardQuery = async function () {
     wrap.classList.add('active');
     setTimeout(() => document.getElementById('teacherCardPin')?.focus(), 50);
 
-    window._teacherCardLoginContext = { challengeId: result.challenge_id, cardToken: token };
+    window._teacherCardLoginContext = { challengeId: result.challenge_id };
   } catch (e) {
     if (typeof renderLanding === 'function') renderLanding();
   }
@@ -638,7 +638,6 @@ window.doTeacherCardLogin = async function () {
   btn.textContent = t('login.signingIn');
   try {
     const result = await window.callTeacherAuthGateway('teacher_card_login', {
-      p_card_token: ctx.cardToken,
       p_challenge: ctx.challengeId,
       p_password: pin,
       p_device_ua: navigator.userAgent.slice(0, 200),
