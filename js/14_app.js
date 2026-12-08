@@ -90,7 +90,16 @@ async function initApp() {
         typeof window.handleTeacherCardQuery === 'function') {
       const teacherCardHandled = await window.handleTeacherCardQuery();
       if (teacherCardHandled) {
-        if (bootScreen) bootScreen.style.display = 'none';
+        // Hide the boot screen only after the teacher-card PIN modal exists.
+        // On a gateway/network failure, handleTeacherCardQuery renders the
+        // landing screen inside bootScreen; hiding it here would leave the
+        // user stuck on an empty/connecting startup state.
+        if (document.getElementById('teacherCardLoginModal')) {
+          if (bootScreen) bootScreen.style.display = 'none';
+        } else if (!document.querySelector('#bootScreen .landing-shell') &&
+                   typeof window.renderLanding === 'function') {
+          window.renderLanding();
+        }
         return;
       }
     }
