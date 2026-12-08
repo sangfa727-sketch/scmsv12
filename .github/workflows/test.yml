@@ -404,6 +404,10 @@ jobs:
         env:
           PGPASSWORD: scms_non_ai_test
         run: psql -h 127.0.0.1 -U scms_non_ai_test -d scms_non_ai_test -v ON_ERROR_STOP=1 -f test/db/auth_rate_limit_runtime_test.sql
+      - name: Run teacher card auth gateway grants harness
+        env:
+          PGPASSWORD: scms_non_ai_test
+        run: psql -h 127.0.0.1 -U scms_non_ai_test -d scms_non_ai_test -v ON_ERROR_STOP=1 -f test/db/teacher_card_auth_gateway_grants_runtime_test.sql
       - name: Run non-AI tenant and student CRUD security harness
         env:
           PGPASSWORD: scms_non_ai_test
