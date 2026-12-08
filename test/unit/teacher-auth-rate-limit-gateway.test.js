@@ -6,7 +6,7 @@ const edge = fs.readFileSync('supabase/functions/teacher-auth/index.ts', 'utf8')
 const migration = fs.readFileSync('supabase/migrations/20261204130000_auth_rate_limit_foundation.sql', 'utf8');
 
 test('teacher auth gateway accepts only the three intended auth actions', () => {
-  assert.match(edge, /\["teacher_login", "email_login", "email_signup"\]/);
+  assert.match(edge, /\["teacher_login", "email_login", "email_signup", "teacher_card_start", "teacher_card_login"\]/);
   assert.match(edge, /method_not_allowed/);
   assert.match(edge, /readBoundedJson/);
   assert.match(edge, /MAX_BODY_BYTES = 16 \* 1024/);
@@ -40,6 +40,8 @@ test('rate-limit and auth RPCs are called only with the service-role credential'
   assert.match(edge, /rpc_teacher_login_by_login_name/);
   assert.match(edge, /rpc_email_login/);
   assert.match(edge, /rpc_email_signup/);
+  assert.match(edge, /rpc_teacher_card_login_start/);
+  assert.match(edge, /rpc_teacher_web_login/);
   assert.match(edge, /"apikey": SERVICE_ROLE_KEY/);
   assert.match(edge, /"Authorization": `Bearer \$\{SERVICE_ROLE_KEY\}`/);
 });
@@ -69,6 +71,17 @@ const googleAuth = fs.readFileSync('js/19_google_auth.js', 'utf8');
 test('teacher login uses the rate-limited Edge Function gateway', () => {
   assert.match(landing, /callTeacherAuthGateway\('teacher_login'/);
   assert.doesNotMatch(landing, /\/rest\/v1\/rpc\/rpc_teacher_login_by_login_name/);
+});
+
+test('teacher card start and PIN login use the shared rate-limited gateway', () => {
+  assert.match(landing, /callTeacherAuthGateway\('teacher_card_start'/);
+  assert.match(landing, /callTeacherAuthGateway\('teacher_card_login'/);
+  assert.match(landing, /cardToken: token/);
+  assert.doesNotMatch(landing, /\/rest\/v1\/rpc\/rpc_teacher_card_login_start/);
+  assert.doesNotMatch(landing, /\/rest\/v1\/rpc\/rpc_teacher_web_login/);
+  assert.match(edge, /MAX_TEACHER_CARD_ATTEMPTS = 5/);
+  assert.match(edge, /identityKey = `teacher-card:\$\{cardToken\}`/);
+  assert.match(edge, /p_challenge: challenge/);
 });
 
 test('email login and signup use the shared auth gateway without browser RPC credentials', () => {
