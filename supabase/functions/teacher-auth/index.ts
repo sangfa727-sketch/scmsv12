@@ -187,6 +187,7 @@ Deno.serve(async (req) => {
   let payload: Record<string, unknown>;
   let identityKey: string;
   let identityLimit: number;
+  let secondaryIdentityKey: string | null = null;
 
   if (action === "teacher_card_start") {
     const cardToken = typeof body?.p_token === "string" ? body.p_token.trim() : "";
@@ -214,6 +215,7 @@ Deno.serve(async (req) => {
     };
     identityKey = `teacher-card:${cardToken}`;
     identityLimit = MAX_TEACHER_CARD_ATTEMPTS;
+    secondaryIdentityKey = `teacher-card-challenge:${challenge}`;
   } else if (action === "teacher_login") {
     const loginName = typeof body?.p_login_name === "string" ? body.p_login_name.trim() : "";
     const password = body?.p_password;
@@ -274,6 +276,14 @@ Deno.serve(async (req) => {
     return json({ ok: false, error: "rate_limit_unavailable" }, 503, { "Cache-Control": "no-store" });
   }
   if (!identityLimitResult.allowed) return rateLimitedResponse(identityLimitResult);
+
+  if (secondaryIdentityKey) {
+    const challengeLimit = await applyLimit(secondaryIdentityKey, MAX_TEACHER_CARD_ATTEMPTS);
+    if (!challengeLimit) {
+      return json({ ok: false, error: "rate_limit_unavailable" }, 503, { "Cache-Control": "no-store" });
+    }
+    if (!challengeLimit.allowed) return rateLimitedResponse(challengeLimit);
+  }
 
   try {
     const result = await callRpc(rpcName, payload);
