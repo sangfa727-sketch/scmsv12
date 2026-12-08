@@ -481,7 +481,7 @@ test('teacher QR login requires a short-lived one-time challenge', () => {
   const migration = read('supabase/migrations/20261003003000_teacher_email_bound_auth.sql');
   const html = read('index.html');
 
-  assert.match(landing, /_teacherCardLoginContext = \{ challengeId: result\.challenge_id \}/);
+  assert.match(landing, /_teacherCardLoginContext = \{ challengeId: result\.challenge_id, cardToken: token \}/);
   assert.match(landing, /p_challenge: ctx\.challengeId/);
   assert.doesNotMatch(landing, /p_teacher_id: ctx\.teacherId/);
 
