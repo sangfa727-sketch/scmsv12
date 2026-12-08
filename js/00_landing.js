@@ -588,17 +588,8 @@ window.handleTeacherCardQuery = async function () {
   } catch (e) {}
 
   try {
-    const resp = await _fetchWithTimeout(`${SCMS_CONFIG.SUPABASE_URL}/rest/v1/rpc/rpc_teacher_card_login_start`, {
-      method: 'POST',
-      headers: {
-        'apikey': SCMS_CONFIG.SUPABASE_ANON,
-        'Authorization': `Bearer ${SCMS_CONFIG.SUPABASE_ANON}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({ p_token: token }),
-    }, 10000);
-    const result = await resp.json().catch(() => null);
-    if (!resp.ok || !result?.ok) throw new Error(result?.message || t('login.failed'));
+    const result = await window.callTeacherAuthGateway('teacher_card_start', { p_token: token });
+    if (!result?.ok) throw new Error(result?.message || t('login.failed'));
 
     const wrap = document.createElement('div');
     wrap.id = 'teacherCardLoginModal';
@@ -621,7 +612,7 @@ window.handleTeacherCardQuery = async function () {
     wrap.classList.add('active');
     setTimeout(() => document.getElementById('teacherCardPin')?.focus(), 50);
 
-    window._teacherCardLoginContext = { challengeId: result.challenge_id };
+    window._teacherCardLoginContext = { challengeId: result.challenge_id, cardToken: token };
   } catch (e) {
     if (typeof renderLanding === 'function') renderLanding();
   }
@@ -646,21 +637,13 @@ window.doTeacherCardLogin = async function () {
   btn.disabled = true;
   btn.textContent = t('login.signingIn');
   try {
-    const resp = await _fetchWithTimeout(`${SCMS_CONFIG.SUPABASE_URL}/rest/v1/rpc/rpc_teacher_web_login`, {
-      method: 'POST',
-      headers: {
-        'apikey': SCMS_CONFIG.SUPABASE_ANON,
-        'Authorization': `Bearer ${SCMS_CONFIG.SUPABASE_ANON}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        p_challenge: ctx.challengeId,
-        p_password: pin,
-        p_device_ua: navigator.userAgent.slice(0, 200),
-      }),
-    }, 10000);
-    const result = await resp.json().catch(() => null);
-    if (!resp.ok || !result?.ok) {
+    const result = await window.callTeacherAuthGateway('teacher_card_login', {
+      p_card_token: ctx.cardToken,
+      p_challenge: ctx.challengeId,
+      p_password: pin,
+      p_device_ua: navigator.userAgent.slice(0, 200),
+    });
+    if (!result?.ok) {
       if (errEl) { errEl.textContent = result?.message || t('login.failed'); errEl.style.display = 'block'; }
       btn.disabled = false;
       btn.textContent = t('login.btn');
