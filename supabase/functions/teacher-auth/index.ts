@@ -35,6 +35,32 @@ async function hmacSha256Hex(value: string): Promise<string> {
   return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
+async function getTeacherCardIdForChallenge(challenge: string): Promise<string | null> {
+  try {
+    const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(challenge.trim()));
+    const challengeHash = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+    const query = new URLSearchParams({
+      select: "card_id",
+      challenge_hash: `eq.${challengeHash}`,
+    });
+    const resp = await fetch(`${SUPABASE_URL}/rest/v1/teacher_card_login_challenges?${query.toString()}`, {
+      headers: {
+        "apikey": SERVICE_ROLE_KEY,
+        "Authorization": `Bearer ${SERVICE_ROLE_KEY}`,
+      },
+    });
+    if (!resp.ok) return null;
+    const rows = await resp.json().catch(() => null);
+    const cardId = Array.isArray(rows) ? rows[0]?.card_id : null;
+    return typeof cardId === "string"
+      && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(cardId)
+      ? cardId.toLowerCase()
+      : null;
+  } catch {
+    return null;
+  }
+}
+
 type RateLimitResult = { allowed: boolean; retryAfterSeconds: number };
 
 async function checkRateLimit(key: string, maxAttempts: number): Promise<RateLimitResult | null> {
@@ -199,13 +225,17 @@ Deno.serve(async (req) => {
     identityKey = `teacher-card-start:${cardToken}`;
     identityLimit = MAX_TEACHER_CARD_ATTEMPTS;
   } else if (action === "teacher_card_login") {
-    const cardToken = typeof body?.p_card_token === "string" ? body.p_card_token.trim() : "";
     const challenge = body?.p_challenge;
     const password = body?.p_password;
-    if (cardToken.length < 20 || cardToken.length > 256
-        || typeof challenge !== "string" || !/^[a-f0-9]{64}$/i.test(challenge)
+    if (typeof challenge !== "string" || !/^[a-f0-9]{64}$/i.test(challenge)
         || !validSecret(password, 1024)) {
       return json({ ok: false, error: "invalid_credentials", message: "Teacher card သို့မဟုတ် password မှားနေပါတယ်" }, 400);
+    }
+    // Resolve the card identity from the server-stored challenge. Never trust a
+    // card ID/token supplied by the browser as a per-card rate-limit key.
+    const cardId = await getTeacherCardIdForChallenge(challenge);
+    if (!cardId) {
+      return json({ ok: false, error: "invalid_credentials", message: "Teacher card သို့မဟုတ် password မှားနေပါတယ်" }, 401, { "Cache-Control": "no-store" });
     }
     rpcName = "rpc_teacher_web_login";
     payload = {
@@ -213,7 +243,7 @@ Deno.serve(async (req) => {
       p_password: password,
       p_device_ua: typeof body?.p_device_ua === "string" ? body.p_device_ua.slice(0, 200) : null,
     };
-    identityKey = `teacher-card-login:${cardToken}`;
+    identityKey = `teacher-card-login:${cardId}`;
     identityLimit = MAX_TEACHER_CARD_ATTEMPTS;
     secondaryIdentityKey = `teacher-card-challenge:${challenge}`;
   } else if (action === "teacher_login") {
