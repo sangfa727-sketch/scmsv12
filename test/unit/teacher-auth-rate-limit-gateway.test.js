@@ -77,7 +77,7 @@ test('teacher login uses the rate-limited Edge Function gateway', () => {
 test('teacher card start and PIN login use the shared rate-limited gateway', () => {
   assert.match(landing, /callTeacherAuthGateway\('teacher_card_start'/);
   assert.match(landing, /callTeacherAuthGateway\('teacher_card_login'/);
-  assert.match(landing, /cardToken: token/);
+  assert.doesNotMatch(landing, /p_card_token|cardToken: token/);
   assert.doesNotMatch(landing, /\/rest\/v1\/rpc\/rpc_teacher_card_login_start/);
   assert.doesNotMatch(landing, /\/rest\/v1\/rpc\/rpc_teacher_web_login/);
   assert.match(edge, /MAX_TEACHER_CARD_ATTEMPTS = 5/);
