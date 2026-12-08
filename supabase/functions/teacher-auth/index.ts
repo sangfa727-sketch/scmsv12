@@ -196,7 +196,7 @@ Deno.serve(async (req) => {
     }
     rpcName = "rpc_teacher_card_login_start";
     payload = { p_token: cardToken };
-    identityKey = `teacher-card:${cardToken}`;
+    identityKey = `teacher-card-start:${cardToken}`;
     identityLimit = MAX_TEACHER_CARD_ATTEMPTS;
   } else if (action === "teacher_card_login") {
     const cardToken = typeof body?.p_card_token === "string" ? body.p_card_token.trim() : "";
@@ -213,7 +213,7 @@ Deno.serve(async (req) => {
       p_password: password,
       p_device_ua: typeof body?.p_device_ua === "string" ? body.p_device_ua.slice(0, 200) : null,
     };
-    identityKey = `teacher-card:${cardToken}`;
+    identityKey = `teacher-card-login:${cardToken}`;
     identityLimit = MAX_TEACHER_CARD_ATTEMPTS;
     secondaryIdentityKey = `teacher-card-challenge:${challenge}`;
   } else if (action === "teacher_login") {
