@@ -306,6 +306,21 @@ test('teacher QR auth challenge contract stays one-time and school-bound', () =>
 });
 
 
+test('teacher QR login preserves a usable landing screen when gateway startup fails', () => {
+  const html = read('index.html');
+  const app = read('js/14_app.js');
+  const landing = read('js/00_landing.js');
+  const settings = read('js/15_settings.js');
+
+  assert.ok(html.includes('js/00_landing.js?v=20261209a'), 'teacher-card gateway frontend must invalidate the previous cached script');
+  assert.ok(settings.includes("location.pathname + '#teacher_card='"), 'teacher ID card must encode the supported hash token');
+  assert.ok(landing.includes("window.location.hash.match(/^#teacher_card=([^&]+)$/)"), 'teacher QR handler must accept the generated hash token');
+  assert.ok(landing.includes("feedback.textContent = t('login.connErr')"), 'gateway failure must provide visible retry guidance');
+  assert.ok(app.includes("document.getElementById('teacherCardLoginModal')"), 'boot must wait for the PIN modal before hiding the boot screen');
+  assert.ok(app.includes("#bootScreen .landing-shell"), 'boot must preserve the landing fallback after QR gateway failure');
+});
+
+
 test('daily report RPCs enforce session school isolation and class permissions', () => {
   const migration = read('supabase/migrations/20261003110000_daily_report_secure_rpc.sql');
   for (const fn of ['rpc_save_daily_report','rpc_update_daily_report','rpc_delete_daily_report']) {
