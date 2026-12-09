@@ -276,7 +276,7 @@ BEGIN
   IF read_result->>'error' IS DISTINCT FROM 'message_not_found' THEN
     RAISE EXCEPTION 'cross-school message read was not rejected: %', read_result;
   END IF;
-  DELETE FROM public.parent_sessions WHERE session_token = second_school_session;
+  DELETE FROM public.parent_sessions AS ps WHERE ps.session_token = second_school_session;
   DELETE FROM public.students WHERE student_id = 'student-2';
   DELETE FROM public.schools WHERE school_id = 'school-2';
   leave_result := public.rpc_parent_submit_leave_request(session_token, current_date, current_date, 'Family appointment');
