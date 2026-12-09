@@ -18,20 +18,10 @@ REVOKE ALL ON TABLE public.parent_message_reads FROM PUBLIC, anon, authenticated
 GRANT ALL ON TABLE public.parent_message_reads TO service_role;
 
 CREATE INDEX IF NOT EXISTS idx_parent_comms_parent_student_created
-  ON public.parent_comms (
-    school_id,
-    student_id,
-    (COALESCE(created_at, "timestamp", date::timestamptz)) DESC,
-    id DESC
-  );
+  ON public.parent_comms (school_id, student_id, date DESC, created_at DESC, id DESC);
 
 CREATE INDEX IF NOT EXISTS idx_parent_comms_parent_class_created
-  ON public.parent_comms (
-    school_id,
-    class,
-    (COALESCE(created_at, "timestamp", date::timestamptz)) DESC,
-    id DESC
-  )
+  ON public.parent_comms (school_id, class, date DESC, created_at DESC, id DESC)
   WHERE student_id IS NULL;
 
 CREATE OR REPLACE FUNCTION public.rpc_parent_get_messages(
