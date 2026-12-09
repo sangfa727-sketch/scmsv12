@@ -33,7 +33,8 @@ test('Teacher login script cache key is refreshed for deployed clients', () => {
 
 
 test('Teacher QR credential dialog blocks dashboard and uses centered responsive layout', () => {
-  assert.match(landing, /closeTeacherCardLoginModal\(\);/);
+  assert.match(landing, /closeTeacherCardLoginModal\(\{ authenticated: true \}\)/);
+  assert.match(landing, /canceled QR challenge is still unauthenticated/);
   assert.match(landing, /teacher-auth-overlay/);
   assert.match(landing, /teacher-auth-pending/);
   assert.match(landing, /scrollIntoView\(\{ block: 'center'/);
