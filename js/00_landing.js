@@ -513,12 +513,17 @@ window.clearSavedSession = function () {
 
 const _WEB_SESSION_KEY = 'scms_web_session';
 
+function _setTeacherAuthPending(active) {
+  document.body?.classList.toggle('teacher-auth-pending', !!active);
+}
+
 window.openWebLoginModal = function () {
   const wrap = document.createElement('div');
   wrap.id = 'webLoginModal';
-  wrap.className = 'modal-overlay';
+  wrap.className = 'modal-overlay teacher-auth-overlay';
+  _setTeacherAuthPending(true);
   wrap.innerHTML = `
-    <div class="modal-sheet" onclick="event.stopPropagation()" style="max-width:380px">
+    <div class="modal-sheet teacher-auth-sheet" onclick="event.stopPropagation()">
       <div class="modal-handle"></div>
       <h3 class="modal-title">${t('login.title')}</h3>
       <p class="modal-subtitle">${t('login.sub')}</p>
@@ -543,11 +548,18 @@ window.openWebLoginModal = function () {
   wrap.onclick = closeWebLoginModal;
   document.body.appendChild(wrap);
   wrap.classList.add('active');
-  setTimeout(() => document.getElementById('webLoginIdentity')?.focus(), 50);
+  setTimeout(() => {
+    const input = document.getElementById('webLoginIdentity');
+    input?.focus();
+    input?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  }, 120);
 };
 
 window.closeWebLoginModal = function () {
   document.getElementById('webLoginModal')?.remove();
+  if (!document.getElementById('teacherCardLoginModal') && !document.getElementById('changePwModal')) {
+    _setTeacherAuthPending(false);
+  }
 };
 
 window.completeWebLogin = function (result) {
@@ -563,9 +575,13 @@ window.completeWebLogin = function (result) {
   };
   try { localStorage.setItem(_WEB_SESSION_KEY, JSON.stringify(webSession)); } catch (e) {}
   closeWebLoginModal();
+  // QR login uses a separate modal; close it before bootstrapping the dashboard.
+  if (typeof window.closeTeacherCardLoginModal === 'function') window.closeTeacherCardLoginModal({ authenticated: true });
   if (result.must_change_password) {
+    _setTeacherAuthPending(true);
     openChangePasswordModal({ first_time: true });
   } else if (typeof window.bootAfterLogin === 'function') {
+    _setTeacherAuthPending(false);
     window.bootAfterLogin({ webSession });
   } else {
     window.location.reload();
@@ -581,6 +597,7 @@ window.handleTeacherCardQuery = async function () {
     try { token = decodeURIComponent(hashMatch[1]); } catch (e) { token = null; }
   }
   if (!token) return false;
+  _setTeacherAuthPending(true);
 
   try {
     const cleanUrl = url.pathname + (url.hash.startsWith('#teacher_card=') ? '' : url.hash);
@@ -593,9 +610,9 @@ window.handleTeacherCardQuery = async function () {
 
     const wrap = document.createElement('div');
     wrap.id = 'teacherCardLoginModal';
-    wrap.className = 'modal-overlay';
+    wrap.className = 'modal-overlay teacher-auth-overlay';
     wrap.innerHTML = `
-      <div class="modal-sheet" onclick="event.stopPropagation()" style="max-width:380px">
+      <div class="modal-sheet teacher-auth-sheet" onclick="event.stopPropagation()">
         <div class="modal-handle"></div>
         <h3 class="modal-title">🪪 ${t('tm.idCard')}</h3>
         <p class="modal-subtitle">${esc(t('tm.cardScan'))}</p>
@@ -610,10 +627,15 @@ window.handleTeacherCardQuery = async function () {
     wrap.onclick = closeTeacherCardLoginModal;
     document.body.appendChild(wrap);
     wrap.classList.add('active');
-    setTimeout(() => document.getElementById('teacherCardPin')?.focus(), 50);
+    setTimeout(() => {
+      const input = document.getElementById('teacherCardPin');
+      input?.focus();
+      input?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    }, 120);
 
     window._teacherCardLoginContext = { challengeId: result.challenge_id };
   } catch (e) {
+    _setTeacherAuthPending(false);
     if (typeof renderLanding === 'function') {
       renderLanding();
       const landing = document.querySelector('#bootScreen .landing-inner');
@@ -631,9 +653,29 @@ window.handleTeacherCardQuery = async function () {
   return true;
 };
 
-window.closeTeacherCardLoginModal = function () {
+window.closeTeacherCardLoginModal = function (options = {}) {
+  const hadModal = !!document.getElementById('teacherCardLoginModal');
   document.getElementById('teacherCardLoginModal')?.remove();
   window._teacherCardLoginContext = null;
+
+  if (options.authenticated) {
+    if (!document.getElementById('webLoginModal') && !document.getElementById('changePwModal')) {
+      _setTeacherAuthPending(false);
+    }
+    return;
+  }
+
+  // A canceled QR challenge is still unauthenticated. Restore the landing
+  // screen and keep the app shell gated instead of exposing the dashboard.
+  if (hadModal && !document.getElementById('webLoginModal') && !document.getElementById('changePwModal')) {
+    _setTeacherAuthPending(true);
+    if (typeof window.renderLanding === 'function') window.renderLanding();
+    return;
+  }
+
+  if (!document.getElementById('webLoginModal') && !document.getElementById('changePwModal')) {
+    _setTeacherAuthPending(false);
+  }
 };
 
 window.doTeacherCardLogin = async function () {
@@ -905,6 +947,7 @@ window.doChangePassword = async function (firstTime) {
 
     closeChangePasswordModal();
     if (firstTime) {
+      _setTeacherAuthPending(false);
       if (typeof window.bootAfterLogin === 'function') {
         window.bootAfterLogin({ webSession: updated });
       } else {

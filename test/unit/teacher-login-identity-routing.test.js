@@ -28,5 +28,21 @@ test('Teacher Login Name/PIN uses its dedicated rate-limited login-name gateway 
 });
 
 test('Teacher login script cache key is refreshed for deployed clients', () => {
-  assert.match(index, /js\/00_landing\.js\?v=20261209a/);
+  assert.match(index, /js\/00_landing\.js\?v=20261210a/);
+});
+
+
+test('Teacher QR credential dialog blocks dashboard and uses centered responsive layout', () => {
+  assert.match(landing, /closeTeacherCardLoginModal\(\{ authenticated: true \}\)/);
+  assert.match(landing, /canceled QR challenge is still unauthenticated/);
+  assert.match(landing, /teacher-auth-overlay/);
+  assert.match(landing, /teacher-auth-pending/);
+  assert.match(landing, /scrollIntoView\(\{ block: 'center'/);
+  const css = fs.readFileSync('style.css', 'utf8');
+  assert.match(css, /body\.teacher-auth-pending #pages/);
+  assert.match(css, /body > \.modal-overlay\.teacher-auth-overlay/);
+  assert.match(css, /align-items: center !important/);
+  assert.match(css, /max-height: min\(82dvh, 560px\)/);
+  assert.match(index, /style\.css\?v=20261209b/);
+  assert.match(index, /js\/00_landing\.js\?v=20261210a/);
 });

@@ -312,7 +312,7 @@ test('teacher QR login preserves a usable landing screen when gateway startup fa
   const landing = read('js/00_landing.js');
   const settings = read('js/15_settings.js');
 
-  assert.ok(html.includes('js/00_landing.js?v=20261209a'), 'teacher-card gateway frontend must invalidate the previous cached script');
+  assert.ok(html.includes('js/00_landing.js?v=20261210a'), 'teacher-card gateway frontend must invalidate the previous cached script');
   assert.ok(settings.includes("location.pathname + '#teacher_card='"), 'teacher ID card must encode the supported hash token');
   assert.ok(landing.includes("window.location.hash.match(/^#teacher_card=([^&]+)$/)"), 'teacher QR handler must accept the generated hash token');
   assert.ok(landing.includes("feedback.textContent = t('login.connErr')"), 'gateway failure must provide visible retry guidance');
@@ -770,7 +770,7 @@ test('official message recipient modes keep independent verified previews', () =
   assert.match(style, /flex:0 0 144px;min-width:144px/);
   assert.match(chat, /smart-chat-send-ready/);
   assert.match(chat, /adminMsgSendHint/);
-  assert.match(html, /style\.css\?v=20261029a/);
+  assert.match(html, /style\.css\?v=20261209b/);
   assert.match(html, /js\/16_chat\.js\?v=20261028a/);
 });
 
@@ -845,7 +845,7 @@ test('AI Chat messages use readable theme-aware colors on desktop and mobile', (
   assert.ok(!userMessage.includes('color:#fff'), 'user message must not force white text on a pale dark-mode accent');
   assert.ok(assistantMessage.includes('background:var(--bg2)') && assistantMessage.includes('color:var(--text)'), 'assistant message must use theme-aware surface and text tokens');
   assert.ok(style.includes('@media(max-width:760px) {\n  .smart-chat-ai-results'), 'mobile AI transcript needs a mobile-specific readable viewport');
-  assert.match(html, /style\.css\?v=20261029a/, 'AI contrast fix must bust the cached stylesheet');
+  assert.match(html, /style\.css\?v=20261209b/, 'AI contrast fix must bust the cached stylesheet');
 });
 
 test('mobile AI conversation stays full width after leaving fullscreen chat', () => {
