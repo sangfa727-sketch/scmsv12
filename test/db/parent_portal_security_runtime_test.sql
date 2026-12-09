@@ -233,7 +233,7 @@ BEGIN
   END IF;
 
   -- Reopening the same message must not change its original read timestamp/count.
-  read_result := public.rpc_parent_mark_message_read(session_token, message_id);
+  read_result := public.rpc_parent_mark_message_read(session_token, v_message_id);
   IF COALESCE((read_result->>'ok')::boolean, false) IS NOT TRUE
      OR (read_result->>'unread_count')::integer <> 60
      OR (SELECT count(*) FROM public.parent_message_reads
@@ -244,7 +244,7 @@ BEGIN
 
   messages_result := public.rpc_parent_get_messages(session_token, 10, NULL, NULL);
   IF (messages_result->>'unread_count')::integer <> 60
-     OR (SELECT (entry->>'is_read')::boolean
+     OR (SELECT (entry.value->>'is_read')::boolean
            FROM jsonb_array_elements(messages_result->'rows') AS entry(value)
           WHERE (entry.value->>'id')::bigint = v_message_id) IS DISTINCT FROM true THEN
     RAISE EXCEPTION 'message read state was not returned in history: %', messages_result;
