@@ -279,6 +279,13 @@ BEGIN
   DELETE FROM public.parent_sessions AS ps WHERE ps.session_token = second_school_session;
   DELETE FROM public.students WHERE student_id = 'student-2';
   DELETE FROM public.schools WHERE school_id = 'school-2';
+  -- A changed guardian email invalidates sessions issued to the old email.
+  UPDATE public.students SET parent_email = 'changed@example.com' WHERE student_id = 'student-1';
+  messages_result := public.rpc_parent_get_messages(session_token, 10, NULL, NULL);
+  IF messages_result->>'error' IS DISTINCT FROM 'invalid_session' THEN
+    RAISE EXCEPTION 'parent message session remained valid after guardian email changed: %', messages_result;
+  END IF;
+  UPDATE public.students SET parent_email = 'parent@example.com' WHERE student_id = 'student-1';
   leave_result := public.rpc_parent_submit_leave_request(session_token, current_date, current_date, 'Family appointment');
   IF COALESCE((leave_result->>'ok')::boolean, false) IS NOT TRUE
      OR NOT (leave_result->'request' ? 'id')
