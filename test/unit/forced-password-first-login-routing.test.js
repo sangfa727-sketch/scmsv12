@@ -42,7 +42,7 @@ test('normal teacher/card login keeps its existing first-time password gate', ()
   const end = source.indexOf('\nwindow.handleTeacherCardQuery', start);
   assert.notEqual(start, -1);
   const body = source.slice(start, end);
-  assert.match(body, /if \(result\.must_change_password\)\s*\{\s*openChangePasswordModal\(\{ first_time: true \}\);/);
+  assert.match(body, /if \(result\.must_change_password\)\s*\{\s*_setTeacherAuthPending\(true\);\s*openChangePasswordModal\(\{ first_time: true \}\);/);
   assert.ok(body.indexOf('openChangePasswordModal({ first_time: true })') < body.indexOf('window.bootAfterLogin'));
 });
 
