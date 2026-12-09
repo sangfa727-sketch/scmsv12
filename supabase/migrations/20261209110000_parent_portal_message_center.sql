@@ -55,6 +55,7 @@ BEGIN
       ON st.student_id = ps.student_id
      AND st.school_id = ps.school_id
      AND st.status = 'Active'
+     AND lower(btrim(st.parent_email)) = lower(btrim(ps.parent_email))
     JOIN public.schools sc
       ON sc.school_id = ps.school_id
      AND sc.status = 'active'
@@ -180,6 +181,7 @@ BEGIN
       ON st.student_id = ps.student_id
      AND st.school_id = ps.school_id
      AND st.status = 'Active'
+     AND lower(btrim(st.parent_email)) = lower(btrim(ps.parent_email))
     JOIN public.schools sc
       ON sc.school_id = ps.school_id
      AND sc.status = 'active'
