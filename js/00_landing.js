@@ -576,7 +576,7 @@ window.completeWebLogin = function (result) {
   try { localStorage.setItem(_WEB_SESSION_KEY, JSON.stringify(webSession)); } catch (e) {}
   closeWebLoginModal();
   // QR login uses a separate modal; close it before bootstrapping the dashboard.
-  if (typeof window.closeTeacherCardLoginModal === 'function') window.closeTeacherCardLoginModal();
+  if (typeof window.closeTeacherCardLoginModal === 'function') window.closeTeacherCardLoginModal({ authenticated: true });
   if (result.must_change_password) {
     _setTeacherAuthPending(true);
     openChangePasswordModal({ first_time: true });
@@ -653,9 +653,26 @@ window.handleTeacherCardQuery = async function () {
   return true;
 };
 
-window.closeTeacherCardLoginModal = function () {
+window.closeTeacherCardLoginModal = function (options = {}) {
+  const hadModal = !!document.getElementById('teacherCardLoginModal');
   document.getElementById('teacherCardLoginModal')?.remove();
   window._teacherCardLoginContext = null;
+
+  if (options.authenticated) {
+    if (!document.getElementById('webLoginModal') && !document.getElementById('changePwModal')) {
+      _setTeacherAuthPending(false);
+    }
+    return;
+  }
+
+  // A canceled QR challenge is still unauthenticated. Restore the landing
+  // screen and keep the app shell gated instead of exposing the dashboard.
+  if (hadModal && !document.getElementById('webLoginModal') && !document.getElementById('changePwModal')) {
+    _setTeacherAuthPending(true);
+    if (typeof window.renderLanding === 'function') window.renderLanding();
+    return;
+  }
+
   if (!document.getElementById('webLoginModal') && !document.getElementById('changePwModal')) {
     _setTeacherAuthPending(false);
   }
