@@ -28,7 +28,7 @@ test('Parent message history is paginated, escaped, and marks a message read onl
   assert.match(html, /p_limit: 50/);
   assert.match(html, /p_before_created_at: last\?\.created_at/);
   assert.match(html, /rpc_parent_mark_message_read/);
-  assert.match(html, /p_message_id: String\\(row\\.id\\)/);
+  assert.match(html, /p_message_id: String\(row\.id\)/);
   assert.match(html, /esc\(selected\.message_preview/);
   assert.match(html, /event\.key === 'Escape'/);
   assert.match(html, /data-action="load-more"/);
