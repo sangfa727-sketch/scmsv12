@@ -91,6 +91,32 @@ html[lang="zh-CN"],html[lang="zh-CN"] body{font-family:'Noto Sans SC','Inter Tig
   .empty { text-align: center; color: var(--muted); font-size: 13.5px; padding: 20px 0; }
   .signout { text-align: center; margin-top: 18px; }
   .signout .btn { width: auto; min-width: 180px; margin-top: 0; }
+
+  .message-center-trigger { width:100%; display:flex; align-items:center; justify-content:space-between; gap:12px; border:0; padding:0; background:transparent; color:inherit; font:inherit; text-align:left; cursor:pointer; }
+  .message-center-trigger:focus-visible, .parent-message-item:focus-visible, .parent-message-action:focus-visible { outline:3px solid var(--blue); outline-offset:3px; border-radius:10px; }
+  .message-center-title { font-weight:800; font-size:15px; }
+  .message-center-sub { display:block; color:var(--muted); font-size:12px; margin-top:3px; }
+  .message-unread-badge { flex:0 0 auto; min-width:26px; padding:4px 8px; border-radius:999px; background:var(--red); color:#fff; font-size:12px; font-weight:800; text-align:center; }
+  .message-unread-badge[hidden] { display:none; }
+  .parent-message-overlay { position:fixed; inset:0; z-index:10000; display:flex; align-items:center; justify-content:center; padding:16px; background:rgba(15,18,22,.58); }
+  .parent-message-dialog { width:min(560px,100%); max-height:min(82dvh,760px); overflow:auto; overscroll-behavior:contain; background:var(--surface); color:var(--text); border-radius:18px; box-shadow:0 18px 60px rgba(0,0,0,.24); padding:18px; }
+  .parent-message-header { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:14px; }
+  .parent-message-header h2 { font:700 19px 'Fraunces',serif; margin:0; }
+  .parent-message-action { border:0; background:var(--bg2); color:var(--text); border-radius:999px; min-height:40px; min-width:40px; padding:8px 13px; font:600 13px 'Inter Tight',sans-serif; cursor:pointer; }
+  .parent-message-list { display:grid; gap:8px; }
+  .parent-message-item { display:flex; align-items:flex-start; gap:11px; width:100%; padding:13px; border:1px solid var(--border); border-radius:12px; background:var(--surface); color:var(--text); text-align:left; font:inherit; cursor:pointer; }
+  .parent-message-item.unread { background:rgba(8,145,178,.055); border-color:rgba(8,145,178,.28); }
+  .parent-message-dot { flex:0 0 9px; width:9px; height:9px; border-radius:50%; margin-top:6px; background:transparent; }
+  .parent-message-item.unread .parent-message-dot { background:var(--blue); }
+  .parent-message-item-copy { min-width:0; flex:1; }
+  .parent-message-item-copy strong { display:block; font-size:14px; }
+  .parent-message-item-copy small { display:block; color:var(--muted); margin:3px 0 5px; font-size:11px; }
+  .parent-message-item-copy span { display:block; color:var(--text2); font-size:13px; overflow-wrap:anywhere; }
+  .parent-message-body { white-space:pre-wrap; overflow-wrap:anywhere; padding:15px; border-radius:12px; background:var(--bg2); line-height:1.55; font-size:14px; }
+  .parent-message-load-more { width:100%; margin-top:12px; }
+  .parent-message-error { color:var(--red); font-size:12px; margin-top:10px; }
+  @media(max-width:520px) { .parent-message-overlay { padding:10px; } .parent-message-dialog { max-height:88dvh; padding:15px; border-radius:16px; } }
+
 </style>
 </head>
 <body>
@@ -101,7 +127,7 @@ html[lang="zh-CN"],html[lang="zh-CN"] body{font-family:'Noto Sans SC','Inter Tig
 
 <script>
 const PARENT_LANG=(new URLSearchParams(location.search).get('lang')==='zh'||(navigator.language||'').toLowerCase().startsWith('zh'))?'zh':'en';
-const PT={en:{title:'Parent Portal',qr:"This page opens from the QR code on your child's Student ID Card.",ask:"Ask the school office if you don't have one yet.",invalid:"This QR code isn't valid, or the student isn't active yet.",network:"Couldn't reach the server. Check your connection and try again.",contact:"Please contact the school office if this continues.",retry:"Try again",technical:"Technical detail",googleLoad:"Google Sign-In failed to load. Check your connection and reload.",signing:"Signing in…",mismatch:"That Google account doesn't match the parent email the school has on file for {name}. Please sign in with the correct Gmail, or ask the school office to update it.",signinFailed:"Sign-in failed. Please try again.",view:"Sign in with the Google account you gave the school ({name}'s parent email) to view attendance, grades and billing.",updates:"School updates",events:"Events & notices",communication:"Communication",messages:"Messages from school",academic:"Academic",exams:"Upcoming Exams",schedule:"Class schedule",weekly:"Weekly timetable",attendance:"Attendance",grades:"Grades",billing:"Billing",leave:"Leave",present:"Present",late:"Late",absent:"Absent",noAttendance:"No attendance records yet.",noGrades:"No grades recorded yet.",due:"Due",total:"Total",paid:"Paid",balance:"Balance due",noInvoices:"No invoices yet.",reason:"Reason for leave",placeholder:"e.g. Family trip, medical appointment…",from:"From",to:"To",submit:"Submit Request",noLeave:"No leave requests yet.",signout:"Sign out of this device",signingOut:"Signing out…",signoutFailed:"Signed out on this device, but the server could not revoke the session. If you suspect this token is exposed, contact the school office.",chooseDates:"Please choose both dates.",dateOrder:"End date must be on or after the start date.",submitted:"Request submitted.",submitFailed:"Could not submit ({err}). Please try again.",general:"General",invoice:"Invoice #"},zh:{title:"家长门户",qr:"此页面需要通过孩子学生证上的二维码打开。",ask:"如果您还没有二维码，请联系学校办公室。",invalid:"此二维码无效，或学生尚未激活。",network:"无法连接服务器，请检查网络连接后重试。",contact:"如果问题仍然存在，请联系学校办公室。",retry:"重试",technical:"技术详情",googleLoad:"Google 登录加载失败。请检查网络连接并重新加载。",signing:"正在登录…",mismatch:"此 Google 账号与学校登记的 {name} 家长邮箱不匹配。请使用正确的 Gmail 登录，或联系学校办公室更新邮箱。",signinFailed:"登录失败，请重试。",view:"请使用您提供给学校的 Google 账号（{name} 的家长邮箱）登录，以查看考勤、成绩和账单。",updates:"学校动态",events:"活动与通知",communication:"沟通",messages:"学校消息",academic:"学业",exams:"即将进行的考试",schedule:"课程安排",weekly:"每周课表",attendance:"考勤",grades:"成绩",billing:"账单",leave:"请假",present:"出勤",late:"迟到",absent:"缺勤",noAttendance:"暂无考勤记录。",noGrades:"暂无成绩记录。",due:"到期日",total:"总计",paid:"已付款",balance:"待付余额",noInvoices:"暂无账单。",reason:"请假原因",placeholder:"例如：家庭旅行、就医……",from:"开始日期",to:"结束日期",submit:"提交申请",noLeave:"暂无请假申请。",signout:"退出此设备",signingOut:"正在退出…",signoutFailed:"此设备已退出，但服务器未能撤销会话。如怀疑令牌泄露，请联系学校办公室。",chooseDates:"请选择开始和结束日期。",dateOrder:"结束日期必须不早于开始日期。",submitted:"申请已提交。",submitFailed:"提交失败（{err}），请重试。",general:"一般",invoice:"账单编号 #"}};
+const PT={en:{title:'Parent Portal',qr:"This page opens from the QR code on your child's Student ID Card.",ask:"Ask the school office if you don't have one yet.",invalid:"This QR code isn't valid, or the student isn't active yet.",network:"Couldn't reach the server. Check your connection and try again.",contact:"Please contact the school office if this continues.",retry:"Try again",technical:"Technical detail",googleLoad:"Google Sign-In failed to load. Check your connection and reload.",signing:"Signing in…",mismatch:"That Google account doesn't match the parent email the school has on file for {name}. Please sign in with the correct Gmail, or ask the school office to update it.",signinFailed:"Sign-in failed. Please try again.",view:"Sign in with the Google account you gave the school ({name}'s parent email) to view attendance, grades and billing.",updates:"School updates",events:"Events & notices",communication:"Communication",messages:"Messages from school",academic:"Academic",exams:"Upcoming Exams",schedule:"Class schedule",weekly:"Weekly timetable",attendance:"Attendance",grades:"Grades",billing:"Billing",leave:"Leave",present:"Present",late:"Late",absent:"Absent",noAttendance:"No attendance records yet.",noGrades:"No grades recorded yet.",due:"Due",total:"Total",paid:"Paid",balance:"Balance due",noInvoices:"No invoices yet.",reason:"Reason for leave",placeholder:"e.g. Family trip, medical appointment…",from:"From",to:"To",submit:"Submit Request",noLeave:"No leave requests yet.",signout:"Sign out of this device",signingOut:"Signing out…",signoutFailed:"Signed out on this device, but the server could not revoke the session. If you suspect this token is exposed, contact the school office.",chooseDates:"Please choose both dates.",dateOrder:"End date must be on or after the start date.",submitted:"Request submitted.",submitFailed:"Could not submit ({err}). Please try again.",general:"General",invoice:"Invoice #",viewMessages:"Open message center",unreadMessages:"unread",allCaughtUp:"You are all caught up",messageHistory:"Message history",loadingMessages:"Loading messages…",noMessages:"No school messages yet.",loadMessagesFailed:"Could not load messages. Please try again.",loadOlder:"Load older messages",backToMessages:"Back to messages",messageReadFailed:"Message opened, but read status could not be saved.",close:"Close"},zh:{title:"家长门户",qr:"此页面需要通过孩子学生证上的二维码打开。",ask:"如果您还没有二维码，请联系学校办公室。",invalid:"此二维码无效，或学生尚未激活。",network:"无法连接服务器，请检查网络连接后重试。",contact:"如果问题仍然存在，请联系学校办公室。",retry:"重试",technical:"技术详情",googleLoad:"Google 登录加载失败。请检查网络连接并重新加载。",signing:"正在登录…",mismatch:"此 Google 账号与学校登记的 {name} 家长邮箱不匹配。请使用正确的 Gmail 登录，或联系学校办公室更新邮箱。",signinFailed:"登录失败，请重试。",view:"请使用您提供给学校的 Google 账号（{name} 的家长邮箱）登录，以查看考勤、成绩和账单。",updates:"学校动态",events:"活动与通知",communication:"沟通",messages:"学校消息",academic:"学业",exams:"即将进行的考试",schedule:"课程安排",weekly:"每周课表",attendance:"考勤",grades:"成绩",billing:"账单",leave:"请假",present:"出勤",late:"迟到",absent:"缺勤",noAttendance:"暂无考勤记录。",noGrades:"暂无成绩记录。",due:"到期日",total:"总计",paid:"已付款",balance:"待付余额",noInvoices:"暂无账单。",reason:"请假原因",placeholder:"例如：家庭旅行、就医……",from:"开始日期",to:"结束日期",submit:"提交申请",noLeave:"暂无请假申请。",signout:"退出此设备",signingOut:"正在退出…",signoutFailed:"此设备已退出，但服务器未能撤销会话。如怀疑令牌泄露，请联系学校办公室。",chooseDates:"请选择开始和结束日期。",dateOrder:"结束日期必须不早于开始日期。",submitted:"申请已提交。",submitFailed:"提交失败（{err}），请重试。",general:"一般",invoice:"账单编号 #",viewMessages:"打开消息中心",unreadMessages:"条未读",allCaughtUp:"暂无未读消息",messageHistory:"消息历史",loadingMessages:"正在加载消息…",noMessages:"暂无学校消息。",loadMessagesFailed:"无法加载消息，请重试。",loadOlder:"加载更早消息",backToMessages:"返回消息列表",messageReadFailed:"消息已打开，但未能保存已读状态。",close:"关闭"}};
 const pt=k=>PT[PARENT_LANG][k]||PT.en[k]||k;const pte=(k,v={})=>Object.keys(v).reduce((x,n)=>x.replaceAll('{'+n+'}',String(v[n])),pt(k));document.documentElement.lang=PARENT_LANG==='zh'?'zh-CN':'en';</script>
 <script>
 'use strict';
@@ -121,6 +147,15 @@ if (qrtoken) {
   } catch (_) {}
 }
 const appEl = document.getElementById('app');
+let parentMessageSessionToken = null;
+let parentMessageRows = [];
+let parentMessageUnreadCount = 0;
+let parentMessageHasMore = false;
+let parentMessageActiveId = null;
+let parentMessageModal = null;
+let parentMessageTrigger = null;
+let parentMessageLoadError = '';
+
 
 function esc(s) {
   return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -242,11 +277,134 @@ async function showLogin() {
   window.google.accounts.id.renderButton(document.getElementById('gBtn'), { theme: 'filled_black', size: 'large', shape: 'pill', width: 280 });
 }
 
+function updateParentMessageBadge() {
+  const badge = document.getElementById('parentUnreadBadge');
+  const subtitle = document.getElementById('parentMessageSubtitle');
+  if (badge) { badge.textContent = String(parentMessageUnreadCount); badge.hidden = parentMessageUnreadCount <= 0; badge.setAttribute('aria-label', parentMessageUnreadCount + ' ' + pt('unreadMessages')); }
+  if (subtitle) subtitle.textContent = parentMessageUnreadCount > 0 ? parentMessageUnreadCount + ' ' + pt('unreadMessages') : pt('allCaughtUp');
+}
+
+async function refreshParentMessageSummary(sessionToken = parentMessageSessionToken) {
+  if (!sessionToken) return null;
+  try {
+    const result = await rpc('rpc_parent_get_messages', { p_session_token: sessionToken, p_limit: 1, p_before_created_at: null, p_before_id: null });
+    if (!result?.ok) throw new Error(result?.error || 'message_summary_failed');
+    parentMessageUnreadCount = Math.max(0, Number(result.unread_count) || 0);
+    updateParentMessageBadge();
+    return parentMessageUnreadCount;
+  } catch (error) { console.warn('[parent] message summary failed:', error); const subtitle = document.getElementById('parentMessageSubtitle'); if (subtitle) subtitle.textContent = pt('loadMessagesFailed'); return null; }
+}
+
+function renderParentMessageModal() {
+  const content = parentMessageModal?.querySelector('#parentMessageContent');
+  if (!content) return;
+  if (parentMessageActiveId !== null) {
+    const selected = parentMessageRows.find(row => String(row.id) === String(parentMessageActiveId));
+    if (!selected) { parentMessageActiveId = null; renderParentMessageModal(); return; }
+    content.innerHTML = '<button type="button" class="parent-message-action" data-action="back">' + esc(pt('backToMessages')) + '</button>' +
+      '<div style="margin:16px 0 10px"><strong>' + esc(selected.type || pt('general')) + '</strong><div class="schedule-day">' + esc(fmtDate(selected.date)) + '</div></div>' +
+      '<div class="parent-message-body">' + esc(selected.message_preview || '') + '</div>' +
+      (parentMessageLoadError ? '<div class="parent-message-error">' + esc(parentMessageLoadError) + '</div>' : '');
+    return;
+  }
+  const rows = parentMessageRows.map(row => '<button type="button" class="parent-message-item ' + (row.is_read ? '' : 'unread') + '" data-message-id="' + esc(row.id) + '">' +
+    '<span class="parent-message-dot" aria-hidden="true"></span><span class="parent-message-item-copy"><strong>' + esc(row.type || pt('general')) + '</strong>' +
+    '<small>' + esc(fmtDate(row.date)) + '</small><span>' + esc(row.message_preview || '') + '</span></span>' +
+    (row.is_read ? '' : '<span class="badge b-exam-date">' + esc(pt('unreadMessages')) + '</span>') + '</button>').join('');
+  content.innerHTML = (parentMessageRows.length ? '<div class="parent-message-list">' + rows + '</div>' : '<div class="empty">' + esc(pt('noMessages')) + '</div>') +
+    (parentMessageHasMore ? '<button type="button" class="btn btn-secondary parent-message-load-more" data-action="load-more">' + esc(pt('loadOlder')) + '</button>' : '') +
+    (parentMessageLoadError ? '<div class="parent-message-error" role="alert">' + esc(parentMessageLoadError) + '</div>' : '');
+}
+
+async function loadParentMessagePage(reset = false) {
+  if (!parentMessageSessionToken || parentMessageModal === null) return;
+  const last = reset ? null : parentMessageRows[parentMessageRows.length - 1];
+  parentMessageLoadError = '';
+  const content = parentMessageModal.querySelector('#parentMessageContent');
+  if (reset) content.innerHTML = '<div class="empty">' + esc(pt('loadingMessages')) + '</div>';
+  try {
+    const result = await rpc('rpc_parent_get_messages', { p_session_token: parentMessageSessionToken, p_limit: 50, p_before_created_at: last?.created_at || null, p_before_id: last?.id || null });
+    if (!result?.ok) throw new Error(result?.error || 'message_load_failed');
+    const pageRows = Array.isArray(result.rows) ? result.rows : [];
+    parentMessageRows = reset ? pageRows : parentMessageRows.concat(pageRows);
+    parentMessageUnreadCount = Math.max(0, Number(result.unread_count) || 0);
+    parentMessageHasMore = result.has_more === true;
+    updateParentMessageBadge();
+  } catch (error) { console.warn('[parent] message history failed:', error); parentMessageLoadError = pt('loadMessagesFailed'); }
+  renderParentMessageModal();
+}
+
+async function openParentMessageDetail(messageId) {
+  const row = parentMessageRows.find(item => String(item.id) === String(messageId));
+  if (!row) return;
+  parentMessageActiveId = row.id;
+  parentMessageLoadError = '';
+  if (!row.is_read) {
+    try {
+      const result = await rpc('rpc_parent_mark_message_read', { p_session_token: parentMessageSessionToken, p_message_id: String(row.id) });
+      if (!result?.ok) throw new Error(result?.error || 'mark_read_failed');
+      row.is_read = true;
+      parentMessageUnreadCount = Math.max(0, Number(result.unread_count) || 0);
+      updateParentMessageBadge();
+    } catch (error) { console.warn('[parent] mark message read failed:', error); parentMessageLoadError = pt('messageReadFailed'); }
+  }
+  renderParentMessageModal();
+}
+
+function closeParentMessages() {
+  if (!parentMessageModal) return;
+  const modal = parentMessageModal;
+  parentMessageModal = null;
+  modal.remove();
+  parentMessageActiveId = null;
+  parentMessageLoadError = '';
+  if (parentMessageTrigger?.isConnected) parentMessageTrigger.focus();
+  parentMessageTrigger = null;
+}
+
+window.openParentMessages = async function() {
+  if (!parentMessageSessionToken || parentMessageModal) return;
+  parentMessageTrigger = document.activeElement;
+  parentMessageRows = []; parentMessageHasMore = false; parentMessageActiveId = null; parentMessageLoadError = '';
+  parentMessageModal = document.createElement('div');
+  parentMessageModal.className = 'parent-message-overlay';
+  parentMessageModal.id = 'parentMessageOverlay';
+  parentMessageModal.innerHTML = '<section class="parent-message-dialog" role="dialog" aria-modal="true" aria-labelledby="parentMessageTitle" tabindex="-1">' +
+    '<header class="parent-message-header"><h2 id="parentMessageTitle">' + esc(pt('messageHistory')) + '</h2>' +
+    '<button type="button" class="parent-message-action" data-action="close" aria-label="' + esc(pt('close')) + '">×</button></header>' +
+    '<div id="parentMessageContent"><div class="empty">' + esc(pt('loadingMessages')) + '</div></div></section>';
+  document.body.appendChild(parentMessageModal);
+  parentMessageModal.addEventListener('click', event => {
+    if (event.target === parentMessageModal) { closeParentMessages(); return; }
+    const button = event.target.closest('button'); if (!button) return;
+    if (button.dataset.action === 'close') closeParentMessages();
+    else if (button.dataset.action === 'back') { parentMessageActiveId = null; parentMessageLoadError = ''; renderParentMessageModal(); }
+    else if (button.dataset.action === 'load-more') { void loadParentMessagePage(false); }
+    else if (button.dataset.messageId) { void openParentMessageDetail(button.dataset.messageId); }
+  });
+  const modal = parentMessageModal;
+  modal._keyHandler = event => {
+    if (event.key === 'Escape') { event.preventDefault(); closeParentMessages(); }
+    if (event.key === 'Tab' && parentMessageModal === modal) {
+      const focusable = [...modal.querySelectorAll('button:not([disabled])')]; if (!focusable.length) return;
+      const first = focusable[0], last = focusable[focusable.length - 1];
+      const dialog = modal.querySelector('.parent-message-dialog');
+      if (event.shiftKey && (document.activeElement === first || document.activeElement === dialog)) { event.preventDefault(); last.focus(); }
+      else if (!event.shiftKey && (document.activeElement === last || document.activeElement === dialog)) { event.preventDefault(); first.focus(); }
+    }
+  };
+  document.addEventListener('keydown', modal._keyHandler);
+  const oldRemove = modal.remove.bind(modal);
+  modal.remove = () => { document.removeEventListener('keydown', modal._keyHandler); oldRemove(); };
+  modal.querySelector('.parent-message-dialog').focus();
+  await loadParentMessagePage(true);
+};
 async function showDashboard(sessionToken) {
+  parentMessageSessionToken = sessionToken;
   appEl.innerHTML = `<div class="card center"><div class="skeleton" style="width:60%;margin:0 auto"></div><div class="skeleton" style="width:80%"></div><div class="skeleton" style="width:80%"></div></div>`;
 
   const res = await rpc('rpc_parent_get_dashboard', { p_session_token: sessionToken });
-  const { student, attendance, attendance_summary, grades, invoices, upcoming_exams, parent_messages, timetable, events, leave_requests } = res;
+  const { student, attendance, attendance_summary, grades, invoices, upcoming_exams, timetable, events, leave_requests } = res;
   // Parent sessions may resolve only their own student's image; never fall back
   // to the long-lived public object URL when signed URL resolution fails.
   if (student && student.photo_url && student.student_id) {
@@ -302,16 +460,15 @@ async function showDashboard(sessionToken) {
         </span></div>`).join("")}
     </div>` : ``}
 
-    ${parent_messages && parent_messages.length ? `
-    <div class="card message-card">
+    <div class="card message-center-card">
       <div class="section-kicker">${pt('communication')}</div>
-      <div class="section-title">💬 ${pt('messages')}</div>
-      ${parent_messages.map(x => `
-        <div class="row"><span><strong>${esc(x.type || pt('general'))}</strong>
-          <span class="r-sub" style="display:block">${esc(x.message_preview || "")}</span>
-        </span><span class="badge b-exam-date">${esc(fmtDate(x.date))}</span></div>`).join("")}
-    </div>` : ``}
-
+      <button type="button" class="message-center-trigger" id="openParentMessagesBtn"
+        aria-haspopup="dialog" aria-controls="parentMessageOverlay" onclick="openParentMessages()">
+        <span><span class="message-center-title">💬 ${pt('messages')}</span>
+          <span class="message-center-sub" id="parentMessageSubtitle">${pt('allCaughtUp')}</span></span>
+        <span class="message-unread-badge" id="parentUnreadBadge" hidden>0</span>
+      </button>
+    </div>
     ${upcoming_exams && upcoming_exams.length ? `
     <div class="card">
       <div class="section-kicker">${pt('academic')}</div>
@@ -428,6 +585,9 @@ async function showDashboard(sessionToken) {
 
     <div class="signout"><button type="button" class="btn btn-secondary" id="signOutLink">${pt('signout')}</button></div>
   `;
+
+  parentMessageTrigger = document.getElementById('openParentMessagesBtn');
+  void refreshParentMessageSummary(sessionToken);
 
   document.querySelectorAll('.tab').forEach(tab => {
     tab.onclick = () => {
