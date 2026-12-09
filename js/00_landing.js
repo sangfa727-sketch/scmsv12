@@ -578,6 +578,7 @@ window.completeWebLogin = function (result) {
   // QR login uses a separate modal; close it before bootstrapping the dashboard.
   if (typeof window.closeTeacherCardLoginModal === 'function') window.closeTeacherCardLoginModal();
   if (result.must_change_password) {
+    _setTeacherAuthPending(true);
     openChangePasswordModal({ first_time: true });
   } else if (typeof window.bootAfterLogin === 'function') {
     _setTeacherAuthPending(false);
