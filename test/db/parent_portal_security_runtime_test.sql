@@ -70,6 +70,7 @@ RETURNS text LANGUAGE sql VOLATILE AS 'SELECT ''school-new''::text';
 \i supabase/migrations/20261014133000_lock_teacher_invite_redemption.sql
 \i supabase/migrations/20261014134000_serialize_school_id_generation.sql
 \i supabase/migrations/20261019040741_parent_session_server_logout.sql
+\i supabase/migrations/20261209110000_parent_portal_message_center.sql
 
 INSERT INTO public.schools(school_id, school_name, status, school_email)
 VALUES ('school-1', 'Test School', 'active', 'school@example.com');
@@ -147,6 +148,11 @@ DECLARE
   student_json jsonb;
   invoice_json jsonb;
   leave_result jsonb;
+  messages_result jsonb;
+  read_result jsonb;
+  other_messages_result jsonb;
+  message_id bigint;
+  second_school_session text := 'other-parent-session';
   internal_table text;
   browser_role text;
   privilege_name text;
@@ -197,6 +203,82 @@ BEGIN
   IF COALESCE((dashboard_result->>'ok')::boolean, false) IS NOT TRUE THEN
     RAISE EXCEPTION 'parent dashboard did not succeed: %', dashboard_result;
   END IF;
+
+  -- Message Center: page history, persist read state per verified parent,
+  -- keep reads idempotent, and reject cross-school message IDs.
+  IF NOT has_table_privilege('anon', 'public.parent_message_reads', 'SELECT')
+     AND NOT has_table_privilege('authenticated', 'public.parent_message_reads', 'SELECT')
+     AND has_function_privilege('anon', 'public.rpc_parent_get_messages(text,integer,timestamptz,bigint)', 'EXECUTE')
+     AND has_function_privilege('anon', 'public.rpc_parent_mark_message_read(text,bigint)', 'EXECUTE')
+     AND NOT has_function_privilege('authenticated', 'public.rpc_parent_get_messages(text,integer,timestamptz,bigint)', 'EXECUTE')
+     AND NOT has_function_privilege('authenticated', 'public.rpc_parent_mark_message_read(text,bigint)', 'EXECUTE') THEN
+    NULL;
+  ELSE
+    RAISE EXCEPTION 'parent message read table/RPC grants do not match the intended boundary';
+  END IF;
+
+  messages_result := public.rpc_parent_get_messages(session_token, 10, NULL, NULL);
+  IF COALESCE((messages_result->>'ok')::boolean, false) IS NOT TRUE
+     OR (messages_result->>'unread_count')::integer <> 61
+     OR jsonb_array_length(messages_result->'rows') <> 10
+     OR (messages_result->>'has_more')::boolean IS NOT TRUE THEN
+    RAISE EXCEPTION 'first parent message page/count failed: %', messages_result;
+  END IF;
+
+  message_id := (messages_result->'rows'->0->>'id')::bigint;
+  read_result := public.rpc_parent_mark_message_read(session_token, message_id);
+  IF COALESCE((read_result->>'ok')::boolean, false) IS NOT TRUE
+     OR (read_result->>'unread_count')::integer <> 60 THEN
+    RAISE EXCEPTION 'opening an unread message did not persist read state: %', read_result;
+  END IF;
+
+  -- Reopening the same message must not change its original read timestamp/count.
+  read_result := public.rpc_parent_mark_message_read(session_token, message_id);
+  IF COALESCE((read_result->>'ok')::boolean, false) IS NOT TRUE
+     OR (read_result->>'unread_count')::integer <> 60
+     OR (SELECT count(*) FROM public.parent_message_reads
+          WHERE school_id = 'school-1' AND parent_email = 'parent@example.com'
+            AND message_id = message_id) <> 1 THEN
+    RAISE EXCEPTION 'mark-read must be idempotent: %', read_result;
+  END IF;
+
+  messages_result := public.rpc_parent_get_messages(session_token, 10, NULL, NULL);
+  IF (messages_result->>'unread_count')::integer <> 60
+     OR (SELECT (entry->>'is_read')::boolean
+           FROM jsonb_array_elements(messages_result->'rows') entry
+          WHERE (entry->>'id')::bigint = message_id) IS DISTINCT FROM true THEN
+    RAISE EXCEPTION 'message read state was not returned in history: %', messages_result;
+  END IF;
+
+  other_messages_result := public.rpc_parent_get_messages(session_token, 10,
+    (messages_result->'rows'->9->>'created_at')::timestamptz,
+    (messages_result->'rows'->9->>'id')::bigint);
+  IF COALESCE((other_messages_result->>'ok')::boolean, false) IS NOT TRUE
+     OR jsonb_array_length(other_messages_result->'rows') <> 10
+     OR (other_messages_result->>'unread_count')::integer <> 60 THEN
+    RAISE EXCEPTION 'parent message cursor pagination failed: %', other_messages_result;
+  END IF;
+
+  INSERT INTO public.schools(school_id, school_name, status)
+  VALUES ('school-2', 'Other School', 'active');
+  INSERT INTO public.students(student_id, name_en, class, parent_email, school_id, status)
+  VALUES ('student-2', 'Other Student', 'Grade 2', 'other@example.com', 'school-2', 'Active');
+  INSERT INTO public.parent_sessions(session_token, student_id, school_id, parent_email, expires_at)
+  VALUES (second_school_session, 'student-2', 'school-2', 'other@example.com', now() + interval '1 day');
+
+  other_messages_result := public.rpc_parent_get_messages(second_school_session, 10, NULL, NULL);
+  IF COALESCE((other_messages_result->>'ok')::boolean, false) IS NOT TRUE
+     OR jsonb_array_length(other_messages_result->'rows') <> 0
+     OR (other_messages_result->>'unread_count')::integer <> 0 THEN
+    RAISE EXCEPTION 'parent message history crossed school boundary: %', other_messages_result;
+  END IF;
+  read_result := public.rpc_parent_mark_message_read(second_school_session, message_id);
+  IF read_result->>'error' IS DISTINCT FROM 'message_not_found' THEN
+    RAISE EXCEPTION 'cross-school message read was not rejected: %', read_result;
+  END IF;
+  DELETE FROM public.parent_sessions WHERE session_token = second_school_session;
+  DELETE FROM public.students WHERE student_id = 'student-2';
+  DELETE FROM public.schools WHERE school_id = 'school-2';
   leave_result := public.rpc_parent_submit_leave_request(session_token, current_date, current_date, 'Family appointment');
   IF COALESCE((leave_result->>'ok')::boolean, false) IS NOT TRUE
      OR NOT (leave_result->'request' ? 'id')
