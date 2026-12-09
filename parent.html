@@ -292,7 +292,7 @@ async function refreshParentMessageSummary(sessionToken = parentMessageSessionTo
     parentMessageUnreadCount = Math.max(0, Number(result.unread_count) || 0);
     updateParentMessageBadge();
     return parentMessageUnreadCount;
-  } catch (error) { console.warn('[parent] message summary failed:', error); return null; }
+  } catch (error) { console.warn('[parent] message summary failed:', error); const subtitle = document.getElementById('parentMessageSubtitle'); if (subtitle) subtitle.textContent = pt('loadMessagesFailed'); return null; }
 }
 
 function renderParentMessageModal() {
