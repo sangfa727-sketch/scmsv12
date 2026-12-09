@@ -341,7 +341,7 @@ async function openParentMessageDetail(messageId) {
   parentMessageLoadError = '';
   if (!row.is_read) {
     try {
-      const result = await rpc('rpc_parent_mark_message_read', { p_session_token: parentMessageSessionToken, p_message_id: Number(row.id) });
+      const result = await rpc('rpc_parent_mark_message_read', { p_session_token: parentMessageSessionToken, p_message_id: String(row.id) });
       if (!result?.ok) throw new Error(result?.error || 'mark_read_failed');
       row.is_read = true;
       parentMessageUnreadCount = Math.max(0, Number(result.unread_count) || 0);
@@ -388,8 +388,9 @@ window.openParentMessages = async function() {
     if (event.key === 'Tab' && parentMessageModal === modal) {
       const focusable = [...modal.querySelectorAll('button:not([disabled])')]; if (!focusable.length) return;
       const first = focusable[0], last = focusable[focusable.length - 1];
-      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
-      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+      const dialog = modal.querySelector('.parent-message-dialog');
+      if (event.shiftKey && (document.activeElement === first || document.activeElement === dialog)) { event.preventDefault(); last.focus(); }
+      else if (!event.shiftKey && (document.activeElement === last || document.activeElement === dialog)) { event.preventDefault(); first.focus(); }
     }
   };
   document.addEventListener('keydown', modal._keyHandler);
