@@ -151,7 +151,7 @@ DECLARE
   messages_result jsonb;
   read_result jsonb;
   other_messages_result jsonb;
-  message_id bigint;
+  v_message_id bigint;
   second_school_session text := 'other-parent-session';
   internal_table text;
   browser_role text;
@@ -225,8 +225,8 @@ BEGIN
     RAISE EXCEPTION 'first parent message page/count failed: %', messages_result;
   END IF;
 
-  message_id := (messages_result->'rows'->0->>'id')::bigint;
-  read_result := public.rpc_parent_mark_message_read(session_token, message_id);
+  v_message_id := (messages_result->'rows'->0->>'id')::bigint;
+  read_result := public.rpc_parent_mark_message_read(session_token, v_message_id);
   IF COALESCE((read_result->>'ok')::boolean, false) IS NOT TRUE
      OR (read_result->>'unread_count')::integer <> 60 THEN
     RAISE EXCEPTION 'opening an unread message did not persist read state: %', read_result;
@@ -238,15 +238,15 @@ BEGIN
      OR (read_result->>'unread_count')::integer <> 60
      OR (SELECT count(*) FROM public.parent_message_reads
           WHERE school_id = 'school-1' AND parent_email = 'parent@example.com'
-            AND message_id = message_id) <> 1 THEN
+            AND message_id = v_message_id) <> 1 THEN
     RAISE EXCEPTION 'mark-read must be idempotent: %', read_result;
   END IF;
 
   messages_result := public.rpc_parent_get_messages(session_token, 10, NULL, NULL);
   IF (messages_result->>'unread_count')::integer <> 60
      OR (SELECT (entry->>'is_read')::boolean
-           FROM jsonb_array_elements(messages_result->'rows') entry
-          WHERE (entry->>'id')::bigint = message_id) IS DISTINCT FROM true THEN
+           FROM jsonb_array_elements(messages_result->'rows') AS entry(value)
+          WHERE (entry.value->>'id')::bigint = v_message_id) IS DISTINCT FROM true THEN
     RAISE EXCEPTION 'message read state was not returned in history: %', messages_result;
   END IF;
 
@@ -272,7 +272,7 @@ BEGIN
      OR (other_messages_result->>'unread_count')::integer <> 0 THEN
     RAISE EXCEPTION 'parent message history crossed school boundary: %', other_messages_result;
   END IF;
-  read_result := public.rpc_parent_mark_message_read(second_school_session, message_id);
+  read_result := public.rpc_parent_mark_message_read(second_school_session, v_message_id);
   IF read_result->>'error' IS DISTINCT FROM 'message_not_found' THEN
     RAISE EXCEPTION 'cross-school message read was not rejected: %', read_result;
   END IF;
