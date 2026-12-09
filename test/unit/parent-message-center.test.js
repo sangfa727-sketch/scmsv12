@@ -42,6 +42,7 @@ test('Parent message read state is private and accessible only through session-b
   assert.match(migration, /ps\.expires_at > now\(\)/);
   assert.match(migration, /st\.status = 'Active'/);
   assert.match(migration, /sc\.status = 'active'/);
+  assert.match(migration, /lower\(btrim\(st\.parent_email\)\) = lower\(btrim\(ps\.parent_email\)\)/);
   assert.match(migration, /ON CONFLICT \(school_id, parent_email, message_id\) DO NOTHING/);
   assert.match(migration, /REVOKE EXECUTE ON FUNCTION public\.rpc_parent_mark_message_read\(text, bigint\)[\s\S]*?FROM PUBLIC, authenticated/);
   assert.match(migration, /GRANT EXECUTE ON FUNCTION public\.rpc_parent_mark_message_read\(text, bigint\)[\s\S]*?TO anon, service_role/);
