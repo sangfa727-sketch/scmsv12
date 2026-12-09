@@ -312,7 +312,7 @@ test('teacher QR login preserves a usable landing screen when gateway startup fa
   const landing = read('js/00_landing.js');
   const settings = read('js/15_settings.js');
 
-  assert.ok(html.includes('js/00_landing.js?v=20261209a'), 'teacher-card gateway frontend must invalidate the previous cached script');
+  assert.ok(html.includes('js/00_landing.js?v=20261210a'), 'teacher-card gateway frontend must invalidate the previous cached script');
   assert.ok(settings.includes("location.pathname + '#teacher_card='"), 'teacher ID card must encode the supported hash token');
   assert.ok(landing.includes("window.location.hash.match(/^#teacher_card=([^&]+)$/)"), 'teacher QR handler must accept the generated hash token');
   assert.ok(landing.includes("feedback.textContent = t('login.connErr')"), 'gateway failure must provide visible retry guidance');
