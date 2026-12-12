@@ -1,11 +1,10 @@
 (function(){
 "use strict";
 if(!window.SCMS_WEBSITE_CONTEXT?.schoolId){console.warn("School Website Studio requires verified school authorization.");return;}
-const DEFAULT_SECTIONS=[{id:"hero",type:"hero",label:"Home",visible:true,locked:true},{id:"about",type:"about",label:"About",visible:true},{id:"programs",type:"programs",label:"Programs",visible:true},{id:"facilities",type:"facilities",label:"Facilities",visible:true},{id:"news",type:"news",label:"News & events",visible:true},{id:"contact",type:"contact",label:"Contact",visible:true}];
-const state={template:"modern",logo:"",schoolName:"",tagline:"",aboutTitle:"",aboutText:"",contactTitle:"",contactText:"",programs:[],facilities:[],news:[],sections:DEFAULT_SECTIONS.map(x=>({...x}))};
+const DEFAULT_SECTIONS=[{id:"hero",type:"hero",label:"Home",visible:true,locked:true},{id:"about",type:"about",label:"About",visible:true},{id:"programs",type:"programs",label:"Programs",visible:true},{id:"facilities",type:"facilities",label:"Facilities",visible:true},{id:"news",type:"news",label:"News & events",visible:true},{id:"gallery",type:"gallery",label:"Gallery",visible:true},{id:"contact",type:"contact",label:"Contact",visible:true}];
+const state={template:"modern",logoUrl:"",coverUrl:"",gallery:[],schoolName:"",tagline:"",aboutTitle:"",aboutText:"",contactTitle:"",contactText:"",programs:[],facilities:[],news:[],sections:DEFAULT_SECTIONS.map(x=>({...x}))};
 const templateMeta={modern:{label:"Modern School",hero:"Clean, calm and welcoming"},classic:{label:"Classic Academy",hero:"Formal and traditional"},premium:{label:"Premium Campus",hero:"Editorial and sophisticated"}};
 const fieldMeta={
- logo:["School logo","Upload your school logo here when image upload is enabled.","A clear square logo works best."],
  schoolName:["School name","Give families the name they should remember.","Example: Bright Future International School"],
  tagline:["Welcome message","One short sentence that captures your school.","Example: Growing curious minds with care and confidence."],
  aboutTitle:["School introduction","A simple heading for your introduction.","Example: A place to learn, grow and belong."],
@@ -36,16 +35,19 @@ function updateDraftActionButtons(){
  if(publish)publish.disabled=!publishAuthorized||!remoteDraftReady||!synced||draftConflict||draftVersion<1||draftStatus!=="review"||saving;
 }
 function showToast(message){toast.textContent=message;toast.classList.add("show");clearTimeout(showToast.t);showToast.t=setTimeout(()=>toast.classList.remove("show"),1800)}
-function openField(field){activeField=field;activeCollection=null;const m=fieldMeta[field];title.textContent=m[0];label.textContent=m[0];input.value=state[field];hint.textContent=m[2];input.placeholder=m[1];input.maxLength=field==="aboutText"?4000:field==="contactText"?2000:300;input.removeAttribute("aria-invalid");dialog.showModal();setTimeout(()=>input.focus(),30)}
-function openItem(collection){activeCollection=collection;activeField=null;const names={programs:["Add a program","Example: Primary Education"],facilities:["Add a facility","Example: Science & Innovation Lab"],news:["Add news or event","Example: Open Day 2026"]};const m=names[collection];title.textContent=m[0];label.textContent="Title";input.value="";hint.textContent=m[1];input.placeholder=m[1];input.maxLength=200;input.removeAttribute("aria-invalid");dialog.showModal();setTimeout(()=>input.focus(),30)}
+function openField(field){captionIndex=null;activeField=field;activeCollection=null;const m=fieldMeta[field];title.textContent=m[0];label.textContent=m[0];input.value=state[field];hint.textContent=m[2];input.placeholder=m[1];input.maxLength=field==="aboutText"?4000:field==="contactText"?2000:300;input.removeAttribute("aria-invalid");dialog.showModal();setTimeout(()=>input.focus(),30)}
+function openItem(collection){captionIndex=null;activeCollection=collection;activeField=null;const names={programs:["Add a program","Example: Primary Education"],facilities:["Add a facility","Example: Science & Innovation Lab"],news:["Add news or event","Example: Open Day 2026"]};const m=names[collection];title.textContent=m[0];label.textContent="Title";input.value="";hint.textContent=m[1];input.placeholder=m[1];input.maxLength=200;input.removeAttribute("aria-invalid");dialog.showModal();setTimeout(()=>input.focus(),30)}
 function applyTemplate(){const meta=templateMeta[state.template]||templateMeta.modern;const label=$("#changeTemplate");if(label){label.textContent="Change";label.setAttribute("aria-label","Change template, currently "+meta.label)}const name=$("#templateName");if(name)name.textContent=meta.label;$$(".template-option").forEach(x=>x.classList.toggle("selected",x.dataset.template===state.template));document.body.dataset.template=state.template}
-function normalizeSections(){if(!Array.isArray(state.sections)||!state.sections.length)state.sections=DEFAULT_SECTIONS.map(x=>({...x}));const canonical=DEFAULT_SECTIONS.map(x=>x.id);const seen=new Set();state.sections=state.sections.filter(x=>x&&typeof x.id==="string"&&!seen.has(x.id)&&(seen.add(x.id),true)).map(x=>({...x,visible:x.visible!==false,locked:x.type==="hero"||x.locked===true}));for(const base of DEFAULT_SECTIONS)if(!state.sections.some(x=>x.id===base.id))state.sections.push({...base});}
-function renderSectionLayout(){normalizeSections();const canvas=$("#pageCanvas");const canonical=new Map($$("#pageCanvas > .site-block").map(n=>[n.dataset.block,n]));for(const meta of state.sections){if(!document.getElementById(meta.id)){const source=canonical.get(meta.type||meta.id);if(source&&meta.id!==source.id){const copy=source.cloneNode(true);copy.id=meta.id;copy.dataset.block=meta.id;copy.dataset.sectionLabel=meta.label||source.dataset.sectionLabel||meta.type;copy.querySelectorAll("[id]").forEach(el=>{el.id=el.id+"-"+meta.id});copy.querySelectorAll("[data-section-id]").forEach(b=>b.dataset.sectionId=meta.id);canvas.appendChild(copy);}}const node=document.getElementById(meta.id);if(!node)continue;node.hidden=!meta.visible;const hide=node.querySelector("[data-section-action=hide]");if(hide){hide.textContent="Hide";hide.setAttribute("aria-label","Hide "+(meta.label||meta.id));hide.disabled=!!meta.locked;}const up=node.querySelector("[data-section-action=up]"),down=node.querySelector("[data-section-action=down]"),dup=node.querySelector("[data-section-action=duplicate]");if(up)up.disabled=state.sections[0]?.id===meta.id;if(down)down.disabled=state.sections[state.sections.length-1]?.id===meta.id;if(dup)dup.disabled=!!meta.locked;canvas.appendChild(node);}let tray=$("#hiddenSectionsTray");if(!tray){tray=document.createElement("section");tray.id="hiddenSectionsTray";tray.className="hidden-sections-tray";tray.setAttribute("aria-label","Hidden website sections");canvas.parentElement.insertBefore(tray,canvas);}const hidden=state.sections.filter(s=>!s.visible&&!s.locked);tray.hidden=hidden.length===0;tray.replaceChildren();if(hidden.length){const heading=document.createElement("strong");heading.textContent="Hidden sections — tap Show to restore";tray.appendChild(heading);hidden.forEach(section=>{const button=document.createElement("button");button.type="button";button.className="button secondary";button.setAttribute("data-section-action","show");button.setAttribute("data-section-id",section.id);button.textContent="Show "+(section.label||section.id);tray.appendChild(button);});}}
+function normalizeSections(){if(!Array.isArray(state.sections)||!state.sections.length)state.sections=DEFAULT_SECTIONS.map(x=>({...x}));const canonical=DEFAULT_SECTIONS.map(x=>x.id);const seen=new Set();state.sections=state.sections.filter(x=>x&&typeof x.id==="string"&&!seen.has(x.id)&&(seen.add(x.id),true)).map(x=>({...x,visible:x.visible!==false,locked:x.type==="hero"||x.locked===true}));for(const base of DEFAULT_SECTIONS)if(!state.sections.some(x=>x.id===base.id)){const at=state.sections.findIndex(x=>canonical.indexOf(x.type||x.id)>canonical.indexOf(base.id));if(at<0)state.sections.push({...base});else state.sections.splice(at,0,{...base});}}
+function renderSectionLayout(){normalizeSections();const canvas=$("#pageCanvas");const canonical=new Map($$("#pageCanvas > .site-block").map(n=>[n.dataset.block,n]));for(const meta of state.sections){if(!document.getElementById(meta.id)){const source=canonical.get(meta.type||meta.id);if(source&&meta.id!==source.id){const copy=source.cloneNode(true);copy.id=meta.id;copy.dataset.block=meta.id;copy.dataset.sectionLabel=meta.label||source.dataset.sectionLabel||meta.type;copy.querySelectorAll("[id]").forEach(el=>{el.id=el.id+"-"+meta.id});copy.querySelectorAll("[data-section-id]").forEach(b=>b.dataset.sectionId=meta.id);canvas.appendChild(copy);}}const node=document.getElementById(meta.id);if(!node)continue;node.hidden=!meta.visible;const hide=node.querySelector("[data-section-action=hide]");if(hide){hide.textContent="Hide";hide.setAttribute("aria-label","Hide "+(meta.label||meta.id));hide.disabled=!!meta.locked;}const up=node.querySelector("[data-section-action=up]"),down=node.querySelector("[data-section-action=down]"),dup=node.querySelector("[data-section-action=duplicate]");if(up)up.disabled=state.sections[0]?.id===meta.id;if(down)down.disabled=state.sections[state.sections.length-1]?.id===meta.id;if(dup)dup.disabled=!!meta.locked||meta.type==="gallery";canvas.appendChild(node);}let tray=$("#hiddenSectionsTray");if(!tray){tray=document.createElement("section");tray.id="hiddenSectionsTray";tray.className="hidden-sections-tray";tray.setAttribute("aria-label","Hidden website sections");canvas.parentElement.insertBefore(tray,canvas);}const hidden=state.sections.filter(s=>!s.visible&&!s.locked);tray.hidden=hidden.length===0;tray.replaceChildren();if(hidden.length){const heading=document.createElement("strong");heading.textContent="Hidden sections — tap Show to restore";tray.appendChild(heading);hidden.forEach(section=>{const button=document.createElement("button");button.type="button";button.className="button secondary";button.setAttribute("data-section-action","show");button.setAttribute("data-section-id",section.id);button.textContent="Show "+(section.label||section.id);tray.appendChild(button);});}}
 function sectionIndex(id){return state.sections.findIndex(x=>x.id===id)}
 function sectionAction(id,action){normalizeSections();const i=sectionIndex(id),m=state.sections[i];if(i<0||!m)return;if(action==="hide"&&!m.locked)m.visible=false;else if(action==="show"&&!m.locked)m.visible=true;else if(action==="up"&&i>0)[state.sections[i-1],state.sections[i]]=[state.sections[i],state.sections[i-1]];else if(action==="down"&&i<state.sections.length-1)[state.sections[i+1],state.sections[i]]=[state.sections[i],state.sections[i+1]];else if(action==="duplicate"&&!m.locked){const copyId=m.id+"-copy-"+Date.now().toString(36);state.sections.splice(i+1,0,{...m,id:copyId,label:(m.label||m.id)+" copy",locked:false});}render();showToast(action==="hide"?"Section hidden":action==="show"?"Section shown":action==="up"?"Section moved up":action==="down"?"Section moved down":action==="duplicate"?"Section duplicated":"Section updated");}
 function draftStorageKey(){const schoolId=window.SCMS_WEBSITE_CONTEXT?.schoolId;if(typeof schoolId!=="string"||!schoolId.trim())throw new Error("School context is required");return "scms-website-draft:"+encodeURIComponent(schoolId)}function draftPayload(){
  return {
   template:state.template,
+  logoUrl:state.logoUrl||"",
+  coverUrl:state.coverUrl||"",
+  gallery:(Array.isArray(state.gallery)?state.gallery:[]).slice(0,12).map(g=>({url:g.url,caption:g.caption||""})),
   schoolName:state.schoolName,
   tagline:state.tagline,
   aboutTitle:state.aboutTitle,
@@ -106,10 +108,117 @@ function persistDraft(){
 }
 function updateProgress(){const fields=["schoolName","tagline","aboutTitle","aboutText","contactTitle","contactText"];const done=fields.filter(f=>state[f]).length;$("#fieldProgress").textContent=done+" of "+fields.length+" completed";const fill=$("#fieldProgressFill");if(fill)fill.style.width=Math.round(done/fields.length*100)+"%"}
 function renderCollection(c){const target=$("#"+(c==="programs"?"programItems":c==="facilities"?"facilityItems":"newsItems"));const items=state[c];target.innerHTML=items.length?items.map((x,i)=>'<article class="added-card"><button class="remove-card" data-remove="'+c+'" data-index="'+i+'" aria-label="Remove">×</button><b>'+escapeHtml(x)+'</b><span>Ready for review</span></article>').join(""):'<button class="add-card" data-add-item="'+c+'" type="button">＋<span>'+({programs:"Add your first program",facilities:"Show families your school",news:"Add your first news item"}[c])+"</span></button>"}
-function renderPreview(){const meta=templateMeta[state.template]||templateMeta.modern;const name=escapeHtml(state.schoolName||"Your School"),tag=escapeHtml(state.tagline||meta.hero);const contentByType={about:[state.aboutTitle||"About",state.aboutText],programs:["Programs",state.programs.join(" · ")],facilities:["School life",state.facilities.join(" · ")],news:["News & events",state.news.join(" · ")],contact:[state.contactTitle||"Contact",state.contactText]};const sections=state.sections.filter(s=>s.visible&&contentByType[s.type]).map(s=>contentByType[s.type]);const preview=$("#previewCanvas");preview.dataset.template=state.template;preview.innerHTML='<div class="mini-hero"><div class="mini-logo">'+(state.schoolName?escapeHtml(state.schoolName[0].toUpperCase()):"S")+'</div><h1>'+name+'</h1><p>'+tag+'</p><span class="mini-hero-cta">Explore our school</span></div>'+sections.map((x,i)=>'<section class="mini-section"><span class="mini-section-kicker">0'+(i+1)+'</span><h2>'+escapeHtml(x[0])+'</h2><p>'+escapeHtml(x[1]||"Content will appear here when you add it.")+"</p></section>").join("")}
+function renderPreview(){const meta=templateMeta[state.template]||templateMeta.modern;const name=escapeHtml(state.schoolName||"Your School"),tag=escapeHtml(state.tagline||meta.hero);const contentByType={gallery:["Gallery",""],about:[state.aboutTitle||"About",state.aboutText],programs:["Programs",state.programs.join(" · ")],facilities:["School life",state.facilities.join(" · ")],news:["News & events",state.news.join(" · ")],contact:[state.contactTitle||"Contact",state.contactText]};const sections=state.sections.filter(s=>s.visible&&contentByType[s.type]).map(s=>contentByType[s.type]);const preview=$("#previewCanvas");preview.dataset.template=state.template;const safeCover=/^https:\/\/rszgbryucqwmrdbsgwbb\.supabase\.co\/storage\/v1\/object\/public\/school-assets\/[A-Za-z0-9_-]+\/website\/[0-9a-f-]{36}\.(jpg|png|webp)$/i.test(state.coverUrl||"")?state.coverUrl:"";preview.innerHTML='<div class="mini-hero'+(safeCover?' has-cover':'')+'"'+(safeCover?' style="background-image:linear-gradient(rgba(10,20,30,.45),rgba(10,20,30,.45)),url(&quot;'+escapeHtml(safeCover)+'&quot;)"':'')+'><div class="mini-logo">'+(state.logoUrl?'<img src="'+escapeHtml(state.logoUrl)+'" alt="">':(state.schoolName?escapeHtml(state.schoolName[0].toUpperCase()):"S"))+'</div><h1>'+name+'</h1><p>'+tag+'</p><span class="mini-hero-cta">Explore our school</span></div>'+sections.map((x,i)=>x[0]==="Gallery"?'<section class="mini-section"><span class="mini-section-kicker">0'+(i+1)+'</span><h2>Gallery</h2>'+(state.gallery.length?'<div class="mini-gallery">'+state.gallery.slice(0,6).map(g=>'<img src="'+escapeHtml(g.url)+'" alt="" loading="lazy">').join("")+'</div>':'<p>Photos will appear here when you add them.</p>')+'</section>':'<section class="mini-section"><span class="mini-section-kicker">0'+(i+1)+'</span><h2>'+escapeHtml(x[0])+'</h2><p>'+escapeHtml(x[1]||"Content will appear here when you add it.")+"</p></section>").join("")}
 function escapeHtml(v){return String(v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]||c))}
-function render(){normalizeSections();renderSectionLayout();$$("[data-field]").forEach(el=>{const f=el.dataset.field;const fallback={logo:"＋ Add your school logo",schoolName:"Click here to add your school name",tagline:"Click here to add a short welcome message",aboutTitle:"Click here to add your school introduction",aboutText:"Tell families what makes your school special. A short, clear introduction works best.",contactTitle:"Click here to add your contact details",contactText:"Phone · Email · Address · Location"}[f];el.textContent=state[f]||fallback;el.classList.toggle("filled",!!state[f])});renderCollection("programs");renderCollection("facilities");renderCollection("news");applyTemplate();renderPreview();updateProgress();persistDraft()}
+function render(){normalizeSections();renderSectionLayout();$$("[data-field]").forEach(el=>{const f=el.dataset.field;const fallback={schoolName:"Click here to add your school name",tagline:"Click here to add a short welcome message",aboutTitle:"Click here to add your school introduction",aboutText:"Tell families what makes your school special. A short, clear introduction works best.",contactTitle:"Click here to add your contact details",contactText:"Phone · Email · Address · Location"}[f];el.textContent=state[f]||fallback;el.classList.toggle("filled",!!state[f])});renderMedia();renderGallery();renderCollection("programs");renderCollection("facilities");renderCollection("news");applyTemplate();renderPreview();updateProgress();persistDraft()}
 function addSection(){$("#sectionDialog").showModal()}function initSectionNavigation(){const links=$$(".section-nav a"),sections=links.map(a=>$(a.getAttribute("href"))).filter(Boolean);if(!("IntersectionObserver" in window))return;const observer=new IntersectionObserver(entries=>{const visible=entries.filter(e=>e.isIntersecting).sort((a,b)=>b.intersectionRatio-a.intersectionRatio)[0];if(!visible)return;links.forEach(a=>a.classList.toggle("active",a.getAttribute("href")==="#"+visible.target.id));},{rootMargin:"-22% 0px -62% 0px",threshold:[0,.25,.5]});sections.forEach(section=>observer.observe(section));links.forEach(link=>link.addEventListener("click",()=>links.forEach(a=>a.classList.toggle("active",a===link))));if(links[0])links[0].classList.add("active")}
+
+
+/* ---- Logo / cover / gallery upload -------------------------------------
+   Images are resized in the browser, then uploaded through the existing
+   authenticated upload-school-asset Edge Function (kind "website"), which
+   authorizes via rpc_school_website_authorize (website.manage) and stores
+   under <school_id>/website/ in the public school-assets bucket. Only the
+   public URL is kept in the draft; the server re-validates that every
+   media URL belongs to this school before saving/publishing. */
+const MEDIA_SPECS={logo:{maxW:512,maxH:512,crop:false,keepAlpha:true},cover:{maxW:1600,maxH:900,crop:true,keepAlpha:false},gallery:{maxW:1200,maxH:1200,crop:false,keepAlpha:false}};
+const GALLERY_MAX=12;
+let mediaTarget=null;
+function imageToBlob(file,spec){
+ return new Promise((resolve,reject)=>{
+  const url=URL.createObjectURL(file);const img=new Image();
+  img.onerror=()=>{URL.revokeObjectURL(url);reject(new Error("Could not read that image"))};
+  img.onload=()=>{
+   URL.revokeObjectURL(url);
+   let sx=0,sy=0,sw=img.width,sh=img.height,dw,dh;
+   if(spec.crop){const target=spec.maxW/spec.maxH,have=sw/sh;
+    if(have>target){sw=Math.round(sh*target);sx=Math.round((img.width-sw)/2)}
+    else{sh=Math.round(sw/target);sy=Math.round((img.height-sh)/2)}
+    const scale=Math.min(1,spec.maxW/sw);dw=Math.round(sw*scale);dh=Math.round(sh*scale);
+   }else{const scale=Math.min(spec.maxW/sw,spec.maxH/sh,1);dw=Math.round(sw*scale);dh=Math.round(sh*scale)}
+   const c=document.createElement("canvas");c.width=dw;c.height=dh;
+   const ctx=c.getContext("2d");const asPng=spec.keepAlpha&&/png|webp/i.test(file.type);
+   if(!asPng){ctx.fillStyle="#fff";ctx.fillRect(0,0,dw,dh)}
+   ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality="high";
+   ctx.drawImage(img,sx,sy,sw,sh,0,0,dw,dh);
+   c.toBlob(b=>b?resolve(b):reject(new Error("Could not process that image")),asPng?"image/png":"image/jpeg",0.88);
+  };
+  img.src=url;
+ });
+}
+async function uploadWebsiteImage(blob){
+ const token=getWebsiteSessionToken();
+ if(!token)throw new Error("Sign in again to upload images");
+ const form=new FormData();
+ form.append("session_token",token);
+ form.append("kind","website");
+ form.append("file",blob,"scms-website."+(blob.type==="image/png"?"png":"jpg"));
+ const resp=await fetch(window.SCMS_CONFIG.SUPABASE_URL+"/functions/v1/upload-school-asset",{
+  method:"POST",headers:{apikey:window.SCMS_CONFIG.SUPABASE_ANON},body:form});
+ const data=await resp.json().catch(()=>null);
+ if(!resp.ok||!data?.url)throw new Error(data?.error||"Upload failed — check connection and retry");
+ return data.url;
+}
+function pickMedia(target){
+ if(target==="gallery"&&state.gallery.length>=GALLERY_MAX){showToast("Gallery is full — remove a photo first (max "+GALLERY_MAX+")");return}
+ mediaTarget=target;
+ const input=$("#mediaFileInput");
+ input.value="";
+ input.click();
+}
+async function handleMediaPick(file){
+ if(!file||!mediaTarget)return;
+ const target=mediaTarget;mediaTarget=null;
+ if(!/^image\/(png|jpe?g|webp)$/.test(file.type)){showToast("Please choose a PNG, JPG or WebP image");return}
+ if(file.size>8*1024*1024){showToast("That image is too large (max 8 MB)");return}
+ showToast("Uploading image…");
+ try{
+  const blob=await imageToBlob(file,MEDIA_SPECS[target]);
+  const url=await uploadWebsiteImage(blob);
+  if(target==="logo")state.logoUrl=url;
+  else if(target==="cover")state.coverUrl=url;
+  else state.gallery.push({url,caption:""});
+  render();
+  showToast(target==="gallery"?"Photo added to gallery":"Image updated");
+ }catch(error){
+  showToast(error instanceof Error?error.message:"Upload failed — try again");
+ }
+}
+function renderMedia(){
+ const logo=$("#logoPreview");
+ if(logo)logo.innerHTML=state.logoUrl?'<img src="'+escapeHtml(state.logoUrl)+'" alt="School logo">':"＋ Add your school logo";
+ const logoRemove=$("#logoRemoveButton");if(logoRemove)logoRemove.hidden=!state.logoUrl;
+ const coverRemove=$("#coverRemoveButton");if(coverRemove)coverRemove.hidden=!state.coverUrl;
+ const cover=$("#coverUploadButton");
+ if(cover){
+  cover.textContent=state.coverUrl?"Change cover photo":"＋ Add a cover photo";
+  const hero=$("#hero");
+  if(hero){
+   hero.classList.toggle("has-cover",!!state.coverUrl);
+   hero.style.backgroundImage=state.coverUrl?'linear-gradient(rgba(10,20,30,.45),rgba(10,20,30,.45)),url("'+state.coverUrl+'")':"";
+  }
+ }
+}
+function renderGallery(){
+ const target=$("#galleryItems");if(!target)return;
+ if(!Array.isArray(state.gallery))state.gallery=[];
+ target.innerHTML=state.gallery.length?state.gallery.map((g,i)=>
+  '<figure class="gallery-card"><img src="'+escapeHtml(g.url)+'" alt="'+escapeHtml(g.caption||"School photo")+'" loading="lazy">'+
+  '<figcaption><button type="button" class="gallery-caption" data-gallery-caption="'+i+'">'+escapeHtml(g.caption||"Add a caption")+'</button>'+
+  '<button type="button" class="remove-card" data-gallery-remove="'+i+'" aria-label="Remove photo">×</button></figcaption></figure>').join("")
+  +(state.gallery.length<GALLERY_MAX?'<button class="add-card" data-add-gallery type="button">＋<span>Add more photos</span></button>':"")
+  :'<button class="add-card" data-add-gallery type="button">＋<span>Add photos of your school</span></button>';
+}
+let captionIndex=null;
+function openCaption(index){
+ captionIndex=index;activeField=null;activeCollection=null;
+ title.textContent="Photo caption";label.textContent="Caption";
+ input.value=state.gallery[index]?.caption||"";
+ hint.textContent="A short caption families will see under this photo. Leave empty to remove it.";
+ input.placeholder="Example: Annual sports day";
+ input.maxLength=120;input.removeAttribute("aria-invalid");
+ dialog.showModal();setTimeout(()=>input.focus(),30);
+}
 
 let admissionCursor=null;
 let admissionHasMore=false;
@@ -397,11 +506,12 @@ async function saveAdmissionStatus(button){
 }
 
 $$("[data-field]").forEach(el=>el.addEventListener("click",()=>openField(el.dataset.field)));
-document.addEventListener("click",e=>{const admissionSave=e.target.closest("[data-admission-save]");if(admissionSave){saveAdmissionStatus(admissionSave);return;}const sectionButton=e.target.closest("[data-section-action]");if(sectionButton){sectionAction(sectionButton.dataset.sectionId,sectionButton.dataset.sectionAction);return;}const add=e.target.closest("[data-add-item]");if(add)openItem(add.dataset.addItem);const remove=e.target.closest("[data-remove]");if(remove){state[remove.dataset.remove].splice(Number(remove.dataset.index),1);render();showToast("Removed from draft")}});
-$$(".block-edit").forEach(el=>el.addEventListener("click",()=>{const b=el.dataset.edit;if(fieldMeta[b])openField(b);else if(["programs","facilities","news"].includes(b))openItem(b);else showToast("Choose the fields you need to update.")}));
-$("#dialogSave").addEventListener("click",e=>{e.preventDefault();const value=input.value.trim();if(!value){input.setAttribute("aria-invalid","true");input.focus();hint.textContent="Please enter some information before saving.";return;}if(activeField)state[activeField]=value;if(activeCollection)state[activeCollection].push(value);dialog.close();render();showToast("Draft updated")});
+document.addEventListener("click",e=>{const admissionSave=e.target.closest("[data-admission-save]");if(admissionSave){saveAdmissionStatus(admissionSave);return;}const sectionButton=e.target.closest("[data-section-action]");if(sectionButton){sectionAction(sectionButton.dataset.sectionId,sectionButton.dataset.sectionAction);return;}const add=e.target.closest("[data-add-item]");if(add)openItem(add.dataset.addItem);const addGallery=e.target.closest("[data-add-gallery]");if(addGallery){pickMedia("gallery");return;}const capBtn=e.target.closest("[data-gallery-caption]");if(capBtn){openCaption(Number(capBtn.dataset.galleryCaption));return;}const galRemove=e.target.closest("[data-gallery-remove]");if(galRemove){state.gallery.splice(Number(galRemove.dataset.galleryRemove),1);render();showToast("Photo removed from draft");return;}const remove=e.target.closest("[data-remove]");if(remove){state[remove.dataset.remove].splice(Number(remove.dataset.index),1);render();showToast("Removed from draft")}});
+$$(".block-edit").forEach(el=>el.addEventListener("click",()=>{const b=el.dataset.edit;if(fieldMeta[b])openField(b);else if(["programs","facilities","news"].includes(b))openItem(b);else if(b==="gallery")pickMedia("gallery");else showToast("Choose the fields you need to update.")}));
+$("#dialogSave").addEventListener("click",e=>{e.preventDefault();const value=input.value.trim();if(captionIndex!==null){if(state.gallery[captionIndex])state.gallery[captionIndex].caption=value;captionIndex=null;dialog.close();render();showToast("Caption updated");return;}if(!value){input.setAttribute("aria-invalid","true");input.focus();hint.textContent="Please enter some information before saving.";return;}if(activeField)state[activeField]=value;if(activeCollection)state[activeCollection].push(value);dialog.close();render();showToast("Draft updated")});
+$("#logoUploadButton").addEventListener("click",()=>pickMedia("logo"));$("#logoRemoveButton").addEventListener("click",()=>{state.logoUrl="";render();showToast("Logo removed")});$("#coverRemoveButton").addEventListener("click",()=>{state.coverUrl="";render();showToast("Cover photo removed")});$("#coverUploadButton").addEventListener("click",()=>pickMedia("cover"));$("#mediaFileInput").addEventListener("change",e=>handleMediaPick(e.target.files&&e.target.files[0]));
 $("#addSectionBottom").addEventListener("click",addSection);$("#closeSectionDialog").addEventListener("click",()=>$("#sectionDialog").close());
-$$(".section-options button").forEach(b=>b.addEventListener("click",()=>{const c=b.dataset.section;$("#sectionDialog").close();if(["programs","facilities","news"].includes(c))openItem(c);else showToast(c+" will be available as a guided section in the next builder step.")}));
+$$(".section-options button").forEach(b=>b.addEventListener("click",()=>{const c=b.dataset.section;$("#sectionDialog").close();if(["programs","facilities","news"].includes(c))openItem(c);else if(c==="gallery")pickMedia("gallery");else showToast(c+" will be available as a guided section in the next builder step.")}));
 $("#siteAddressButton").addEventListener("click",()=>{const d=$("#siteAddressDialog");if(!d.open)d.showModal();refreshSiteAddress()});
 $("#closeSiteAddress").addEventListener("click",()=>$("#siteAddressDialog").close());
 $("#refreshSiteAddress").addEventListener("click",refreshSiteAddress);
@@ -460,7 +570,7 @@ async function publishWebsiteDraft(){
 }
 $("#submitReviewButton").addEventListener("click",submitDraftForReview);
 $("#publishButton").addEventListener("click",publishWebsiteDraft);
-const templateDialog=$("#templateDialog");
+dialog.addEventListener("close",()=>{captionIndex=null});const templateDialog=$("#templateDialog");
 $("#changeTemplate").addEventListener("click",()=>templateDialog.showModal());$("#closeTemplateDialog").addEventListener("click",()=>templateDialog.close());
 $$(".template-option").forEach(b=>b.addEventListener("click",()=>{state.template=b.dataset.template;templateDialog.close();render();showToast(b.querySelector("b").textContent+" selected")}));
 async function bootDraftStudio(){
@@ -483,6 +593,7 @@ async function bootDraftStudio(){
   $("#saveState").textContent=messages[reason]||"Draft not loaded — check connection and permissions";
   $("#saveState").dataset.state="error";
  }
+ if(!Array.isArray(state.gallery))state.gallery=[];state.gallery=state.gallery.filter(g=>g&&typeof g.url==="string").slice(0,12).map(g=>({url:g.url,caption:typeof g.caption==="string"?g.caption:""}));if(typeof state.logoUrl!=="string")state.logoUrl="";if(typeof state.coverUrl!=="string")state.coverUrl="";
  normalizeSections();
  render();
  initSectionNavigation();

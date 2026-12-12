@@ -95,7 +95,7 @@ Deno.serve(async (req: Request) => {
     const file = form.get("file");
 
     if (!sessionToken) return json({ error: "Missing session" }, 401);
-    if (!["logo", "cover", "teacher", "student", "admission"].includes(kind)) {
+    if (!["logo", "cover", "teacher", "student", "admission", "website"].includes(kind)) {
       return json({ error: "Invalid asset type" }, 400);
     }
     if (!(file instanceof File)) return json({ error: "Missing image" }, 400);
@@ -209,6 +209,27 @@ Deno.serve(async (req: Request) => {
       authorizedSchoolId = authorization.school_id;
     }
 
+    if (kind === "website") {
+      // Website Studio media (logo/cover/gallery): the caller must hold the
+      // website.manage permission for their own school, verified server-side
+      // by the same RPC that gates the Studio itself.
+      const authResp = await fetch(`${supabaseUrl}/rest/v1/rpc/rpc_school_website_authorize`, {
+        method: "POST",
+        headers: { ...headers, "Content-Type": "application/json" },
+        body: JSON.stringify({ p_session_token: sessionToken }),
+      });
+      if (!authResp.ok) {
+        console.error("[upload-school-asset] website authorization RPC failed", authResp.status);
+        return json({ error: "Website upload authorization failed" }, 500);
+      }
+      const authorization = await authResp.json();
+      if (!authorization?.ok || authorization.authorized !== true ||
+          authorization.school_id !== session.school_id) {
+        return json({ error: "School Website permission denied" }, 403);
+      }
+      authorizedSchoolId = authorization.school_id;
+    }
+
     if ((kind === "logo" || kind === "cover") &&
         (typeof session.role !== "string" ||
          !["admin", "super_admin"].includes(session.role))) {
@@ -222,6 +243,8 @@ Deno.serve(async (req: Request) => {
       : kind === "admission"
         ? `${authorizedSchoolId}/admissions/${admissionId}/${crypto.randomUUID()}.${ext}`
         : `${authorizedSchoolId}/${kind}/${crypto.randomUUID()}.${ext}`;
+    // kind "website" therefore lands under <school_id>/website/, which the
+    // draft-save RPC requires for every logo/cover/gallery URL.
     const uploadUrl = `${supabaseUrl}/storage/v1/object/${bucket}/${path}`;
     // Student/admission photos contain personal data: do not instruct browsers or
     // shared caches to retain them for a year. Keep long-lived caching for public

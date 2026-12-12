@@ -5,16 +5,16 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <!-- Set these public deployment values when the website API is configured. The anon key is public, never a service-role key. -->
-  <meta name="scms-public-website-api-base" content="">
-  <meta name="scms-public-website-anon-key" content="">
+  <meta name="scms-public-website-api-base" content="https://rszgbryucqwmrdbsgwbb.supabase.co">
+  <meta name="scms-public-website-anon-key" content="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJzemdicnl1Y3F3bXJkYnNnd2JiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzA4MjkzNjcsImV4cCI6MjA4NjQwNTM2N30.uN2cpmL48H3ZEJlZADh6b06bwecANo1mzIwPSBZRI5g">
   <title>School Website — SCMS</title>
   <link rel="stylesheet" href="./styles.css">
 </head>
 <body>
   <header class="site-header">
-    <div class="brand"><span class="brand-mark" aria-hidden="true">S</span><div><span class="eyebrow">SCMS SCHOOL WEBSITE</span><h1 id="schoolName">School</h1></div></div>
+    <div class="brand"><span class="brand-mark" id="brandMark" aria-hidden="true">S</span><div><span class="eyebrow">SCMS SCHOOL WEBSITE</span><h1 id="schoolName">School</h1></div></div>
     <nav aria-label="Primary">
-      <a href="#about">About</a><a href="#programs">Programs</a><a href="#news">News</a>
+      <a href="#about">About</a><a href="#programs">Programs</a><a href="#news">News</a><a href="#gallery">Gallery</a>
       <a href="#admissions">Admissions</a><a href="./admission.html">Apply</a><a href="#contact">Contact</a>
     </nav>
   </header>
@@ -32,6 +32,7 @@
     <section id="programs" class="card"><h2>Programs</h2><div id="programList" class="grid"></div></section>
     <section id="facilities" class="card"><h2 id="facilitiesTitle">Facilities</h2><div id="facilityList" class="grid"></div></section>
     <section id="news" class="card"><h2 id="newsTitle">News & Events</h2><div id="newsList" class="grid"></div></section>
+    <section id="gallery" class="card"><h2 id="galleryTitle">Gallery</h2><div id="galleryList" class="gallery-grid"></div></section>
     <section id="admissions" class="card">
       <h2>Admissions</h2><p id="admissionsText">Admissions information will be published by the school.</p>
       <p><a class="cta cta-primary" href="./admission.html">Start an admission application →</a></p>

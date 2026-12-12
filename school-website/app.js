@@ -17,6 +17,32 @@
     const target=$("#"+id);
     if(target)target.replaceChildren();
   }
+  function safeMediaUrl(value){
+    return typeof value==="string"&&
+      /^https:\/\/rszgbryucqwmrdbsgwbb\.supabase\.co\/storage\/v1\/object\/public\/school-assets\/[A-Za-z0-9_-]+\/website\/[0-9a-f-]{36}\.(jpg|png|webp)$/i.test(value.trim())
+      ?value.trim():"";
+  }
+  function renderGallery(items){
+    const target=$("#galleryList");
+    if(!target)return;
+    target.replaceChildren();
+    (Array.isArray(items)?items:[]).slice(0,12).forEach(item=>{
+      const url=safeMediaUrl(item&&item.url);
+      if(!url)return;
+      const caption=typeof item.caption==="string"?item.caption.trim():"";
+      const figure=document.createElement("figure");
+      figure.className="gallery-item";
+      const img=document.createElement("img");
+      img.src=url;img.alt=caption||"School photo";img.loading="lazy";
+      figure.appendChild(img);
+      if(caption){
+        const cap=document.createElement("figcaption");
+        cap.textContent=caption;
+        figure.appendChild(cap);
+      }
+      target.appendChild(figure);
+    });
+  }
   function renderItems(id,items){
     const target=$("#"+id);
     if(!target)return;
@@ -39,7 +65,7 @@
     if(nav)nav.hidden=true;
     const heroActions=$("#heroActions");
     if(heroActions)heroActions.hidden=true;
-    ["about","programs","facilities","news","admissions","contact"].forEach(id=>{
+    ["about","programs","facilities","news","gallery","admissions","contact"].forEach(id=>{
       const section=$("#"+id);
       if(section)section.hidden=true;
     });
@@ -48,7 +74,7 @@
   function applySectionVisibility(content){
     const sections=Array.isArray(content.sections)?content.sections:[];
     const visibility=new Map(sections.filter(item=>item&&typeof item.id==="string").map(item=>[item.id,item.visible!==false]));
-    ["hero","about","programs","facilities","news","contact"].forEach(id=>{
+    ["hero","about","programs","facilities","news","gallery","contact"].forEach(id=>{
       const section=$("#"+id);
       if(section&&visibility.has(id))section.hidden=!visibility.get(id);
     });
@@ -75,6 +101,28 @@
     $("#contactText").textContent=content.contactText||"Please contact the school for more information.";
     $("#newsTitle").textContent="News & Events";
     $("#facilitiesTitle").textContent="Facilities";
+    const logoUrl=safeMediaUrl(content.logoUrl);
+    const brandMark=$("#brandMark");
+    if(brandMark){
+      brandMark.replaceChildren();
+      if(logoUrl){
+        const img=document.createElement("img");
+        img.src=logoUrl;img.alt="";
+        brandMark.appendChild(img);
+        brandMark.classList.add("has-logo");
+      }else{
+        brandMark.textContent=schoolName[0]?schoolName[0].toUpperCase():"S";
+        brandMark.classList.remove("has-logo");
+      }
+    }
+    const coverUrl=safeMediaUrl(content.coverUrl);
+    const hero=$("#hero");
+    if(hero){
+      hero.classList.toggle("has-cover",!!coverUrl);
+      hero.style.backgroundImage=coverUrl
+        ?"linear-gradient(rgba(10,20,30,.48),rgba(10,20,30,.48)),url(\""+coverUrl+"\")":"";
+    }
+    renderGallery(content.gallery);
     renderItems("programList",content.programs);
     renderItems("facilityList",content.facilities);
     renderItems("newsList",content.news);
@@ -85,6 +133,8 @@
     if(!Array.isArray(content.programs)||content.programs.length===0)$("#programs").hidden=true;
     if(!Array.isArray(content.facilities)||content.facilities.length===0)$("#facilities").hidden=true;
     if(!Array.isArray(content.news)||content.news.length===0)$("#news").hidden=true;
+    if(!$("#galleryList")||$("#galleryList").children.length===0)$("#gallery").hidden=true;
+    if(sections.some(item=>item&&item.type==="gallery"&&item.visible!==false)&&$("#galleryList").children.length>0)$("#gallery").hidden=false;
     const nav=$('nav[aria-label="Primary"]');
     if(nav)nav.querySelectorAll('a[href^="#"]').forEach(link=>{
       const section=$(link.getAttribute("href"));

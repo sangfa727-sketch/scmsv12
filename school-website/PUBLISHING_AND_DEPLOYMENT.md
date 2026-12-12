@@ -29,3 +29,28 @@ This is an implementation checklist, not a production deployment instruction. Th
 - Publishing does not create or update Student Core rows.
 - Public rendering uses published snapshots only; editing a draft does not change the live site until review and publication complete.
 - This feature reserves platform subdomains after the platform root domain is configured, but it does not provision DNS records, wildcard routing, custom domains, or SSL certificates. Those remain platform-operator responsibilities.
+
+## Live check 2026-12-13 and media
+
+- Live check of `https://scmsv12.vercel.app/school-website/` showed
+  "This school website is not published yet / not connected to its public
+  content service yet": the public page meta tags were empty, so it never
+  called the published-content RPC. The meta tags in `index.html` and
+  `admission.html` are now configured with the production Supabase origin
+  and public anon key (never a service-role key).
+- That alone does not make a school public. Still required, in order:
+  1. Apply the website migrations (including
+     `20261213120000_school_website_media.sql`) to production — separate
+     explicit approval, disposable-database test first.
+  2. Deploy the updated `upload-school-asset` Edge Function (kind
+     `website`, authorized by `website.manage`).
+  3. Choose and verify the platform root domain (wildcard DNS + TLS +
+     hosting routing), then register it in `website_platform_domains`.
+  4. In Website Studio: reserve the school subdomain, submit for review,
+     publish with `website.publish`, then activate the site.
+  5. Verify the school hostname serves the published page and unknown /
+     inactive hostnames stay unpublished.
+- Logo, cover and gallery (max 12, captioned) upload from Website Studio
+  through the Edge Function into `school-assets/<school_id>/website/`.
+  Draft normalization accepts only school-assets image URLs and
+  `rpc_school_website_save_draft` requires the actor school's own prefix.
