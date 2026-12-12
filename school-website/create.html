@@ -20,21 +20,41 @@
 </head>
 <body class="auth-pending">
   <style>.auth-pending .builder-header,.auth-pending .builder,.access-denied .builder-header,.access-denied .builder{display:none}.website-access-gate{position:fixed;inset:0;z-index:9999;display:grid;place-content:center;gap:12px;padding:24px;background:var(--ws-page,#f5f6f8);color:var(--ws-ink,#172033);text-align:center;font:500 16px system-ui}.website-access-gate[hidden]{display:none}.website-access-gate p{max-width:440px;margin:0;line-height:1.5}.website-access-gate button{justify-self:center;padding:10px 16px;border:0;border-radius:10px;background:var(--ws-accent,#172033);color:#fff;font:inherit}</style>
-  <section id="accessGate" class="website-access-gate" role="status" aria-live="polite"><strong>Verifying School Website access…</strong><p>Please wait while SCMS checks your signed-in session and school permissions.</p></section>
+  <section id="accessGate" class="website-access-gate" role="status" aria-live="polite"><strong>Verifying School Website access…</strong><p>Please wait while SCMS checks your signed-in session and school permissions.</p><a class="gate-back" href="../index.html">← Back to SCMS</a></section>
   <header class="builder-header">
-    <div class="brand"><span class="brand-mark">S</span><div><strong>Create your school website</strong><span>SCMS Website Studio</span></div></div>
-    <div class="header-actions"><button id="themeToggle" class="button secondary theme-toggle" type="button" aria-label="Switch to dark theme" aria-pressed="false">☾ Dark</button><span id="saveState" class="save-state">Draft</span><button id="siteAddressButton" class="button secondary" type="button">Website address</button><button id="admissionInboxButton" class="button secondary" type="button">Admissions</button><button id="previewToggle" class="button secondary" type="button" aria-expanded="false">Preview</button><button id="submitReviewButton" class="button secondary" type="button">Submit for review</button><button id="publishButton" class="button primary" type="button">Publish</button></div>
+    <div class="brand">
+      <a class="back-to-scms" href="../index.html" aria-label="Back to SCMS"><span aria-hidden="true">←</span><span class="back-label">SCMS</span></a>
+      <span class="brand-mark" aria-hidden="true">S</span>
+      <div class="brand-text"><strong>School Website</strong><span>Website Studio</span></div>
+      <span id="saveState" class="save-state" role="status" aria-live="polite">Draft</span>
+    </div>
+    <nav class="header-actions" aria-label="Website actions">
+      <button id="previewToggle" class="button secondary" type="button" aria-expanded="false">Preview</button>
+      <button id="admissionInboxButton" class="button secondary" type="button">Admissions</button>
+      <button id="siteAddressButton" class="button secondary" type="button">Address</button>
+      <button id="submitReviewButton" class="button secondary" type="button">Submit for review</button>
+      <button id="publishButton" class="button primary" type="button">Publish</button>
+      <button id="themeToggle" class="button secondary theme-toggle" type="button" aria-label="Switch to dark theme" aria-pressed="false" title="Theme">☾</button>
+    </nav>
   </header>
   <main class="builder">
     <section class="workspace" aria-label="Website editor">
-      <div class="workspace-top"><div><p class="eyebrow">WEBSITE STUDIO</p><h1>Start with a professional template.</h1><p class="muted">Choose the look once. Then simply fill in your school's information. SCMS takes care of the design.</p></div></div>
-      <section class="template-strip" aria-label="Website template">
-        <div><span class="section-kicker">1 · CHOOSE A TEMPLATE</span><strong id="templateName">Modern School</strong><small>A clean, welcoming school website. More templates can be added later.</small></div>
-        <button id="changeTemplate" class="button secondary" type="button">Change template</button>
-      </section>
-      <section class="content-strip" aria-label="School information">
-        <div><span class="section-kicker">2 · ADD YOUR INFORMATION</span><strong>Just fill in the fields you know.</strong><small>You can leave anything empty and come back later.</small></div>
-        <div class="field-progress" id="fieldProgress">0 of 6 completed</div>
+      <div class="workspace-top"><div><p class="eyebrow">WEBSITE STUDIO</p><h1>Start with a professional template.</h1><p class="muted">Choose the look once, then fill in your school's information. SCMS takes care of the design.</p></div></div>
+      <section class="guide-bar" aria-label="Getting started">
+        <div class="guide-cell">
+          <span class="section-kicker">1 · TEMPLATE</span>
+          <strong id="templateName">Modern School</strong>
+          <button id="changeTemplate" class="button secondary guide-button" type="button" aria-label="Change template">Change</button>
+        </div>
+        <div class="guide-cell">
+          <span class="section-kicker">2 · YOUR INFORMATION</span>
+          <strong>Fill in what you know — empty fields are fine.</strong>
+          <div class="progress-wrap"><span class="progress-track" aria-hidden="true"><span class="progress-fill" id="fieldProgressFill"></span></span><span class="field-progress" id="fieldProgress">0 of 6 completed</span></div>
+        </div>
+        <div class="guide-cell guide-cell-review">
+          <span class="section-kicker">3 · REVIEW</span>
+          <strong>Preview, then submit for review.</strong>
+        </div>
       </section>
       <nav class="section-nav" aria-label="Page sections"><span class="section-nav-label">Jump to</span><div class="section-nav-links"><a href="#hero">Home</a><a href="#about">About</a><a href="#programs">Programs</a><a href="#facilities">Facilities</a><a href="#news">News</a><a href="#contact">Contact</a></div></nav>
       <div class="page-canvas" id="pageCanvas" aria-label="Website page editor">
@@ -69,7 +89,7 @@
           <button class="editable body-placeholder" data-field="contactText" type="button">Phone · Email · Address · Location</button>
         </section>
       </div>
-      <section class="next-step-card"><span class="section-kicker">3 · REVIEW</span><strong>Preview your finished website before it goes live.</strong><small>Publishing will stay protected behind the authorized review workflow.</small><button id="addSectionBottom" class="add-section" type="button">＋ Add another content section</button></section>
+      <section class="next-step-card"><div><strong>Done for now?</strong><small>Your draft saves automatically. Preview it above, or head back to SCMS — you can return anytime from the sidebar.</small></div><button id="addSectionBottom" class="add-section" type="button">＋ Add a section</button></section>
     </section>
     <aside id="previewPanel" class="preview-panel" aria-label="Website preview">
       <div class="preview-top"><strong>Live preview</strong><button id="closePreview" class="icon-button" type="button" aria-label="Close preview">×</button></div>
@@ -147,7 +167,7 @@
         root.style.colorScheme = theme;
         if (persist) { try { localStorage.setItem('scms_theme', theme); } catch (_) {} }
         if (button) {
-          button.textContent = theme === 'dark' ? '☀ Light' : '☾ Dark';
+          button.textContent = theme === 'dark' ? '☀' : '☾';
           button.setAttribute('aria-label', theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme');
           button.setAttribute('aria-pressed', theme === 'dark' ? 'true' : 'false');
         }

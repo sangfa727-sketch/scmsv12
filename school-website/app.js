@@ -37,6 +37,8 @@
     $("#heroText").textContent=message||"School information will appear here after the school publishes its website.";
     const nav=$('nav[aria-label="Primary"]');
     if(nav)nav.hidden=true;
+    const heroActions=$("#heroActions");
+    if(heroActions)heroActions.hidden=true;
     ["about","programs","facilities","news","admissions","contact"].forEach(id=>{
       const section=$("#"+id);
       if(section)section.hidden=true;

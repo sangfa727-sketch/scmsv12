@@ -10482,3 +10482,20 @@ body > .modal-overlay.teacher-auth-overlay > .teacher-auth-sheet {
     max-height: calc(100dvh - 16px) !important;
   }
 }
+
+/* School Website sidebar entry: it opens its own Studio page, so it
+   carries a chevron affordance and a full 44px touch target. */
+.sidebar-item-website { min-height: 44px; }
+.sidebar-item-website .sidebar-label { flex: 1; min-width: 0; }
+.sidebar-item-chevron {
+  margin-left: auto;
+  font-size: 17px;
+  line-height: 1;
+  color: var(--text2, #8a94a0);
+  transition: transform .16s cubic-bezier(.2,.8,.2,1);
+}
+.sidebar-item-website:hover .sidebar-item-chevron { transform: translateX(2px); }
+.sidebar-item-website.is-navigating { opacity: .65; pointer-events: none; }
+@media (prefers-reduced-motion: reduce) {
+  .sidebar-item-chevron { transition: none; }
+}

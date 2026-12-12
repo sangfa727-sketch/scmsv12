@@ -119,12 +119,14 @@ function renderSidebar() {
       ${items.map(it => {
         const badgeCount = it.id === 'leave' ? (window.APP.pendingLeaveCount || 0) : 0;
         return `
-        <button type="button" class="sidebar-item ${window.APP.currentPage === it.id ? 'active' : ''}"
+        <button type="button" class="sidebar-item ${it.id === 'website' ? 'sidebar-item-website' : ''} ${window.APP.currentPage === it.id ? 'active' : ''}"
           data-page="${esc(it.id)}" aria-current="${window.APP.currentPage === it.id ? 'page' : 'false'}"
-          onclick="${it.id === 'website' ? "window.location.href='school-website/create.html'" : `sidebarGo('${esc(it.id)}')`}">
-          <span class="sidebar-icon">${it.icon}</span>
+          ${it.id === 'website' ? `aria-label="${esc(it.label())}"` : ''}
+          onclick="${it.id === 'website' ? 'openSchoolWebsite(this)' : `sidebarGo('${esc(it.id)}')`}">
+          <span class="sidebar-icon" aria-hidden="true">${it.icon}</span>
           <span class="sidebar-label">${esc(typeof it.label === 'function' ? it.label() : t(it.key))}</span>
           ${badgeCount ? `<span class="sidebar-badge" aria-label="${badgeCount}">${badgeCount > 99 ? '99+' : badgeCount}</span>` : ''}
+          ${it.id === 'website' ? '<span class="sidebar-item-chevron" aria-hidden="true">›</span>' : ''}
         </button>`;
       }).join('')}
     </nav>
@@ -141,6 +143,16 @@ function renderSidebar() {
       <div class="sidebar-version">v${esc(SCMS_CONFIG.VERSION)} · ${esc(window.APP.platform)}</div>
     </div>`;
 }
+
+// School Website is its own page (Website Studio), not an in-app tab:
+// close the drawer first, guard against double-taps, then navigate.
+// The Studio header carries an always-visible "← SCMS" link back here.
+window.openSchoolWebsite = function(btn) {
+  if (btn && btn.dataset.navigating === '1') return;
+  if (btn) { btn.dataset.navigating = '1'; btn.setAttribute('aria-busy', 'true'); btn.classList.add('is-navigating'); }
+  closeSidebar();
+  window.location.href = 'school-website/create.html';
+};
 
 window.sidebarGo = function(pageId) {
   closeSidebar();
