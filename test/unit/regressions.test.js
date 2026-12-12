@@ -460,7 +460,7 @@ test('filter controls preserve native button semantics and selected state', () =
 });
 test('sidebar navigation preserves active and native button accessibility state', () => {
   const sidebar = read('js/17_sidebar.js');
-  assert.ok(sidebar.includes('<button type="button" class="sidebar-item ${window.APP.currentPage === it.id ? \'active\' : \'\'}"'));
+  assert.ok(sidebar.includes("class=\"sidebar-item ${it.id === 'website' ? 'sidebar-item-website' : ''} ${window.APP.currentPage === it.id ? 'active' : ''}\""));
   assert.ok(sidebar.includes('data-page="${esc(it.id)}" aria-current="${window.APP.currentPage === it.id ? \'page\' : \'false\'}"'));
   assert.ok(sidebar.includes('sidebar-badge" aria-label="${badgeCount}"'));
   assert.ok(sidebar.includes('<button type="button" class="sidebar-item" onclick="sidebarGo(\'more\')">'));

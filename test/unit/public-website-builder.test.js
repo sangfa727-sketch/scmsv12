@@ -9,7 +9,7 @@ test('template-first website studio stays outside private SCMS data',()=>{
  const html=read('school-website/create.html'),js=read('school-website/create.js');
  assert.match(html,/Start with a professional template/i);
  assert.match(html,/data-template="modern"/);
- assert.match(html,/Add your information/i);
+ assert.match(html,/YOUR INFORMATION/i);assert.match(html,/class="guide-bar"/);assert.match(html,/back-to-scms/);
  assert.match(js,/localStorage/);
  assert.doesNotMatch(js,/service_role|students|attendance|billing|health/i);
  assert.match(js,/rpc_school_website_list_admissions/);
