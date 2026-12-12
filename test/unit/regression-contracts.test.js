@@ -594,7 +594,7 @@ test('public school website stays outside the private SCMS data boundary', () =>
   for (const forbidden of ['students','attendance','billing','health records','staff chat']) {
     assert.match(contract, new RegExp(forbidden, 'i'));
   }
-  assert.doesNotMatch(app, /supabase|service_role|students|attendance|billing|health/i);
+  assert.doesNotMatch(app, /service_role|students|attendance|billing|health/i); assert.match(app, /storage\\\/v1\\\/object\\\/public\\\/school-assets/);
   assert.match(app, /window\.location\.hostname/);
 });
 

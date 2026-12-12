@@ -49,7 +49,7 @@ test('public admission migration isolates private intake and grants RPC only to 
 test('admission form only submits when an HTTPS backend origin is configured and preserves safe retry idempotency', () => {
   const html = read('school-website/admission.html');
   const js = read('school-website/admission.js');
-  assert.match(html, /name="scms-public-website-api-base" content=""/);
+  assert.match(html, /name="scms-public-website-api-base" content="https:\/\/[a-z0-9-]+\.supabase\.co"/);
   assert.match(html, /id="submitAdmissionButton"/);
   assert.match(js, /normalizeApiBase/);
   assert.match(js, /url\.protocol!=="https:"/);

@@ -261,3 +261,28 @@ body[data-template="premium"] .site-block{padding-top:54px;padding-bottom:54px}
   .guide-bar{grid-template-columns:1fr}
   .guide-cell+.guide-cell{border-left:0;border-top:1px solid var(--ws-line)}
 }
+
+/* Logo / cover / gallery media */
+.media-placeholder{overflow:hidden;padding:0}
+.media-placeholder img{width:100%;height:100%;object-fit:contain;display:block}
+#logoPreview{display:grid;place-items:center;width:100%;height:100%;padding:8px}
+#logoPreview:has(img){padding:6px}
+.cover-upload{border:1px dashed #b9c5ce;background:rgba(255,255,255,.75);color:#52616d;border-radius:999px;padding:8px 14px;font-size:.76rem;font-weight:750;min-height:40px}
+.cover-upload:hover{border-color:#7892a7;background:#f4f8fb}
+.hero-block.has-cover{background-size:cover;background-position:center}
+.hero-block.has-cover .editable-title,.hero-block.has-cover .editable-subtitle{color:#fff;border-color:rgba(255,255,255,.45);background:rgba(10,20,30,.25)}
+.gallery-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+.gallery-card{margin:0;border:1px solid var(--line);border-radius:15px;overflow:hidden;background:#fff}
+.gallery-card img{width:100%;aspect-ratio:4/3;object-fit:cover;display:block}
+.gallery-card figcaption{position:relative;display:flex;align-items:center;padding:6px 34px 6px 10px;min-height:40px}
+.gallery-caption{border:0;background:transparent;color:#52616d;font-size:.76rem;font-weight:700;text-align:left;padding:6px 0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gallery-hint{font-size:.74rem;color:#89949d;margin:10px 0 0}
+.mini-logo img{width:100%;height:100%;object-fit:contain;border-radius:inherit}
+.mini-hero.has-cover{background-size:cover;background-position:center}
+.mini-hero.has-cover h1,.mini-hero.has-cover p{color:#fff}
+.mini-gallery{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.mini-gallery img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:10px;display:block}
+@media(max-width:620px){.gallery-grid{grid-template-columns:repeat(auto-fill,minmax(120px,1fr))}}
+.media-actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.media-remove{border:0;background:transparent;color:#b42318;font-size:.76rem;font-weight:750;min-height:40px;padding:8px 6px}
+.hero-block.has-cover .media-remove{color:#ffb4a8}
