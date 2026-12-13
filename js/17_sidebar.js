@@ -55,6 +55,7 @@ const SIDEBAR_PERMISSION = Object.freeze({
 function _sidebarCanAccess(pageId) {
   const A = window.APP || {};
   if (pageId === 'website') {
+    if (typeof window.isSchoolWebsiteEnabled !== 'function' || !window.isSchoolWebsiteEnabled()) return false;
     // Keep sidebar visibility consistent with More; server-side RPC remains authoritative.
     if (A.is_admin) return true;
     const role = String(A.teacher_role || A.role || '').trim().toLowerCase().replace(/[ -]+/g, '_');

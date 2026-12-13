@@ -92,6 +92,16 @@ function _scmsEnvironmentConfig() {
 
 const SCMS_CONFIG = _scmsEnvironmentConfig();
 
+// School Website entry points (sidebar + More/settings tile) are hidden for
+// now, until publishing is production-ready. Flip this one flag to true to
+// show them again; a staging config may override it for testing.
+if (typeof SCMS_CONFIG.SCHOOL_WEBSITE_ENABLED !== 'boolean') {
+  SCMS_CONFIG.SCHOOL_WEBSITE_ENABLED = false;
+}
+window.isSchoolWebsiteEnabled = function() {
+  return SCMS_CONFIG.SCHOOL_WEBSITE_ENABLED === true;
+};
+
 // ─── PLATFORM DETECTION ─────────────────────────────────────────────────────
 // Used everywhere we need to know "are we inside Telegram (hide chat/sidebar)
 // or running as native/standalone app (show full UI)?"
