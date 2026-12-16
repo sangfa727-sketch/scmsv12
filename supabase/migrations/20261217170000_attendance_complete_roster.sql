@@ -6,7 +6,7 @@ CREATE OR REPLACE FUNCTION public.rpc_save_attendance(
   p_session_token text, p_class text, p_date date, p_records jsonb
 ) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER
-SET search_path = public, extensions
+SET search_path = public, extensions, pg_temp
 AS $function$
 DECLARE
   v_sess record; v_count integer := 0; v_total integer := 0; v_distinct integer := 0;
