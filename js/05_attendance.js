@@ -111,7 +111,6 @@ window.selectAttendClass = function(cls) {
   _attendClass = cls;
   _attendMarks = {};
   _attendNotes = {};
-  _attendNotes = {};
   document.querySelectorAll('#attendClassChips .chip').forEach(b => {
     b.classList.toggle('active', b.dataset.class === cls);
   });
@@ -387,8 +386,14 @@ function _renderAttendStats() {
   const students = window.APP.students.filter(s => s.class === _attendClass && s.status === 'Active');
   const total   = students.length;
   const counts  = { P: 0, A: 0, L: 0, T: 0, S: 0, E: 0, H: 0 };
-  const marked  = Object.values(_attendMarks).filter(v => counts[v] !== undefined).length;
-  Object.values(_attendMarks).forEach(v => { if (counts[v] !== undefined) counts[v]++; });
+  let marked = 0;
+  students.forEach(s => {
+    const status = _attendMarks[s.student_id];
+    if (counts[status] !== undefined) {
+      counts[status]++;
+      marked++;
+    }
+  });
   const present = counts.P;
   const absent  = counts.A + counts.S;
   const pct     = total ? Math.round((marked / total) * 100) : 0;
