@@ -299,11 +299,6 @@ window.saveAttendNote = async function(studentId) {
     return;
   }
 
-  if (records.some(r => !attendanceStatusIsValid(r.status))) {
-    showToast(t('att.saveFailed', { err: t('att.notMarkedYet') }));
-    return;
-  }
-
   try {
     await API.saveAttendance(_attendClass, _attendDate, records);
 
@@ -391,8 +386,8 @@ function _renderAttendStats() {
 
   const students = window.APP.students.filter(s => s.class === _attendClass && s.status === 'Active');
   const total   = students.length;
-  const marked  = Object.values(_attendMarks).filter(v => counts[v] !== undefined).length;
   const counts  = { P: 0, A: 0, L: 0, T: 0, S: 0, E: 0, H: 0 };
+  const marked  = Object.values(_attendMarks).filter(v => counts[v] !== undefined).length;
   Object.values(_attendMarks).forEach(v => { if (counts[v] !== undefined) counts[v]++; });
   const present = counts.P;
   const absent  = counts.A + counts.S;
