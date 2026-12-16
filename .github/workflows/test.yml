@@ -848,3 +848,43 @@ jobs:
         env:
           PGPASSWORD: scms_ai_auth_test
         run: psql -h 127.0.0.1 -U scms_ai_auth_test -d scms_ai_auth_test -v ON_ERROR_STOP=1 -f test/db/ai_execution_two_phase_authorization_runtime_test.sql
+
+
+  ai-chat-context-teacher-scope-runtime:
+    name: AI chat context teacher and tenant isolation runtime test
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: scms_ai_context_test
+          POSTGRES_PASSWORD: scms_ai_context_test
+          POSTGRES_DB: scms_ai_context_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U scms_ai_context_test -d scms_ai_context_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install PostgreSQL client
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+      - name: Wait for isolated PostgreSQL
+        env:
+          PGPASSWORD: scms_ai_context_test
+        run: |
+          for i in {1..30}; do
+            pg_isready -h 127.0.0.1 -p 5432 -U scms_ai_context_test -d scms_ai_context_test && exit 0
+            sleep 1
+          done
+          exit 1
+      - name: Apply isolated schema fixture, proposed migration, and runtime assertions
+        env:
+          PGPASSWORD: scms_ai_context_test
+        run: |
+          psql -h 127.0.0.1 -U scms_ai_context_test -d scms_ai_context_test -v ON_ERROR_STOP=1 \
+            -f test/db/ai_chat_context_teacher_scope_schema_fixture.sql \
+            -f supabase/migrations/20261106120000_ai_chat_context_teacher_scope.sql \
+            -f test/db/ai_chat_context_teacher_scope_runtime_test.sql
