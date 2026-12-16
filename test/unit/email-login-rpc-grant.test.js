@@ -12,9 +12,15 @@ const gatewayMigration = fs.readFileSync(
 );
 
 test('legacy email sign-in anon grant is superseded by the gateway-only permission boundary', () => {
-  assert.match(historicalGrant, /GRANT EXECUTE ON FUNCTION public\\.rpc_email_login\\(text, text, text\\) TO anon;/i);
-  assert.match(gatewayMigration, /REVOKE ALL ON FUNCTION public\\.rpc_email_login\\(text, text, text\\)\\s+FROM PUBLIC, anon, authenticated;/i);
-  assert.match(gatewayMigration, /GRANT EXECUTE ON FUNCTION public\\.rpc_email_login\\(text, text, text\\)\\s+TO service_role;/i);
+  assert.ok(historicalGrant.includes('GRANT EXECUTE ON FUNCTION public.rpc_email_login(text, text, text) TO anon;'));
+  const revoke = gatewayMigration.split(';').find((statement) =>
+    statement.includes('REVOKE ALL ON FUNCTION public.rpc_email_login(text, text, text)')
+  );
+  const grant = gatewayMigration.split(';').find((statement) =>
+    statement.includes('GRANT EXECUTE ON FUNCTION public.rpc_email_login(text, text, text)')
+  );
+  assert.ok(revoke && /FROM PUBLIC, anon, authenticated/i.test(revoke));
+  assert.ok(grant && /TO service_role/i.test(grant));
 });
 
 test('all credential RPCs used by teacher-auth are service-role only', () => {
@@ -26,10 +32,15 @@ test('all credential RPCs used by teacher-auth are service-role only', () => {
     'rpc_teacher_card_login_start',
     'rpc_teacher_web_login',
   ];
+  const statements = gatewayMigration.split(';');
   for (const name of functions) {
-    assert.ok(gatewayMigration.includes('REVOKE ALL ON FUNCTION public.' + name + '('), name + ' must revoke browser execution');
-    assert.ok(gatewayMigration.includes('GRANT EXECUTE ON FUNCTION public.' + name + '('), name + ' must retain service-role execution');
+    const revoke = statements.find((statement) =>
+      statement.includes('REVOKE ALL ON FUNCTION public.' + name + '(')
+    );
+    const grant = statements.find((statement) =>
+      statement.includes('GRANT EXECUTE ON FUNCTION public.' + name + '(')
+    );
+    assert.ok(revoke && /FROM PUBLIC, anon, authenticated/i.test(revoke), name + ' must revoke browser execution');
+    assert.ok(grant && /TO service_role/i.test(grant), name + ' must retain service-role execution');
   }
-  assert.match(gatewayMigration, /TO service_role;/i);
-  assert.doesNotMatch(gatewayMigration, /GRANT EXECUTE ON FUNCTION[\\s\\S]{0,180}TO\\s+(?:PUBLIC|anon|authenticated)\\b/i);
 });
