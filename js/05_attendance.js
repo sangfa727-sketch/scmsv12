@@ -14,7 +14,7 @@
 
 let _attendClass   = null;
 let _attendDate    = new Date().toISOString().slice(0, 10);
-let _attendMarks   = {};   // { student_id: status_code }
+let _attendMarks   = {};   // { student_id: status_code | null (explicitly cleared) }
 let _attendNotes   = {};   // { student_id: note_text }
 let _stripAnchor   = new Date();   // last (rightmost) day shown in the date strip
 
@@ -73,6 +73,7 @@ window.resetDateStripToToday = function() {
   _stripAnchor = new Date();
   _attendDate  = new Date().toISOString().slice(0, 10);
   _attendMarks = {};
+  _attendNotes = {};
   _renderDateStrip();
   if (_attendClass) _renderAttendGrid(_attendClass);
 };
@@ -109,7 +110,6 @@ function _renderAttendClassChips() {
 window.selectAttendClass = function(cls) {
   _attendClass = cls;
   _attendMarks = {};
-  _attendNotes = {};
   _attendNotes = {};
   document.querySelectorAll('#attendClassChips .chip').forEach(b => {
     b.classList.toggle('active', b.dataset.class === cls);
@@ -157,9 +157,12 @@ function _renderAttendGrid(cls) {
     a => a.class === cls && a.date === _attendDate
   );
   existing.forEach(a => {
-    _attendMarks[a.student_id] = a.status;
-    if (a.note) _attendNotes[a.student_id] = a.note;
-    else delete _attendNotes[a.student_id];
+    if (!Object.prototype.hasOwnProperty.call(_attendMarks, a.student_id)) {
+      _attendMarks[a.student_id] = a.status;
+    }
+    if (!Object.prototype.hasOwnProperty.call(_attendNotes, a.student_id)) {
+      _attendNotes[a.student_id] = a.note || '';
+    }
   });
 
   const codes = _getAttendanceCodes();
@@ -209,8 +212,13 @@ function _renderAttendGrid(cls) {
   _renderAttendStats();
 }
 
+function attendanceStatusIsValid(status) {
+  return ['P', 'A', 'L', 'T', 'S', 'E', 'H'].includes(String(status || '').toUpperCase());
+}
+
 window.markAttend = function(studentId, code) {
-  _attendMarks[studentId] = code;
+  if (!attendanceStatusIsValid(code)) return;
+  _attendMarks[studentId] = String(code).toUpperCase();
   const row = document.getElementById(`arow-${studentId}`);
   if (row) {
     row.dataset.marked = '1';
@@ -281,10 +289,14 @@ window.saveAttendNote = async function(studentId) {
     const isEdited = s.student_id === studentId;
     return {
       student_id: s.student_id,
-      status: _attendMarks[s.student_id] || row?.status || 'P',
+      status: Object.prototype.hasOwnProperty.call(_attendMarks, s.student_id) ? _attendMarks[s.student_id] : row?.status,
       note: isEdited ? (txt || null) : (_attendNotes[s.student_id] || row?.note || null),
     };
   });
+  if (records.some(r => !attendanceStatusIsValid(r.status))) {
+    showToast(t('att.saveFailed', { err: t('att.notMarkedYet') }));
+    return;
+  }
 
   try {
     await API.saveAttendance(_attendClass, _attendDate, records);
@@ -314,7 +326,7 @@ window.saveAttendNote = async function(studentId) {
 };
 
 window.markAllAttend = function(code) {
-  if (!_attendClass) return;
+  if (!_attendClass || !attendanceStatusIsValid(code)) return;
   const students = window.APP.students.filter(s => s.class === _attendClass && s.status === 'Active');
   students.forEach(s => { _attendMarks[s.student_id] = code; });
   _renderAttendGrid(_attendClass);
@@ -323,7 +335,8 @@ window.markAllAttend = function(code) {
 };
 
 window.clearAllAttend = function() {
-  _attendMarks = {};
+  const students = window.APP.students.filter(s => s.class === _attendClass && s.status === 'Active');
+  _attendMarks = Object.fromEntries(students.map(s => [s.student_id, null]));
   _attendNotes = {};
   if (_attendClass) _renderAttendGrid(_attendClass);
   showToast(t('att.cleared'));
@@ -372,9 +385,15 @@ function _renderAttendStats() {
 
   const students = window.APP.students.filter(s => s.class === _attendClass && s.status === 'Active');
   const total   = students.length;
-  const marked  = Object.keys(_attendMarks).length;
   const counts  = { P: 0, A: 0, L: 0, T: 0, S: 0, E: 0, H: 0 };
-  Object.values(_attendMarks).forEach(v => { if (counts[v] !== undefined) counts[v]++; });
+  let marked = 0;
+  students.forEach(s => {
+    const status = _attendMarks[s.student_id];
+    if (counts[status] !== undefined) {
+      counts[status]++;
+      marked++;
+    }
+  });
   const present = counts.P;
   const absent  = counts.A + counts.S;
   const pct     = total ? Math.round((marked / total) * 100) : 0;
@@ -544,9 +563,16 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const records = students.map(s => ({
       student_id: s.student_id,
-      status:     _attendMarks[s.student_id] || 'P',
+      status:     _attendMarks[s.student_id],
       note:       _attendNotes[s.student_id] || null,
     }));
+
+    const unmarkedStudents = students.filter(s => !attendanceStatusIsValid(_attendMarks[s.student_id]));
+    if (unmarkedStudents.length) {
+      showToast(t('att.saveFailed', { err: `${unmarkedStudents.length} · ${t('att.notMarkedYet')}` }));
+      _renderAttendStats();
+      return;
+    }
 
     btn.disabled = true;
     btn.textContent = t('common.saving');
