@@ -7,7 +7,7 @@ RETURNS boolean LANGUAGE sql STABLE AS 'SELECT p_token = ''token-a'' AND p_permi
 DO $$ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='anon') THEN CREATE ROLE anon; END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='authenticated') THEN CREATE ROLE authenticated; END IF;
-END $attendance_test$;
+END $;
 
 CREATE TABLE public.teachers(teacher_id text primary key, status text not null);
 CREATE TABLE public.app_web_sessions(
@@ -87,4 +87,4 @@ BEGIN
   IF NOT EXISTS(SELECT 1 FROM audit_log WHERE school_id='school-a' AND action='attendance.save') THEN
     RAISE EXCEPTION 'attendance save audit event missing';
   END IF;
-END $$;
+END $attendance_test$;
