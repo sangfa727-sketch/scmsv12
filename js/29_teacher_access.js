@@ -209,6 +209,19 @@ async function _teacherAccessRpc(action, teacherId, extra) {
 
 /* Full four-language helper dictionaries are defined above. */
 
+let _taRenderGeneration = 0;
+
+function _taStartOperation(root) {
+  if (!root || root.dataset.busy === 'true') return null;
+  root.dataset.busy = 'true';
+  root.querySelectorAll('button, select').forEach(function(el) { el.disabled = true; });
+  return function() {
+    if (!root.isConnected) return;
+    root.dataset.busy = 'false';
+    root.querySelectorAll('button, select').forEach(function(el) { el.disabled = false; });
+  };
+}
+
 function _taOpt(value, label, selected) {
   return '<option value="' + esc(value) + '"' + (String(value) === String(selected) ? ' selected' : '') + '>' + esc(label) + '</option>';
 }
@@ -287,7 +300,15 @@ function _taStateClass(state) {
 async function _renderTeacherAccess() {
   const root = document.getElementById('teacherAccessRoot');
   if (!root) return false;
+  const generation = ++_taRenderGeneration;
   const teacherId = root.dataset.teacherId;
+  const selectedScopes = {};
+  root.querySelectorAll('.teacher-access-perm-row').forEach(function(row) {
+    selectedScopes[row.dataset.permission] = {
+      className: row.querySelector('.teacher-access-class')?.value || '',
+      subjectId: row.querySelector('.teacher-access-subject')?.value || ''
+    };
+  });
   root.innerHTML = '<div class="teacher-access-skeleton" aria-busy="true"><div class="teacher-access-skeleton-row"></div><div class="teacher-access-skeleton-row"></div><div class="teacher-access-skeleton-row"></div><span class="teacher-access-skeleton-label">' + _taUi('loading') + '</span></div>';
 
   try {
@@ -295,6 +316,7 @@ async function _renderTeacherAccess() {
       _teacherAccessRpc('catalog', teacherId),
       _teacherAccessRpc('list', teacherId)
     ]);
+    if (generation !== _taRenderGeneration || !root.isConnected || document.getElementById('teacherAccessRoot') !== root) return false;
     const catalog = results[0] || {};
     const data = results[1] || {};
     const teacher = data.teacher || {};
@@ -360,6 +382,16 @@ async function _renderTeacherAccess() {
     });
     html += '</div></section>';
     root.innerHTML = html;
+    if (root.dataset.busy === 'true') root.querySelectorAll('button, select').forEach(function(el) { el.disabled = true; });
+
+    root.querySelectorAll('.teacher-access-perm-row').forEach(function(row) {
+      const previous = selectedScopes[row.dataset.permission];
+      if (!previous) return;
+      const classSelect = row.querySelector('.teacher-access-class');
+      const subjectSelect = row.querySelector('.teacher-access-subject');
+      if (classSelect && Array.from(classSelect.options).some(function(o){ return o.value === previous.className; })) classSelect.value = previous.className;
+      if (subjectSelect && Array.from(subjectSelect.options).some(function(o){ return o.value === previous.subjectId; })) subjectSelect.value = previous.subjectId;
+    });
 
     root.querySelectorAll('.teacher-access-perm-state').forEach(function(select) {
       select.addEventListener('change', function(){ teacherAccessSavePermission(select); });
@@ -393,9 +425,11 @@ async function _renderTeacherAccess() {
       row.querySelectorAll('.teacher-access-class, .teacher-access-subject').forEach(function(sel) {
         sel.addEventListener('change', refresh);
       });
+      refresh();
     });
     return true;
   } catch (e) {
+    if (generation !== _taRenderGeneration || !root.isConnected || document.getElementById('teacherAccessRoot') !== root) return false;
     root.innerHTML = '<div class="form-error">' + _taErrorMessage(e, 'loadFailed') + '</div>';
     return false;
   }
@@ -434,54 +468,75 @@ window.openTeacherAccess = async function(teacherId, teacherName) {
 window.teacherAccessAddClass = async function() {
   const root = document.getElementById('teacherAccessRoot');
   const value = document.getElementById('taClass')?.value;
-  if (!value) return showToast('' + _taUi('classRequired') + '');
-  try { await _teacherAccessRpc('class_add', root.dataset.teacherId, {p_class_name:value,p_assignment_type:'class_teacher'}); await _renderTeacherAccess(); }
-  catch(e){ showToast(_taErrorMessage(e, 'classAddFailed')); }
+  if (!value) return showToast(_taUi('classRequired'));
+  const release = _taStartOperation(root);
+  if (!release) return;
+  try {
+    await _teacherAccessRpc('class_add', root.dataset.teacherId, {p_class_name:value,p_assignment_type:'class_teacher'});
+    await _renderTeacherAccess();
+  } catch(e) { showToast(_taErrorMessage(e, 'classAddFailed')); }
+  finally { release(); }
 };
 
 window.teacherAccessRemoveClass = async function(className, assignmentType) {
   const root = document.getElementById('teacherAccessRoot');
-  try { await _teacherAccessRpc('class_remove', root.dataset.teacherId, {p_class_name:className,p_assignment_type:assignmentType}); await _renderTeacherAccess(); }
-  catch(e){ showToast(_taErrorMessage(e, 'classRemoveFailed')); }
+  const release = _taStartOperation(root);
+  if (!release) return;
+  try {
+    await _teacherAccessRpc('class_remove', root.dataset.teacherId, {p_class_name:className,p_assignment_type:assignmentType});
+    await _renderTeacherAccess();
+  } catch(e) { showToast(_taErrorMessage(e, 'classRemoveFailed')); }
+  finally { release(); }
 };
 
 window.teacherAccessAddSubject = async function() {
   const root = document.getElementById('teacherAccessRoot');
   const cls = document.getElementById('taSubjectClass')?.value;
   const subject = Number(document.getElementById('taSubject')?.value);
-  if (!cls || !subject) return showToast('' + _taUi('classSubjectRequired') + '');
-  try { await _teacherAccessRpc('subject_add', root.dataset.teacherId, {p_class_name:cls,p_subject_id:subject}); await _renderTeacherAccess(); }
-  catch(e){ showToast(_taErrorMessage(e, 'subjectAddFailed')); }
+  if (!cls || !subject) return showToast(_taUi('classSubjectRequired'));
+  const release = _taStartOperation(root);
+  if (!release) return;
+  try {
+    await _teacherAccessRpc('subject_add', root.dataset.teacherId, {p_class_name:cls,p_subject_id:subject});
+    await _renderTeacherAccess();
+  } catch(e) { showToast(_taErrorMessage(e, 'subjectAddFailed')); }
+  finally { release(); }
 };
 
 window.teacherAccessRemoveSubject = async function(className, subjectId) {
   const root = document.getElementById('teacherAccessRoot');
-  try { await _teacherAccessRpc('subject_remove', root.dataset.teacherId, {p_class_name:className,p_subject_id:Number(subjectId)}); await _renderTeacherAccess(); }
-  catch(e){ showToast(_taErrorMessage(e, 'subjectRemoveFailed')); }
+  const release = _taStartOperation(root);
+  if (!release) return;
+  try {
+    await _teacherAccessRpc('subject_remove', root.dataset.teacherId, {p_class_name:className,p_subject_id:Number(subjectId)});
+    await _renderTeacherAccess();
+  } catch(e) { showToast(_taErrorMessage(e, 'subjectRemoveFailed')); }
+  finally { release(); }
 };
 
 window.teacherAccessSavePermission = async function(select) {
   const root = document.getElementById('teacherAccessRoot');
   const row = select.closest('.teacher-access-perm-row');
+  if (!root || !row) return;
   const key = row.dataset.permission;
   const scope = row.dataset.scope;
   const cls = row.querySelector('.teacher-access-class')?.value || null;
   const subjectRaw = row.querySelector('.teacher-access-subject')?.value || null;
   const subject = subjectRaw ? Number(subjectRaw) : null;
-  if ((scope === 'class' || scope === 'class_subject') && !cls) { showToast('' + _taUi('classRequired') + ''); select.value='default'; return; }
+  if ((scope === 'class' || scope === 'class_subject') && !cls) { showToast(_taUi('classRequired')); select.value='default'; return; }
   if ((scope === 'subject' || scope === 'class_subject') && !subject) { showToast(_taUi('classSubjectRequired')); select.value='default'; return; }
+  const release = _taStartOperation(root);
+  if (!release) return;
   try {
     if (select.value === 'default') {
       await _teacherAccessRpc('permission_remove', root.dataset.teacherId, {p_permission_key:key,p_scope_type:scope,p_class_name:cls,p_subject_id:subject});
     } else {
       await _teacherAccessRpc('permission_set', root.dataset.teacherId, {p_permission_key:key,p_allowed:select.value === 'allow',p_scope_type:scope,p_class_name:cls,p_subject_id:subject});
     }
-    // Re-read the persisted server state before claiming the change is saved.
-    // This prevents a local <select> value from looking successful when the DB write failed.
     const refreshed = await _renderTeacherAccess();
     showToast(refreshed ? _taUi('saved') : _taUi('saveRefreshFailed'));
   } catch(e) {
     await _renderTeacherAccess();
     showToast(_taErrorMessage(e, 'saveFailed'));
-  }
+  } finally { release(); }
 };

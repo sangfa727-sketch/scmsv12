@@ -207,7 +207,8 @@ test('Permission updates map Default to removal and Allow/Deny to persisted bool
   assert.match(save, /p_scope_type:scope/);
   assert.match(save, /p_permission_key:key/);
   assert.match(save, /await _renderTeacherAccess\(\)/);
-  assert.match(save, /Re-read the persisted server state/);
+  assert.match(save, /const release = _taStartOperation\(root\)/);
+  assert.match(save, /finally \{ release\(\); \}/);
   assert.match(save, /catch\(e\)/);
 });
 

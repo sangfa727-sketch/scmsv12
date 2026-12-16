@@ -949,3 +949,70 @@ BEGIN
   RAISE NOTICE 'Legacy Manage Teacher RPC audit and validation tests passed.';
 END
 $legacy_teacher_rpc_assertions$;
+
+
+-- Positive removal coverage: assignments are soft-deleted and every permission
+-- scope can be reset to Default without affecting a neighboring scope.
+DO $positive_remove_assertions$
+DECLARE
+  v jsonb;
+  v_count integer;
+BEGIN
+  v := public.rpc_manage_teacher_access('admin-a-token','class_add','teacher-a','Grade A1',NULL,'class_teacher',NULL,NULL,NULL);
+  IF v->>'ok' <> 'true' THEN RAISE EXCEPTION 'class_add setup failed: %', v; END IF;
+  v := public.rpc_manage_teacher_access('admin-a-token','class_remove','teacher-a','Grade A1',NULL,'class_teacher',NULL,NULL,NULL);
+  IF v->>'ok' <> 'true' OR v->'assignment'->>'is_active' <> 'false' THEN
+    RAISE EXCEPTION 'class_remove must soft-delete the exact assignment: %', v;
+  END IF;
+  SELECT count(*) INTO v_count FROM public.teacher_class_assignments
+   WHERE school_id='school-a' AND teacher_id='teacher-a' AND class_name='Grade A1'
+     AND assignment_type='class_teacher' AND is_active=true;
+  IF v_count <> 0 THEN RAISE EXCEPTION 'Removed class assignment remains active'; END IF;
+
+  v := public.rpc_manage_teacher_access('admin-a-token','subject_add','teacher-a','Grade A1',101,NULL,NULL,NULL,NULL);
+  IF v->>'ok' <> 'true' THEN RAISE EXCEPTION 'subject_add setup failed: %', v; END IF;
+  v := public.rpc_manage_teacher_access('admin-a-token','subject_remove','teacher-a','Grade A1',101,NULL,NULL,NULL,NULL);
+  IF v->>'ok' <> 'true' OR v->'assignment'->>'is_active' <> 'false' THEN
+    RAISE EXCEPTION 'subject_remove must soft-delete the exact assignment: %', v;
+  END IF;
+  SELECT count(*) INTO v_count FROM public.teacher_subject_assignments
+   WHERE school_id='school-a' AND teacher_id='teacher-a' AND class_name='Grade A1'
+     AND subject_id=101 AND is_active=true;
+  IF v_count <> 0 THEN RAISE EXCEPTION 'Removed subject assignment remains active'; END IF;
+
+  v := public.rpc_manage_teacher_access('admin-a-token','permission_set','teacher-a',NULL,NULL,NULL,'students.view',true,'global');
+  IF v->>'ok' <> 'true' THEN RAISE EXCEPTION 'global permission_set failed: %', v; END IF;
+  v := public.rpc_manage_teacher_access('admin-a-token','permission_remove','teacher-a',NULL,NULL,NULL,'students.view',NULL,'global');
+  IF v->>'ok' <> 'true' THEN RAISE EXCEPTION 'global permission_remove failed: %', v; END IF;
+
+  v := public.rpc_manage_teacher_access('admin-a-token','permission_set','teacher-a','Grade A1',NULL,NULL,'students.edit',false,'class');
+  IF v->>'ok' <> 'true' THEN RAISE EXCEPTION 'class permission_set failed: %', v; END IF;
+  v := public.rpc_manage_teacher_access('admin-a-token','permission_remove','teacher-a','Grade A1',NULL,NULL,'students.edit',NULL,'class');
+  IF v->>'ok' <> 'true' THEN RAISE EXCEPTION 'class permission_remove failed: %', v; END IF;
+
+  v := public.rpc_manage_teacher_access('admin-a-token','permission_set','teacher-a',NULL,101,NULL,'attendance.view',true,'subject');
+  IF v->>'ok' <> 'true' THEN RAISE EXCEPTION 'subject permission_set failed: %', v; END IF;
+  v := public.rpc_manage_teacher_access('admin-a-token','permission_remove','teacher-a',NULL,101,NULL,'attendance.view',NULL,'subject');
+  IF v->>'ok' <> 'true' THEN RAISE EXCEPTION 'subject permission_remove failed: %', v; END IF;
+
+  v := public.rpc_manage_teacher_access('admin-a-token','permission_set','teacher-a','Grade A1',101,NULL,'grades.edit',true,'class_subject');
+  IF v->>'ok' <> 'true' THEN RAISE EXCEPTION 'class_subject permission_set failed: %', v; END IF;
+  v := public.rpc_manage_teacher_access('admin-a-token','permission_remove','teacher-a','Grade A1',101,NULL,'grades.edit',NULL,'class_subject');
+  IF v->>'ok' <> 'true' THEN RAISE EXCEPTION 'class_subject permission_remove failed: %', v; END IF;
+
+  SELECT count(*) INTO v_count FROM public.teacher_permissions
+   WHERE school_id='school-a' AND teacher_id='teacher-a'
+     AND (permission_key,scope_type) IN (
+       ('students.view','global'),('students.edit','class'),
+       ('attendance.view','subject'),('grades.edit','class_subject')
+     );
+  IF v_count <> 0 THEN RAISE EXCEPTION 'Default reset left % scoped overrides behind', v_count; END IF;
+
+  SELECT count(*) INTO v_count FROM public.audit_log
+   WHERE school_id='school-a' AND action IN (
+     'teacher.class_remove','teacher.subject_remove','teacher.permission_remove'
+   );
+  IF v_count < 6 THEN RAISE EXCEPTION 'Expected removal audit events; found %', v_count; END IF;
+  RAISE NOTICE 'Manage Teacher/Access positive removal runtime tests passed.';
+END
+$positive_remove_assertions$;
