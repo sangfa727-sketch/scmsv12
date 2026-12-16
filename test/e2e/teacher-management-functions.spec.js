@@ -447,3 +447,30 @@ test('Manage Access class and subject assignment removal sends the exact selecte
   expect(calls[0].payload.p_class_name).toBe('Grade 1');
   expect(calls[0].payload.p_assignment_type).toBe('class_teacher');
 });
+
+
+test('Manage Access transition from Teacher Manager keeps one stable modal sheet', async ({ page }) => {
+  await mountAdmin(page);
+  await page.evaluate(() => window.openTeacherManager());
+  await expect(page.locator('.teacher-manager-sheet:visible')).toBeVisible();
+  await page.locator('.teacher-access-btn').first().click();
+
+  const accessSheet = page.locator('.teacher-access-sheet:visible');
+  await expect(accessSheet).toBeVisible();
+  await expect(page.locator('.teacher-manager-sheet')).toHaveCount(0);
+  await expect(page.locator('#modalOverlay .modal-layer')).toHaveCount(1);
+  await expect(page.locator('#teacherAccessRoot .teacher-access-perm-row').first()).toBeVisible();
+
+  const layout = await accessSheet.evaluate((sheet) => {
+    const rect = sheet.getBoundingClientRect();
+    return {
+      width: rect.width,
+      viewportWidth: document.documentElement.clientWidth,
+      visibility: getComputedStyle(sheet).visibility,
+      opacity: Number(getComputedStyle(sheet).opacity)
+    };
+  });
+  expect(layout.visibility).toBe('visible');
+  expect(layout.opacity).toBeGreaterThan(0.95);
+  expect(layout.width).toBeLessThanOrEqual(layout.viewportWidth);
+});
