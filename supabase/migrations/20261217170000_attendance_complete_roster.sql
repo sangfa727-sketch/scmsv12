@@ -17,6 +17,9 @@ BEGIN
    WHERE s.session_token=p_session_token AND s.expires_at>now() AND t.status='active' LIMIT 1;
   IF v_sess IS NULL THEN RETURN jsonb_build_object('ok',false,'error','invalid_session'); END IF;
   IF p_class IS NULL OR trim(p_class)='' THEN RETURN jsonb_build_object('ok',false,'error','class_required'); END IF;
+  IF NOT private.web_has_permission(p_session_token, 'attendance.edit', trim(p_class), NULL) THEN
+    RETURN jsonb_build_object('ok',false,'error','permission_denied');
+  END IF;
   IF p_date IS NULL THEN RETURN jsonb_build_object('ok',false,'error','date_required'); END IF;
   IF p_records IS NULL OR jsonb_typeof(p_records)<>'array' THEN RETURN jsonb_build_object('ok',false,'error','records_must_be_array'); END IF;
   v_total:=jsonb_array_length(p_records);
