@@ -382,6 +382,7 @@ async function _renderTeacherAccess() {
     });
     html += '</div></section>';
     root.innerHTML = html;
+    if (root.dataset.busy === 'true') root.querySelectorAll('button, select').forEach(function(el) { el.disabled = true; });
 
     root.querySelectorAll('.teacher-access-perm-row').forEach(function(row) {
       const previous = selectedScopes[row.dataset.permission];
