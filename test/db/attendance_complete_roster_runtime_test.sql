@@ -7,7 +7,7 @@ RETURNS boolean LANGUAGE sql STABLE AS 'SELECT p_token = ''token-a'' AND p_permi
 DO $$ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='anon') THEN CREATE ROLE anon; END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='authenticated') THEN CREATE ROLE authenticated; END IF;
-END $$;
+END $attendance_test$;
 
 CREATE TABLE public.teachers(teacher_id text primary key, status text not null);
 CREATE TABLE public.app_web_sessions(
@@ -39,7 +39,7 @@ VALUES (current_date,'A-1','Grade 1','A','school-a');
 
 \i supabase/migrations/20261217170000_attendance_complete_roster.sql
 
-DO $
+DO $attendance_test$
 DECLARE v_result jsonb; v_count integer;
 BEGIN
   SELECT public.rpc_save_attendance('token-a','Grade 2',current_date,
