@@ -9,7 +9,7 @@ DO $role_setup$ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='authenticated') THEN CREATE ROLE authenticated; END IF;
 END $role_setup$;
 
-CREATE TABLE public.teachers(teacher_id text primary key, status text not null);
+CREATE TABLE public.teachers(teacher_id text primary key, school_id text not null, role text not null, status text not null);
 CREATE TABLE public.app_web_sessions(
   session_token text primary key, teacher_id text not null, school_id text not null,
   role text, expires_at timestamptz not null
@@ -26,10 +26,11 @@ CREATE TABLE public.audit_log(
   id bigserial primary key, source text, actor text, action text, school_id text, payload jsonb
 );
 
-INSERT INTO teachers VALUES ('T-A','active'),('T-B','active');
+INSERT INTO teachers VALUES ('T-A','school-a','teacher','active'),('T-B','school-b','teacher','active');
 INSERT INTO app_web_sessions VALUES
  ('token-a','T-A','school-a','teacher',now()+interval '1 day'),
- ('token-b','T-B','school-b','teacher',now()+interval '1 day');
+ ('token-b','T-B','school-b','teacher',now()+interval '1 day'),
+ ('token-mismatch','T-A','school-b','teacher',now()+interval '1 day');
 INSERT INTO students VALUES
  ('A-1','school-a','Grade 1','Active','Student A1'),
  ('A-2','school-a','Grade 1','Active','Student A2'),
@@ -42,6 +43,12 @@ VALUES (current_date,'A-1','Grade 1','A','school-a');
 DO $attendance_test$
 DECLARE v_result jsonb; v_count integer;
 BEGIN
+  SELECT public.rpc_save_attendance('token-mismatch','Grade 1',current_date,
+    '[{"student_id":"A-1","status":"P"},{"student_id":"A-2","status":"P"}]'::jsonb) INTO v_result;
+  IF v_result->>'error'<>'invalid_session' THEN
+    RAISE EXCEPTION 'session tenant mismatch must be rejected, got %',v_result;
+  END IF;
+
   SELECT public.rpc_save_attendance('token-a','Grade 2',current_date,
     '[{"student_id":"A-1","status":"P"}]'::jsonb) INTO v_result;
   IF v_result->>'error'<>'permission_denied' THEN
