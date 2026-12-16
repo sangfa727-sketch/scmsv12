@@ -69,6 +69,7 @@ async function mountAdmin(page) {
     window.APP.school_id = 'school-test';
     window.APP.webSession = { session_token: 'e2e-test-session', auth_mode: 'password' };
     window.__teacherTestCalls = [];
+    window.__teacherOverrides = [];
     window.getWebSession = () => ({ session_token: 'e2e-test-session' });
     const teacher = {
       teacher_id: 'teacher-2',
@@ -113,9 +114,31 @@ async function mountAdmin(page) {
           teacher,
           classes: [],
           subjects: [],
-          permissions: []
+          permissions: window.__teacherOverrides.slice()
         };
-        if (payload.p_action === 'permission_set' || payload.p_action === 'permission_remove') return { ok: true };
+        if (payload.p_action === 'permission_set') {
+          window.__teacherOverrides = window.__teacherOverrides.filter(x =>
+            !(x.permission_key === payload.p_permission_key && x.scope_type === payload.p_scope_type &&
+              (x.class_name || null) === (payload.p_class_name || null) &&
+              String(x.subject_id || '') === String(payload.p_subject_id || ''))
+          );
+          window.__teacherOverrides.push({
+            permission_key: payload.p_permission_key,
+            scope_type: payload.p_scope_type,
+            class_name: payload.p_class_name || null,
+            subject_id: payload.p_subject_id || null,
+            allowed: payload.p_allowed
+          });
+          return { ok: true };
+        }
+        if (payload.p_action === 'permission_remove') {
+          window.__teacherOverrides = window.__teacherOverrides.filter(x =>
+            !(x.permission_key === payload.p_permission_key && x.scope_type === payload.p_scope_type &&
+              (x.class_name || null) === (payload.p_class_name || null) &&
+              String(x.subject_id || '') === String(payload.p_subject_id || ''))
+          );
+          return { ok: true };
+        }
         return { ok: true };
       }
       return { ok: true };
