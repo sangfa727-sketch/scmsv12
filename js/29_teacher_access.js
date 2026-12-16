@@ -21,7 +21,7 @@ const _TA_UI = {
   },
   my: {
     loading:'တင်နေသည်…', manageTitle:'လုပ်ပိုင်ခွင့် စီမံရန်', subtitle:'အတွက် အတန်း၊ ဘာသာရပ်နှင့် လုပ်ပိုင်ခွင့် သတ်မှတ်ချက်များ',
-    classes:'👥 အတန်းများ', subjects:'📚 ဘာသာရပ်များ', permissions:'🔐 လုပ်ပိုင်ခွင့် သတ်မှတ်ချက်များ', permissionModes:'မူလ / ခွင့်ပြု / ပိတ်ပင်',
+    classes:'အတန်းများ', subjects:'ဘာသာရပ်များ', permissions:'လုပ်ပိုင်ခွင့် သတ်မှတ်ချက်များ', permissionModes:'မူလ / ခွင့်ပြု / ပိတ်ပင်',
     selectClass:'အတန်းရွေးပါ', selectSubject:'ဘာသာရပ်ရွေးပါ', add:'ထည့်မည်', closeButton:'ပိတ်မည်',
     noClasses:'အတန်းတာဝန်ပေးထားခြင်း မရှိသေးပါ။', noSubjects:'ဘာသာရပ်တာဝန်ပေးထားခြင်း မရှိသေးပါ။',
     default:'မူလ', allowed:'ခွင့်ပြု', denied:'ပိတ်ပင်', defaultAllowed:'ခွင့်ပြု', defaultDenied:'ပိတ်ပင်',
@@ -34,7 +34,7 @@ const _TA_UI = {
   },
   ms: {
     loading:'Memuat…', manageTitle:'Urus Akses', subtitle:'Tetapkan kelas, subjek dan akses kebenaran untuk',
-    classes:'👥 Kelas', subjects:'📚 Subjek', permissions:'🔐 Tetapan Kebenaran', permissionModes:'Lalai / Benarkan / Tolak',
+    classes:'Kelas', subjects:'Subjek', permissions:'Tetapan Kebenaran', permissionModes:'Lalai / Benarkan / Tolak',
     selectClass:'Pilih kelas', selectSubject:'Pilih subjek', add:'Tambah', closeButton:'Tutup',
     noClasses:'Tiada tugasan kelas lagi.', noSubjects:'Tiada tugasan subjek lagi.',
     default:'Lalai', allowed:'Benarkan', denied:'Tolak', defaultAllowed:'Dibenarkan', defaultDenied:'Ditolak',
@@ -47,7 +47,7 @@ const _TA_UI = {
   },
   zh: {
     loading:'加载中…', manageTitle:'管理访问权限', subtitle:'为教师设置班级、科目和权限访问',
-    classes:'👥 班级', subjects:'📚 科目', permissions:'🔐 权限设置', permissionModes:'默认 / 允许 / 拒绝',
+    classes:'班级', subjects:'科目', permissions:'权限设置', permissionModes:'默认 / 允许 / 拒绝',
     selectClass:'选择班级', selectSubject:'选择科目', add:'添加', closeButton:'关闭',
     noClasses:'暂无班级分配。', noSubjects:'暂无科目分配。',
     default:'默认', allowed:'允许', denied:'拒绝', defaultAllowed:'已允许', defaultDenied:'已拒绝',
@@ -60,7 +60,7 @@ const _TA_UI = {
   },
   th: {
     loading:'กำลังโหลด…', manageTitle:'จัดการสิทธิ์การเข้าถึง', subtitle:'กำหนดชั้นเรียน วิชา และสิทธิ์การเข้าถึงสำหรับ',
-    classes:'👥 ชั้นเรียน', subjects:'📚 วิชา', permissions:'🔐 ตั้งค่าสิทธิ์', permissionModes:'ค่าเริ่มต้น / อนุญาต / ปฏิเสธ',
+    classes:'ชั้นเรียน', subjects:'วิชา', permissions:'ตั้งค่าสิทธิ์', permissionModes:'ค่าเริ่มต้น / อนุญาต / ปฏิเสธ',
     selectClass:'เลือกชั้นเรียน', selectSubject:'เลือกวิชา', add:'เพิ่ม', closeButton:'ปิด',
     noClasses:'ยังไม่มีชั้นเรียนที่ได้รับมอบหมาย', noSubjects:'ยังไม่มีวิชาที่ได้รับมอบหมาย',
     default:'ค่าเริ่มต้น', allowed:'อนุญาต', denied:'ปฏิเสธ', defaultAllowed:'อนุญาต', defaultDenied:'ปฏิเสธ',
@@ -72,7 +72,7 @@ const _TA_UI = {
   },
   jp: {
     loading:'読み込み中…', manageTitle:'アクセス管理', subtitle:'クラス・科目・権限を設定：',
-    classes:'👥 クラス', subjects:'📚 科目', permissions:'🔐 権限設定', permissionModes:'既定 / 許可 / 拒否',
+    classes:'クラス', subjects:'科目', permissions:'権限設定', permissionModes:'既定 / 許可 / 拒否',
     selectClass:'クラスを選択', selectSubject:'科目を選択', add:'追加', closeButton:'閉じる',
     noClasses:'割り当てられたクラスはありません。', noSubjects:'割り当てられた科目はありません。',
     default:'既定', allowed:'許可', denied:'拒否', defaultAllowed:'許可', defaultDenied:'拒否',
@@ -83,7 +83,7 @@ const _TA_UI = {
   },
   km: {
     loading:'កំពុងផ្ទុក…', manageTitle:'គ្រប់គ្រងសិទ្ធិចូលប្រើ', subtitle:'កំណត់ថ្នាក់ មុខវិជ្ជា និងសិទ្ធិចូលប្រើសម្រាប់',
-    classes:'👥 ថ្នាក់', subjects:'📚 មុខវិជ្ជា', permissions:'🔐 ការកំណត់សិទ្ធិ', permissionModes:'លំនាំដើម / អនុញ្ញាត / បដិសេធ',
+    classes:'ថ្នាក់', subjects:'មុខវិជ្ជា', permissions:'ការកំណត់សិទ្ធិ', permissionModes:'លំនាំដើម / អនុញ្ញាត / បដិសេធ',
     selectClass:'ជ្រើសរើសថ្នាក់', selectSubject:'ជ្រើសរើសមុខវិជ្ជា', add:'បន្ថែម', closeButton:'បិទ',
     noClasses:'មិនទាន់មានថ្នាក់ដែលបានចាត់តាំងទេ។', noSubjects:'មិនទាន់មានមុខវិជ្ជាដែលបានចាត់តាំងទេ។',
     default:'លំនាំដើម', allowed:'អនុញ្ញាត', denied:'បដិសេធ', defaultAllowed:'បានអនុញ្ញាត', defaultDenied:'បានបដិសេធ',
@@ -288,7 +288,7 @@ async function _renderTeacherAccess() {
   const root = document.getElementById('teacherAccessRoot');
   if (!root) return false;
   const teacherId = root.dataset.teacherId;
-  root.innerHTML = '<div class="text-center text-muted">' + _taUi('loading') + '</div>';
+  root.innerHTML = '<div class="teacher-access-skeleton" aria-busy="true"><div class="teacher-access-skeleton-row"></div><div class="teacher-access-skeleton-row"></div><div class="teacher-access-skeleton-row"></div><span class="teacher-access-skeleton-label">' + _taUi('loading') + '</span></div>';
 
   try {
     const results = await Promise.all([

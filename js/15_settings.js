@@ -96,41 +96,41 @@ window.openSettings = function() {
           ${!isAdmin ? `
             <div class="settings-action-row">
               <div class="settings-action-copy"><strong>${t('settings.myAccess')}</strong></div>
-              <button type="button" class="settings-action-button" onclick="openMyAccessSettings()">${t('settings.myAccess')}</button>
+              <button type="button" class="settings-action-button settings-action-chevron" aria-label="${t('settings.myAccess')}" onclick="openMyAccessSettings()">›</button>
             </div>
           ` : ''}
           ${isAdmin ? `
             <div class="settings-action-row">
               <div class="settings-action-copy"><strong>${t('settings.manageTeachers')}</strong></div>
-              <button type="button" class="settings-action-button settings-action-primary" onclick="closeModal(() => openTeacherManager())">${t('settings.manageTeachers')}</button>
+              <button type="button" class="settings-action-button settings-action-primary settings-action-chevron" aria-label="${t('settings.manageTeachers')}" onclick="closeModal(() => openTeacherManager())">›</button>
             </div>
           ` : ''}
 
           ${isWeb && !window.APP.telegram_id ? `
             <div class="settings-action-row">
               <div class="settings-action-copy"><strong>${t('settings.connectTelegram')}</strong></div>
-              <button type="button" class="settings-action-button" onclick="closeModal(); openTelegramConnectModal()">${t('settings.connectTelegram')}</button>
+              <button type="button" class="settings-action-button settings-action-chevron" aria-label="${t('settings.connectTelegram')}" onclick="closeModal(); openTelegramConnectModal()">›</button>
             </div>
           ` : ''}
 
           ${isWeb && window.APP.telegram_id ? `
             <div class="settings-action-row">
               <div class="settings-action-copy"><strong>${t('settings.disconnectTelegram')}</strong></div>
-              <button type="button" class="settings-action-button settings-action-danger" onclick="disconnectTelegram()">${t('settings.disconnectTelegram')}</button>
+              <button type="button" class="settings-action-button settings-action-danger settings-action-chevron" aria-label="${t('settings.disconnectTelegram')}" onclick="disconnectTelegram()">›</button>
             </div>
           ` : ''}
 
           ${isWeb && window.APP.webSession?.auth_mode !== 'google' ? `
             <div class="settings-action-row">
               <div class="settings-action-copy"><strong>${t('settings.changePassword')}</strong></div>
-              <button type="button" class="settings-action-button" onclick="closeModal(); openChangePasswordModal()">${t('settings.changePassword')}</button>
+              <button type="button" class="settings-action-button settings-action-chevron" aria-label="${t('settings.changePassword')}" onclick="closeModal(); openChangePasswordModal()">›</button>
             </div>
           ` : ''}
 
           ${isWeb ? `
             <div class="settings-action-row">
               <div class="settings-action-copy"><strong>${t('sb.signout')}</strong></div>
-              <button type="button" class="settings-action-button settings-action-danger" onclick="webLogout()">${t('sb.signout')}</button>
+              <button type="button" class="settings-action-button settings-action-danger settings-action-chevron" aria-label="${t('sb.signout')}" onclick="webLogout()">›</button>
             </div>
           ` : ''}
         </div>
@@ -179,7 +179,7 @@ window.openTeacherManager = async function() {
   const cachedRows = _teacherManagerCacheFresh() ? _teacherManagerCache.rows : null;
 
   openModal(`
-    <div class="modal-sheet teacher-manager-sheet" onclick="event.stopPropagation()">
+    <div class="modal-sheet teacher-manager-sheet teacher-modal-preparing" onclick="event.stopPropagation()" style="visibility:hidden">
       <div class="modal-handle"></div>
       <h3 class="modal-title">${t('tm.title')}</h3>
       <p class="modal-subtitle">${t('tm.subtitle')}</p>
@@ -208,12 +208,25 @@ window.openTeacherManager = async function() {
     if (listEl && !cachedRows) {
       listEl.innerHTML = `<div class="form-error">${esc(t('tm.loadFailed'))}</div>`;
     }
+  } finally {
+    const sheet = document.querySelector('.teacher-manager-sheet');
+    if (sheet) {
+      sheet.classList.remove('teacher-modal-preparing');
+      sheet.classList.add('teacher-modal-ready');
+      sheet.style.visibility = 'visible';
+    }
   }
 };
 
 async function _refreshTeacherManagerList() {
   const listEl = document.getElementById('teacherList');
   if (!listEl) return;
+
+  // Fresh cache (30s) renders instantly; only a stale list shows the spinner.
+  if (_teacherManagerCacheFresh()) {
+    _renderTeacherList(_teacherManagerCache.rows);
+    return;
+  }
 
   listEl.innerHTML = `<div class="teacher-manager-loading" aria-busy="true">
     <span class="teacher-manager-loading-dot"></span>
@@ -422,14 +435,17 @@ window.openTeacherEditModal = async function(teacherId) {
     return;
   }
 
-  const sess = getWebSession();
-  if (!sess?.session_token) { showToast(t('ct.sessionExpired')); return; }
-  let teachers = [];
-  try {
-    const res = await _webRpc('rpc_admin_list_teachers', { p_session_token: sess.session_token });
-    teachers = Array.isArray(res?.rows) ? res.rows : [];
-  } catch (_) {}
-  const teacher = teachers.find(row => row.teacher_id === teacherId);
+  const cachedTeacher = _teacherProfileFromCache(teacherId);
+  let teacher = cachedTeacher;
+  if (!teacher) {
+    const sess = getWebSession();
+    if (!sess?.session_token) { showToast(t('ct.sessionExpired')); return; }
+    try {
+      const res = await _webRpc('rpc_admin_list_teachers', { p_session_token: sess.session_token });
+      const teachers = Array.isArray(res?.rows) ? res.rows : [];
+      teacher = teachers.find(row => row.teacher_id === teacherId);
+    } catch (_) {}
+  }
   if (!teacher) { showToast(t('tm.loadFailed')); return; }
 
   openModal(`
