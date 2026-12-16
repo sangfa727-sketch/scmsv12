@@ -14,14 +14,14 @@ test('attendance UI never silently defaults an unmarked student to Present', () 
 
 test('attendance draft clear and bulk mark preserve intentional draft state across rerenders', () => {
   assert.match(attendance, /Object\.prototype\.hasOwnProperty\.call\(_attendMarks/);
-  assert.match(attendance, /_attendMarks\[s\.student_id\]\s*=\s*null/);
+  assert.match(attendance, /Object\.fromEntries\(students\.map\(s => \[s\.student_id, null\]\)\)/);
   assert.match(attendance, /markAllAttend/);
 });
 
 test('database attendance writer requires a complete active roster and explicit statuses', () => {
   assert.match(migration, /attendance_roster_incomplete/);
   assert.match(migration, /attendance_status_required/);
-  assert.doesNotMatch(migration, /COALESCE\(NULLIF\(trim\(r->>'status'\),'\s*'\),'P'\)/);
+  assert.doesNotMatch(migration, /COALESCE[\s\S]{0,80}status[\s\S]{0,40}'P'/i);
   assert.ok(migration.indexOf('attendance_roster_incomplete') < migration.indexOf('DELETE FROM public.attendance'));
 });
 
