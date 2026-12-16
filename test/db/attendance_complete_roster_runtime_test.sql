@@ -1,6 +1,11 @@
 -- Isolated runtime test for complete, explicit attendance roster saves.
 \set ON_ERROR_STOP on
 CREATE SCHEMA IF NOT EXISTS extensions;
+CREATE SCHEMA IF NOT EXISTS private;
+CREATE OR REPLACE FUNCTION private.web_has_permission(p_token text, p_permission text, p_class text, p_student text)
+RETURNS boolean LANGUAGE sql STABLE AS $
+  SELECT p_token='token-a' AND p_permission='attendance.edit' AND p_class='Grade 1';
+$;
 DO $$ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='anon') THEN CREATE ROLE anon; END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='authenticated') THEN CREATE ROLE authenticated; END IF;
@@ -36,9 +41,15 @@ VALUES (current_date,'A-1','Grade 1','A','school-a');
 
 \i supabase/migrations/20261217170000_attendance_complete_roster.sql
 
-DO $$
+DO $
 DECLARE v_result jsonb; v_count integer;
 BEGIN
+  SELECT public.rpc_save_attendance('token-a','Grade 2',current_date,
+    '[{"student_id":"A-1","status":"P"}]'::jsonb) INTO v_result;
+  IF v_result->>'error'<>'permission_denied' THEN
+    RAISE EXCEPTION 'unauthorized class must be rejected before roster validation, got %',v_result;
+  END IF;
+
   SELECT public.rpc_save_attendance('token-a','Grade 1',current_date,
     '[{"student_id":"A-1","status":"P"}]'::jsonb) INTO v_result;
   IF v_result->>'error'<>'attendance_roster_incomplete' THEN
