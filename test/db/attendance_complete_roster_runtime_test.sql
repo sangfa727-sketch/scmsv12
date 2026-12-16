@@ -43,6 +43,15 @@ VALUES (current_date,'A-1','Grade 1','A','school-a');
 DO $attendance_test$
 DECLARE v_result jsonb; v_count integer;
 BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_proc p
+    JOIN pg_namespace n ON n.oid=p.pronamespace
+    WHERE n.nspname='public' AND p.proname='rpc_save_attendance'
+      AND 'search_path=public, extensions, pg_temp'=ANY(p.proconfig)
+  ) THEN
+    RAISE EXCEPTION 'SECURITY DEFINER attendance RPC must pin pg_temp last in search_path';
+  END IF;
+
   SELECT public.rpc_save_attendance('token-mismatch','Grade 1',current_date,
     '[{"student_id":"A-1","status":"P"},{"student_id":"A-2","status":"P"}]'::jsonb) INTO v_result;
   IF v_result->>'error'<>'invalid_session' THEN
