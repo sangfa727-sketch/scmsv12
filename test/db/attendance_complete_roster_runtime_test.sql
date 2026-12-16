@@ -4,10 +4,10 @@ CREATE SCHEMA IF NOT EXISTS extensions;
 CREATE SCHEMA IF NOT EXISTS private;
 CREATE OR REPLACE FUNCTION private.web_has_permission(p_token text, p_permission text, p_class text, p_student text)
 RETURNS boolean LANGUAGE sql STABLE AS 'SELECT p_token = ''token-a'' AND p_permission = ''attendance.edit'' AND p_class = ''Grade 1'';';
-DO $$ BEGIN
+DO $role_setup$ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='anon') THEN CREATE ROLE anon; END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='authenticated') THEN CREATE ROLE authenticated; END IF;
-END $;
+END $role_setup$;
 
 CREATE TABLE public.teachers(teacher_id text primary key, status text not null);
 CREATE TABLE public.app_web_sessions(
