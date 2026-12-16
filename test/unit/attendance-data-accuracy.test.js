@@ -16,6 +16,7 @@ test('attendance draft clear and bulk mark preserve intentional draft state acro
   assert.match(attendance, /Object\.prototype\.hasOwnProperty\.call\(_attendMarks/);
   assert.match(attendance, /Object\.fromEntries\(students\.map\(s => \[s\.student_id, null\]\)\)/);
   assert.match(attendance, /markAllAttend/);
+  assert.match(attendance, /students\.forEach\(s => \{[\s\S]*?const status = _attendMarks\[s\.student_id\]/);
 });
 
 test('database attendance writer requires a complete active roster and explicit statuses', () => {
