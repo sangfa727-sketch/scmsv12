@@ -13,7 +13,8 @@ DECLARE
   v_record jsonb; v_status text; v_note text; v_roster_total integer := 0;
 BEGIN
   SELECT s.teacher_id, s.school_id, s.role INTO v_sess
-    FROM public.app_web_sessions s JOIN public.teachers t ON t.teacher_id=s.teacher_id
+    FROM public.app_web_sessions s JOIN public.teachers t
+      ON t.teacher_id=s.teacher_id AND t.school_id=s.school_id AND t.role=s.role
    WHERE s.session_token=p_session_token AND s.expires_at>now() AND t.status='active' LIMIT 1;
   IF v_sess IS NULL THEN RETURN jsonb_build_object('ok',false,'error','invalid_session'); END IF;
   IF p_class IS NULL OR trim(p_class)='' THEN RETURN jsonb_build_object('ok',false,'error','class_required'); END IF;
