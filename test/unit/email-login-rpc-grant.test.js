@@ -12,9 +12,9 @@ const gatewayMigration = fs.readFileSync(
 );
 
 test('legacy email sign-in anon grant is superseded by the gateway-only permission boundary', () => {
-  assert.match(historicalGrant, /GRANT EXECUTE ON FUNCTION public\.rpc_email_login\(text, text, text\) TO anon;/i);
-  assert.match(gatewayMigration, /REVOKE ALL ON FUNCTION public\.rpc_email_login\(text, text, text\)\s+FROM PUBLIC, anon, authenticated;/i);
-  assert.match(gatewayMigration, /GRANT EXECUTE ON FUNCTION public\.rpc_email_login\(text, text, text\)\s+TO service_role;/i);
+  assert.match(historicalGrant, /GRANT EXECUTE ON FUNCTION public\\.rpc_email_login\\(text, text, text\\) TO anon;/i);
+  assert.match(gatewayMigration, /REVOKE ALL ON FUNCTION public\\.rpc_email_login\\(text, text, text\\)\\s+FROM PUBLIC, anon, authenticated;/i);
+  assert.match(gatewayMigration, /GRANT EXECUTE ON FUNCTION public\\.rpc_email_login\\(text, text, text\\)\\s+TO service_role;/i);
 });
 
 test('all credential RPCs used by teacher-auth are service-role only', () => {
@@ -27,10 +27,9 @@ test('all credential RPCs used by teacher-auth are service-role only', () => {
     'rpc_teacher_web_login',
   ];
   for (const name of functions) {
-    const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    assert.match(gatewayMigration, new RegExp('REVOKE ALL ON FUNCTION public\\.' + escaped + '\\('));
-    assert.match(gatewayMigration, new RegExp('GRANT EXECUTE ON FUNCTION public\\.' + escaped + '\\('));
+    assert.ok(gatewayMigration.includes('REVOKE ALL ON FUNCTION public.' + name + '('), name + ' must revoke browser execution');
+    assert.ok(gatewayMigration.includes('GRANT EXECUTE ON FUNCTION public.' + name + '('), name + ' must retain service-role execution');
   }
   assert.match(gatewayMigration, /TO service_role;/i);
-  assert.doesNotMatch(gatewayMigration, /GRANT EXECUTE ON FUNCTION[\s\S]{0,180}TO\s+(?:PUBLIC|anon|authenticated)\b/i);
+  assert.doesNotMatch(gatewayMigration, /GRANT EXECUTE ON FUNCTION[\\s\\S]{0,180}TO\\s+(?:PUBLIC|anon|authenticated)\\b/i);
 });
