@@ -2,7 +2,7 @@
 \set ON_ERROR_STOP on
 CREATE SCHEMA IF NOT EXISTS extensions;
 CREATE SCHEMA IF NOT EXISTS private;
-CREATE OR REPLACE FUNCTION private.web_has_permission(p_token text, p_permission text, p_class text, p_student text)
+CREATE OR REPLACE FUNCTION private.web_has_permission(p_token text, p_permission text, p_class text, p_student bigint)
 RETURNS boolean LANGUAGE sql STABLE AS 'SELECT p_token = ''token-a'' AND p_permission = ''attendance.edit'' AND p_class = ''Grade 1'';';
 DO $role_setup$ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='anon') THEN CREATE ROLE anon; END IF;
