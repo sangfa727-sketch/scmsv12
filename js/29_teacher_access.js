@@ -425,6 +425,7 @@ async function _renderTeacherAccess() {
       row.querySelectorAll('.teacher-access-class, .teacher-access-subject').forEach(function(sel) {
         sel.addEventListener('change', refresh);
       });
+      refresh();
     });
     return true;
   } catch (e) {
