@@ -384,3 +384,43 @@ test('Manage Access localizes catalog permission keys and suppresses duplicate c
     await page.evaluate(() => window.closeModal());
   }
 });
+
+
+test('Manage Access preserves selected scope after save so Default can revoke the same scoped override', async ({ page }) => {
+  await mountAdmin(page);
+  await page.evaluate(() => window.openTeacherAccess('teacher-2', 'Other Teacher'));
+  const row = page.locator('.teacher-access-perm-row[data-permission="students.edit"][data-scope="class"]');
+  await row.locator('.teacher-access-class').selectOption('Grade 2');
+  await row.locator('.teacher-access-perm-state').selectOption('allow');
+  await expect.poll(async () => (await rpcCalls(page, 'rpc_manage_teacher_access')).filter(
+    call => call.payload.p_action === 'permission_set'
+  ).length).toBe(1);
+  await expect(row.locator('.teacher-access-class')).toHaveValue('Grade 2');
+  await row.locator('.teacher-access-perm-state').selectOption('default');
+  await expect.poll(async () => (await rpcCalls(page, 'rpc_manage_teacher_access')).filter(
+    call => call.payload.p_action === 'permission_remove'
+  ).length).toBe(1);
+  const remove = (await rpcCalls(page, 'rpc_manage_teacher_access')).find(
+    call => call.payload.p_action === 'permission_remove'
+  );
+  expect(remove.payload.p_permission_key).toBe('students.edit');
+  expect(remove.payload.p_scope_type).toBe('class');
+  expect(remove.payload.p_class_name).toBe('Grade 2');
+  expect(remove.payload.p_subject_id).toBeNull();
+});
+
+test('Manage Access class and subject assignment removal sends the exact selected assignment keys', async ({ page }) => {
+  await mountAdmin(page);
+  await page.evaluate(() => window.openTeacherAccess('teacher-2', 'Other Teacher'));
+  await page.evaluate(() => Promise.all([
+    window.teacherAccessRemoveClass('Grade 1', 'class_teacher'),
+    window.teacherAccessRemoveSubject('Grade 2', 10)
+  ]));
+  const calls = (await rpcCalls(page, 'rpc_manage_teacher_access')).filter(
+    call => ['class_remove', 'subject_remove'].includes(call.payload.p_action)
+  );
+  expect(calls).toHaveLength(1); // concurrent mutation guard allows only the first request
+  expect(calls[0].payload.p_action).toBe('class_remove');
+  expect(calls[0].payload.p_class_name).toBe('Grade 1');
+  expect(calls[0].payload.p_assignment_type).toBe('class_teacher');
+});
