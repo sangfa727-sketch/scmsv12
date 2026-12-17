@@ -176,17 +176,16 @@ begin
     return jsonb_build_object('ok', false, 'error', 'invalid_session');
   end if;
 
-  if not private.web_has_permission(
-    p_session_token,
-    'students.edit',
-    null,
-    null
-  ) then
-    return jsonb_build_object('ok', false, 'error', 'permission_denied');
-  end if;
-
   if p_student_id is null or trim(p_student_id) = '' then
     return jsonb_build_object('ok', false, 'error', 'student_id_required');
+  end if;
+
+  if private.web_has_student_permission(
+    p_session_token,
+    'students.edit',
+    p_student_id
+  ) is not true then
+    return jsonb_build_object('ok', false, 'error', 'permission_denied');
   end if;
 
   update public.students
