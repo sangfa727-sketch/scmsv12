@@ -64,8 +64,8 @@ test('photo response migration binds every staff RPC session to teacher tenant a
   const joins = [...responseMigration.matchAll(/join public\.teachers t\s+on t\.teacher_id = s\.teacher_id([\s\S]{0,160}?)(?=where s\.session_token)/gi)];
   assert.equal(joins.length, 11, 'expected every staff RPC session join to be covered');
   for (const join of joins) {
-    assert.match(join[1], /AND t\.school_id = s\.school_id/);
-    assert.match(join[1], /AND t\.role = s\.role/);
+    assert.match(join[1], /and t\.school_id = s\.school_id/i);
+    assert.match(join[1], /and t\.role = s\.role/i);
   }
 });
 
