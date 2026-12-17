@@ -49,14 +49,14 @@ The frontend is not a security boundary. Sensitive reads and writes must be auth
 
 ## Development and verification
 
-Use the Node version and package manager declared by the project. Start with:
+Use Node.js compatible with the Capacitor 6 toolchain. **There is currently no committed npm lockfile**, so a reproducible `npm ci` install is not available yet. For local checks only:
 
 ```bash
-npm ci
+npm install
 npm test
 ```
 
-The commands above are a baseline only. Inspect `package.json` and the CI workflow for the authoritative scripts and required PostgreSQL/runtime services. Do not assume a test suite has run merely because dependencies installed.
+The current `npm test` script runs JavaScript syntax, static unit, and regression-contract tests. PostgreSQL runtime and browser E2E coverage are separate CI jobs; the local command above does not replace them. There is currently no dedicated production web build script. These are portability gaps to close before self-hosting.
 
 Before merging:
 1. Confirm the PR targets `main` and has no unrelated changes.
