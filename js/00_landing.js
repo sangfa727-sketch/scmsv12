@@ -94,7 +94,52 @@ window.renderLanding = function () {
   const boot = document.getElementById('bootScreen');
   if (!boot) return;
   boot.style.display = 'flex';
-  boot.innerHTML = `
+  const _newLanding = typeof window.isNewLandingEnabled === 'function' && window.isNewLandingEnabled();
+  boot.innerHTML = _newLanding ? `
+    <div class="landing-shell landing-shell-v2">
+      <div class="landing-inner landing-inner-v2">
+        <div class="landing-logo-row">
+          <div class="landing-logo">
+            <span class="landing-logo-mark">S</span>
+            <span class="landing-logo-text">CMS</span>
+          </div>
+          <div class="landing-lang-picker" id="landingLangPicker">
+            <button type="button" class="landing-lang-switch" id="landingLangSwitch"
+                    aria-haspopup="listbox" aria-expanded="false"
+                    aria-label="${esc(t('topbar.language'))}">
+              <span id="landingLangLabel">${LANGUAGES.find(l => l.code === I18N.current)?.label || 'EN'}</span>
+              <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 7.5 10 12l4.5-4.5"/></svg>
+            </button>
+            <div class="landing-lang-menu" id="landingLangMenu" role="listbox" aria-label="${esc(t('lang.switchTitle'))}">
+              ${LANGUAGES.map(l => `
+                <button type="button" class="landing-lang-option${l.code === I18N.current ? ' is-active' : ''}"
+                        data-landing-lang="${l.code}" role="option" aria-selected="${l.code === I18N.current}">
+                  <span>${esc(l.label)}</span><small>${esc(l.name)}</small>
+                </button>`).join('')}
+            </div>
+          </div>
+        </div>
+
+        <div class="landing-v2-hero">
+          <h1 class="landing-title landing-title-v2">${t('landing.title')}<br><em>${t('landing.titleEm')}</em></h1>
+          <p class="landing-subtitle landing-subtitle-v2">${t('landing.subtitle')}</p>
+        </div>
+
+        <div class="landing-v2-card">
+          <div id="googleSignInBtn" class="landing-google-btn"></div>
+          <div id="googleAuthStatus" class="login-help-text" style="display:none"></div>
+          <div class="landing-divider landing-divider-v2"><span>${t('landing.or')}</span></div>
+          <button type="button" class="landing-btn landing-btn-email" onclick="showEmailSignInScreen()">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="m3.5 7 8.5 6 8.5-6"/></svg>
+            <span>${t('landing.emailLink')}</span>
+          </button>
+        </div>
+
+        <div class="landing-footer">
+          v${esc(SCMS_CONFIG.VERSION)} · ${esc(window.APP.platform)}
+        </div>
+      </div>
+    </div>` : `
     <div class="landing-shell">
       <div class="landing-inner">
 
@@ -264,7 +309,7 @@ window.renderLanding = function () {
   // so the user doesn't have to tap "Sign in" again.
   let pendingToken = null;
   try { pendingToken = localStorage.getItem(_PENDING_TOKEN_KEY); } catch (e) {}
-  if (pendingToken) {
+  if (pendingToken && !_newLanding) {
     _loginToken = pendingToken;
     _loginPollCount = 0;
     const pending = document.getElementById('loginPending');
