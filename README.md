@@ -93,7 +93,7 @@ A self-hosted deployment is **not yet declared ready** by this document. Before 
 - backup, restore, and disaster-recovery procedures;
 - CI tests that build the container and validate deployment configuration.
 
-See [Self-hosting readiness](docs/operations/self-hosting.md) and [Backup and restore](docs/operations/backup-restore.md). These documents distinguish implemented assets from outstanding work.
+See [Self-hosting readiness](docs/operations/self-hosting.md), [Environment configuration](docs/operations/environment-configuration.md), and [Backup and restore](docs/operations/backup-restore.md). These documents distinguish implemented assets from outstanding work.
 
 ## Database change policy
 
