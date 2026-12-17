@@ -21,7 +21,7 @@ The application includes school administration workflows such as students, atten
 
 ```text
 Browser
-  ├── Student / School Web Application (index.html + js/ + css/)
+  ├── Student / School Web Application (index.html + js/ + root stylesheets)
   ├── Admission workflows
   └── Parent Portal (parent.html)
           |
