@@ -160,8 +160,6 @@ BEGIN
    AND st.status = 'Active'
   ON CONFLICT (date, student_id)
   DO UPDATE SET
-    day_of_week = EXCLUDED.day_of_week,
-    name_en = EXCLUDED.name_en,
     status = EXCLUDED.status,
     note = EXCLUDED.note,
     teacher_id = EXCLUDED.teacher_id,
