@@ -380,7 +380,7 @@ BEGIN
   RETURN jsonb_build_object('ok', true, 'admission', jsonb_build_object('id', v_row.id, 'applicant_photo_available', v_row.applicant_photo_url IS NOT NULL));
 END $function$;
 
-CREATE OR REPLACE FUNCTION public.rpc_update_admission_status(p_session_token text, p_id bigint, p_status text, p_interview_date date DEFAULT NULL::date, p_notes text DEFAULT NULL::text)
+CREATE OR REPLACE FUNCTION public.rpc_update_admission(p_session_token text, p_id bigint, p_applicant_name_en text DEFAULT NULL::text, p_applicant_name_local text DEFAULT NULL::text, p_date_of_birth date DEFAULT NULL::date, p_gender text DEFAULT NULL::text, p_desired_class text DEFAULT NULL::text, p_parent_name text DEFAULT NULL::text, p_parent_phone text DEFAULT NULL::text, p_parent_email text DEFAULT NULL::text, p_source text DEFAULT NULL::text, p_notes text DEFAULT NULL::text)
  RETURNS jsonb
  LANGUAGE plpgsql
  SECURITY DEFINER
@@ -405,21 +405,17 @@ BEGIN
     RETURN jsonb_build_object('ok', false, 'error', 'invalid_session');
   END IF;
 
-  IF p_status IS NULL OR NOT (p_status = ANY (ARRAY[
-    'Applied','Interview Scheduled','Interview Done','Accepted','Waitlisted','Rejected','Enrolled','Withdrawn'
-  ])) THEN
-    RETURN jsonb_build_object('ok', false, 'error', 'invalid_status');
-  END IF;
-
-  IF p_status = 'Enrolled' THEN
-    RETURN jsonb_build_object('ok', false, 'error', 'use_convert_endpoint',
-      'message', 'Use rpc_convert_admission_to_student to move an applicant to Enrolled.');
-  END IF;
-
   UPDATE public.admissions SET
-    status         = p_status,
-    interview_date = COALESCE(p_interview_date, interview_date),
-    notes          = COALESCE(nullif(trim(p_notes), ''), notes)
+    applicant_name_en    = COALESCE(nullif(trim(p_applicant_name_en), ''), applicant_name_en),
+    applicant_name_local = COALESCE(nullif(trim(p_applicant_name_local), ''), applicant_name_local),
+    date_of_birth        = COALESCE(p_date_of_birth, date_of_birth),
+    gender               = COALESCE(p_gender, gender),
+    desired_class        = COALESCE(nullif(trim(p_desired_class), ''), desired_class),
+    parent_name          = COALESCE(nullif(trim(p_parent_name), ''), parent_name),
+    parent_phone         = COALESCE(nullif(trim(p_parent_phone), ''), parent_phone),
+    parent_email         = COALESCE(nullif(trim(p_parent_email), ''), parent_email),
+    source               = COALESCE(nullif(trim(p_source), ''), source),
+    notes                = COALESCE(nullif(trim(p_notes), ''), notes)
   WHERE id = p_id AND school_id = v_sess.school_id
   RETURNING * INTO v_row;
 
