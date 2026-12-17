@@ -5,6 +5,7 @@ const fs = require('node:fs');
 const endpoint = fs.readFileSync('supabase/functions/admission-photo-signed-urls/index.ts', 'utf8');
 const migration = fs.readFileSync('supabase/migrations/20261018130000_authorize_admission_photo_reads.sql', 'utf8');
 const api = fs.readFileSync('js/02G_api_admissions.js', 'utf8');
+const responseMigration = fs.readFileSync('supabase/migrations/20261218120000_minimize_photo_rpc_responses.sql', 'utf8');
 
 test('Admissions signed URL endpoint is POST-only, bounded, and limits request batches', () => {
   assert.match(endpoint, /"Cache-Control": "private, no-store"/);
@@ -48,4 +49,12 @@ test('Admissions photo signing fails closed when the signed-URL Edge Function is
   assert.match(api, /if \(endpointMissing\) \{\s*batch\.forEach\(row => \{ row\.applicant_photo_url = null; \}\);\s*continue;\s*\}/);
   assert.match(api, /Never fall back to the stored public object URL/);
   assert.doesNotMatch(api, /if \(endpointMissing\) continue/);
+});
+
+
+test('admission RPC responses omit raw applicant photo URLs and expose only a presence flag', () => {
+  assert.match(responseMigration, /applicant_photo_available/);
+  assert.doesNotMatch(responseMigration, /'applicant_photo_url',\s*v_row\.applicant_photo_url/);
+  assert.doesNotMatch(responseMigration, /'admission',\s*to_jsonb\(v_row\)/);
+  assert.match(api, /row\?\.applicant_photo_available/);
 });
