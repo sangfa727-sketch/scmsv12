@@ -302,6 +302,7 @@ async function _renderTeacherAccess() {
   if (!root) return false;
   const generation = ++_taRenderGeneration;
   const teacherId = root.dataset.teacherId;
+  const hasRenderedContent = root.dataset.loaded === 'true';
   const selectedScopes = {};
   root.querySelectorAll('.teacher-access-perm-row').forEach(function(row) {
     selectedScopes[row.dataset.permission] = {
@@ -309,7 +310,10 @@ async function _renderTeacherAccess() {
       subjectId: row.querySelector('.teacher-access-subject')?.value || ''
     };
   });
-  root.innerHTML = '<div class="teacher-access-skeleton" aria-busy="true"><div class="teacher-access-skeleton-row"></div><div class="teacher-access-skeleton-row"></div><div class="teacher-access-skeleton-row"></div><span class="teacher-access-skeleton-label">' + _taUi('loading') + '</span></div>';
+  root.setAttribute('aria-busy', 'true');
+  if (!hasRenderedContent) {
+    root.innerHTML = '<div class="teacher-access-skeleton" aria-busy="true"><div class="teacher-access-skeleton-row"></div><div class="teacher-access-skeleton-row"></div><div class="teacher-access-skeleton-row"></div><span class="teacher-access-skeleton-label">' + _taUi('loading') + '</span></div>';
+  }
 
   try {
     const results = await Promise.all([
@@ -382,6 +386,8 @@ async function _renderTeacherAccess() {
     });
     html += '</div></section>';
     root.innerHTML = html;
+    root.dataset.loaded = 'true';
+    root.removeAttribute('aria-busy');
 
     // Bind removal actions after rendering instead of interpolating JSON strings
     // into double-quoted inline onclick attributes (which breaks HTML parsing).
@@ -444,7 +450,18 @@ async function _renderTeacherAccess() {
     return true;
   } catch (e) {
     if (generation !== _taRenderGeneration || !root.isConnected || document.getElementById('teacherAccessRoot') !== root) return false;
-    root.innerHTML = '<div class="form-error">' + _taErrorMessage(e, 'loadFailed') + '</div>';
+    root.removeAttribute('aria-busy');
+    const message = _taErrorMessage(e, 'loadFailed');
+    if (hasRenderedContent) {
+      const previousError = root.querySelector('.teacher-access-refresh-error');
+      if (previousError) previousError.remove();
+      const error = document.createElement('div');
+      error.className = 'form-error teacher-access-refresh-error';
+      error.textContent = message;
+      root.prepend(error);
+    } else {
+      root.innerHTML = '<div class="form-error">' + message + '</div>';
+    }
     return false;
   }
 }
