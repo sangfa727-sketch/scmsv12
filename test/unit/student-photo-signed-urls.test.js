@@ -136,7 +136,7 @@ test('photo response RPCs preserve teacher assigned-class authorization', () => 
     responseMigration.indexOf('create or replace function public.rpc_set_student_photo')
   );
   assert.match(single, /private\.web_has_student_permission\(\s*p_session_token,\s*'students\.view',\s*p_student_id\s*\) IS NOT TRUE/);
-  assert.match(roster, /s\.teacher_id, s\.school_id, s\.role/);
+  assert.match(roster, /SELECT\s+s\.school_id,\s*s\.teacher_id,\s*s\.role|SELECT\s+s\.teacher_id,\s*s\.school_id,\s*s\.role/i);
   assert.match(roster, /teacher_class_assignments a/);
   assert.match(roster, /a\.teacher_id = v_sess\.teacher_id/);
   assert.match(roster, /a\.class_name = trim\(x\.class\)/);
