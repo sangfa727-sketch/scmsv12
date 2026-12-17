@@ -39,6 +39,14 @@ BEGIN
    WHERE student_id = p_student_id
      AND school_id = v_sess.school_id;
 
+  IF private.web_has_student_permission(
+    p_session_token,
+    'students.view',
+    p_student_id
+  ) IS NOT TRUE THEN
+    RETURN jsonb_build_object('ok', false, 'error', 'permission_denied');
+  END IF;
+
   IF v_row IS NULL THEN
     RETURN jsonb_build_object('ok', false, 'error', 'not_found');
   END IF;
@@ -75,7 +83,7 @@ DECLARE
   v_sess record;
   v_rows jsonb;
 BEGIN
-  SELECT s.school_id
+  SELECT s.school_id, s.teacher_id, s.role
     INTO v_sess
     FROM public.app_web_sessions s
     JOIN public.teachers t
@@ -122,7 +130,21 @@ BEGIN
     INTO v_rows
   FROM public.students x
   WHERE x.school_id = v_sess.school_id
-    AND x.status = 'Active';
+    AND x.status = 'Active'
+    AND (
+      v_sess.role IN ('admin', 'super_admin', 'school_coordinator', 'administrative_assistant')
+      OR (
+        v_sess.role IN ('teacher', 'senior_teacher', 'assistant_teacher')
+        AND EXISTS (
+          SELECT 1
+          FROM public.teacher_class_assignments a
+          WHERE a.school_id = v_sess.school_id
+            AND a.teacher_id = v_sess.teacher_id
+            AND a.class_name = trim(x.class)
+            AND a.is_active = true
+        )
+      )
+    );
 
   RETURN jsonb_build_object('ok', true, 'rows', v_rows);
 END;
