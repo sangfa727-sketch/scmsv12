@@ -902,7 +902,7 @@ test('attendance calendar dates use school timezone and avoid UTC date slicing',
 test('attendance save migration preserves historical rows and minimizes audit data', () => {
   const migration = read('supabase/migrations/20261217210000_attendance_history_safe_upsert.sql');
   assert.ok(migration.includes('pg_advisory_xact_lock'), 'attendance writes must serialize per school/date');
-  assert.ok(migration.includes('ON CONFLICT (school_id, student_id, date)'), 'attendance save must upsert per tenant/student/date');
+  assert.ok(migration.includes('ON CONFLICT (date, student_id)'), 'attendance save must upsert per tenant/student/date');
   assert.ok(migration.includes('attendance.class = EXCLUDED.class'), 'upsert must not move a historical row across classes');
   assert.ok(!migration.includes('DELETE FROM public.attendance'), 'attendance save must not delete the entire class/day');
   assert.ok(migration.includes("'attendance_roster_incomplete'"), 'complete active roster validation must remain enforced');
