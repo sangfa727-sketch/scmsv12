@@ -24,7 +24,7 @@ Object.assign(API, {
   async signAdmissionPhotoUrls(rows) {
       if (!Array.isArray(rows) || !rows.length) return rows || [];
       const output = rows.map(row => ({ ...row }));
-      const photoRows = output.filter(row => row?.id != null && row?.applicant_photo_url);
+      const photoRows = output.filter(row => row?.id != null && row?.applicant_photo_available);
       if (!photoRows.length) return output;
       const sessionToken = _webSessionToken();
       if (!sessionToken) {

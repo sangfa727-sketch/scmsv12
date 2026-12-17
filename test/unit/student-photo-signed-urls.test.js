@@ -4,6 +4,7 @@ const fs = require('node:fs');
 
 const endpoint = fs.readFileSync('supabase/functions/student-photo-signed-urls/index.ts', 'utf8');
 const migration = fs.readFileSync('supabase/migrations/20261017110000_authorize_student_photo_reads.sql', 'utf8');
+const responseMigration = fs.readFileSync('supabase/migrations/20261218120000_minimize_photo_rpc_responses.sql', 'utf8');
 const disableNativeMigration = fs.readFileSync('supabase/migrations/20261017182335_disable_native_twa_and_telegram_entrypoints.sql', 'utf8');
 const api = fs.readFileSync('js/02C_api_students.js', 'utf8');
 const boot = fs.readFileSync('js/14_app.js', 'utf8');
@@ -113,4 +114,37 @@ test('single-student detail fails closed and preserves non-photo RPC fields when
   const detail = api.slice(api.indexOf('async getStudentById(studentId)'), api.indexOf('async getOrCreateStudentQr', api.indexOf('async getStudentById(studentId)')));
   assert.match(detail, /return \{[\s\S]*?\.\.\.result,[\s\S]*?student: \{[\s\S]*?\.\.\.result\.student,[\s\S]*?photo_url: null/);
   assert.match(detail, /photo_source_available: !!\(result\.student\.photo_source_available \|\| result\.student\.photo_url\)/);
+});
+
+
+test('student read and write RPCs return photo availability only, never raw object URLs', () => {
+  assert.match(responseMigration, /photo_source_available/);
+  assert.doesNotMatch(responseMigration, /'photo_url',\s*v_row\.photo_url/);
+  assert.doesNotMatch(responseMigration, /'photo_url',\s*x\.photo_url/);
+  assert.match(responseMigration, /x\.photo_url IS NOT NULL/);
+  assert.match(responseMigration, /v_row\.photo_url IS NOT NULL/);
+});
+
+
+test('photo response RPCs preserve teacher assigned-class authorization', () => {
+  const single = responseMigration.slice(
+    responseMigration.indexOf('CREATE OR REPLACE FUNCTION public.rpc_get_student_by_id'),
+    responseMigration.indexOf('CREATE OR REPLACE FUNCTION public.rpc_get_students')
+  );
+  const roster = responseMigration.slice(
+    responseMigration.indexOf('CREATE OR REPLACE FUNCTION public.rpc_get_students'),
+    responseMigration.indexOf('create or replace function public.rpc_set_student_photo')
+  );
+  assert.match(single, /private\.web_has_student_permission\(\s*p_session_token,\s*'students\.view',\s*p_student_id\s*\) IS NOT TRUE/);
+  assert.match(roster, /SELECT\s+s\.school_id,\s*s\.teacher_id,\s*s\.role|SELECT\s+s\.teacher_id,\s*s\.school_id,\s*s\.role/i);
+  assert.match(roster, /teacher_class_assignments a/);
+  assert.match(roster, /a\.teacher_id = v_sess\.teacher_id/);
+  assert.match(roster, /a\.class_name = trim\(x\.class\)/);
+  assert.match(roster, /a\.is_active = true/);
+  const photoWrite = responseMigration.slice(
+    responseMigration.indexOf('create or replace function public.rpc_set_student_photo'),
+    responseMigration.indexOf('CREATE OR REPLACE FUNCTION public.rpc_get_admissions')
+  );
+  assert.match(photoWrite, /private\.web_has_student_permission\([\s\S]*?'students\.edit',[\s\S]*?p_student_id\s*\) is not true/i);
+  assert.doesNotMatch(photoWrite, /private\.web_has_permission\([\s\S]*?'students\.edit',[\s\S]*?null,[\s\S]*?null/i);
 });
