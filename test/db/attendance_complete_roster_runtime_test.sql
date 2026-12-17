@@ -34,11 +34,15 @@ INSERT INTO app_web_sessions VALUES
 INSERT INTO students VALUES
  ('A-1','school-a','Grade 1','Active','Student A1'),
  ('A-2','school-a','Grade 1','Active','Student A2'),
+ ('A-OLD','school-a','Grade 2','Active','Moved Student'),
  ('B-1','school-b','Grade 1','Active','Student B1');
 INSERT INTO attendance(date,student_id,class,status,school_id)
-VALUES (current_date,'A-1','Grade 1','A','school-a');
+VALUES
+ (current_date,'A-1','Grade 1','A','school-a'),
+ (current_date,'A-OLD','Grade 1','P','school-a');
 
 \i supabase/migrations/20261217170000_attendance_complete_roster.sql
+\i supabase/migrations/20261217210000_attendance_history_safe_upsert.sql
 
 DO $attendance_test$
 DECLARE v_result jsonb; v_count integer;
@@ -95,12 +99,32 @@ BEGIN
   IF v_result->>'ok'<>'true' OR (v_result->>'count')::integer<>2 THEN
     RAISE EXCEPTION 'complete roster save failed: %',v_result;
   END IF;
-  SELECT count(*) INTO v_count FROM attendance WHERE school_id='school-a' AND date=current_date AND class='Grade 1';
-  IF v_count<>2 THEN RAISE EXCEPTION 'expected exactly two persisted roster rows, got %',v_count; END IF;
+  SELECT count(*) INTO v_count FROM attendance WHERE school_id='school-a' AND date=current_date AND student_id IN ('A-1','A-2');
+  IF v_count<>2 THEN RAISE EXCEPTION 'expected exactly two current-roster rows, got %',v_count; END IF;
+  IF NOT EXISTS(SELECT 1 FROM attendance WHERE school_id='school-a' AND student_id='A-OLD' AND date=current_date AND class='Grade 1') THEN
+    RAISE EXCEPTION 'existing attendance for a student now in another class must be preserved';
+  END IF;
+  SELECT public.rpc_save_attendance('token-a','Grade 1',current_date,
+    '[{"student_id":"A-1","status":"A","note":"Excused"},{"student_id":"A-2","status":"P"}]'::jsonb) INTO v_result;
+  IF v_result->>'ok'<>'true' THEN RAISE EXCEPTION 'repeated save should update current roster rows: %',v_result; END IF;
+  SELECT count(*) INTO v_count FROM attendance WHERE school_id='school-a' AND date=current_date AND student_id IN ('A-1','A-2');
+  IF v_count<>2 THEN RAISE EXCEPTION 'repeated save must not create duplicate current-roster rows'; END IF;
+  UPDATE attendance SET class='Grade 0' WHERE school_id='school-a' AND student_id='A-2' AND date=current_date;
+  SELECT public.rpc_save_attendance('token-a','Grade 1',current_date,
+    '[{"student_id":"A-1","status":"A"},{"student_id":"A-2","status":"P"}]'::jsonb) INTO v_result;
+  IF v_result->>'error'<>'attendance_class_conflict' THEN
+    RAISE EXCEPTION 'a historical row from another class must not be silently moved: %',v_result;
+  END IF;
+  IF NOT EXISTS(SELECT 1 FROM attendance WHERE school_id='school-a' AND student_id='A-2' AND date=current_date AND class='Grade 0') THEN
+    RAISE EXCEPTION 'class-conflict rejection must preserve the historical row';
+  END IF;
   IF NOT EXISTS(SELECT 1 FROM attendance WHERE school_id='school-a' AND student_id='A-1' AND status='A' AND note='Excused') THEN
     RAISE EXCEPTION 'explicit attendance status/note not persisted';
   END IF;
   IF NOT EXISTS(SELECT 1 FROM audit_log WHERE school_id='school-a' AND action='attendance.save') THEN
     RAISE EXCEPTION 'attendance save audit event missing';
+  END IF;
+  IF EXISTS(SELECT 1 FROM audit_log WHERE school_id='school-a' AND action='attendance.save' AND payload ? 'records') THEN
+    RAISE EXCEPTION 'attendance audit must not duplicate student status/note payloads';
   END IF;
 END $attendance_test$;
