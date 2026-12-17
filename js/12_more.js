@@ -260,6 +260,10 @@ window.saveSidebarModules = async function () {
 };
 
 window.modulesGo = function (pageId) {
+  if (pageId === 'admissions' && !window.APP?.is_admin) {
+    showToast(t('cg.adminOnly'));
+    return;
+  }
   if (typeof window.canAccessPage !== 'function' || window.canAccessPage(pageId) !== true) {
     showToast('Permission denied');
     return;
