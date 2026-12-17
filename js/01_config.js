@@ -102,6 +102,16 @@ window.isSchoolWebsiteEnabled = function() {
   return SCMS_CONFIG.SCHOOL_WEBSITE_ENABLED === true;
 };
 
+// New landing (Google + email only) is the default. The previous landing
+// (Telegram sign-in / register / join / parents) is kept in code behind
+// this flag — flip it to false to bring the old landing back.
+if (typeof SCMS_CONFIG.NEW_LANDING_ENABLED !== 'boolean') {
+  SCMS_CONFIG.NEW_LANDING_ENABLED = true;
+}
+window.isNewLandingEnabled = function() {
+  return SCMS_CONFIG.NEW_LANDING_ENABLED === true;
+};
+
 // ─── PLATFORM DETECTION ─────────────────────────────────────────────────────
 // Used everywhere we need to know "are we inside Telegram (hide chat/sidebar)
 // or running as native/standalone app (show full UI)?"
