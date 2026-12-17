@@ -41,7 +41,7 @@ INSERT INTO public.monthly_summary VALUES
   (2,to_char(current_date,'YYYY-MM'),'S-B','Student B','Class B','school-1'),
   (3,to_char(current_date,'YYYY-MM'),'S-X','Other School','Class X','school-2');
 
-\i ../../supabase/migrations/20261218110000_monthly_summary_class_scope.sql
+\ir ../../supabase/migrations/20261218110000_monthly_summary_class_scope.sql
 
 DO $assertions$
 DECLARE v_result jsonb;
