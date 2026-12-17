@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 
 const migration = fs.readFileSync('supabase/migrations/20261014130000_minimize_parent_portal_payload.sql', 'utf8');
+const photoMigration = fs.readFileSync('supabase/migrations/20261218120000_minimize_photo_rpc_responses.sql', 'utf8');
 
 test('parent login returns an allowlisted student profile, never the full row or QR token', () => {
   assert.match(migration, /SELECT st.student_id, st.name_en, st.name_local, st.class, st.photo_url,\s+st.parent_email, st.school_id, st.status, sc.school_name\s+INTO v_student\s+FROM public\.students st\s+JOIN public\.schools sc\s+ON sc\.school_id = st\.school_id\s+AND sc\.status = 'active'/);
@@ -63,4 +64,11 @@ test('parent portal messages, events, timetable, and exams expose only UI fields
   assert.doesNotMatch(migration, /'student_id', pc\.student_id/);
   assert.doesNotMatch(migration, /'notes', tt\.notes/);
   assert.doesNotMatch(migration, /'type', asmt\.type/);
+});
+
+
+test('parent login and dashboard expose only a photo-presence flag, never a raw photo URL', () => {
+  assert.match(photoMigration, /photo_source_available/);
+  assert.doesNotMatch(photoMigration, /'photo_url',\s*v_student\.photo_url/);
+  assert.match(photoMigration, /st\.photo_url IS NOT NULL/);
 });
