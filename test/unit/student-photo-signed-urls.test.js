@@ -141,4 +141,10 @@ test('photo response RPCs preserve teacher assigned-class authorization', () => 
   assert.match(roster, /a\\.teacher_id = v_sess\\.teacher_id/);
   assert.match(roster, /a\\.class_name = trim\\(x\\.class\\)/);
   assert.match(roster, /a\\.is_active = true/);
+  const photoWrite = responseMigration.slice(
+    responseMigration.indexOf('create or replace function public.rpc_set_student_photo'),
+    responseMigration.indexOf('CREATE OR REPLACE FUNCTION public.rpc_get_admissions')
+  );
+  assert.match(photoWrite, /private\\.web_has_student_permission\\([\\s\\S]*?'students\\.edit',[\\s\\S]*?p_student_id\\s*\\) is not true/i);
+  assert.doesNotMatch(photoWrite, /private\\.web_has_permission\\([\\s\\S]*?'students\\.edit',[\\s\\S]*?null,[\\s\\S]*?null/i);
 });
