@@ -325,3 +325,14 @@ test('Manage Access removal buttons bind safe DOM click handlers without inline 
   assert.doesNotMatch(render, /onclick="teacherAccessRemove(Class|Subject)/);
   assert.match(render, /esc\(a\.class_name\)/);
 });
+
+test('Manage Access refresh keeps rendered cards visible and only shows skeleton on first load', () => {
+  const source = read('js/29_teacher_access.js');
+  const render = block(source, 'async function _renderTeacherAccess()', 'window.openTeacherAccess');
+  assert.match(render, /const hasRenderedContent = root\.dataset\.loaded === 'true'/);
+  assert.match(render, /if \(!hasRenderedContent\)\s*\{[\s\S]*teacher-access-skeleton/);
+  assert.match(render, /root\.dataset\.loaded = 'true'/);
+  assert.match(render, /root\.removeAttribute\('aria-busy'\)/);
+  assert.match(render, /if \(hasRenderedContent\)\s*\{[\s\S]*teacher-access-refresh-error/);
+  assert.match(render, /error\.textContent = message/);
+});
