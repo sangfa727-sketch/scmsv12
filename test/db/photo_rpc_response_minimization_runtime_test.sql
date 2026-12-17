@@ -383,10 +383,14 @@ BEGIN
 
   result := public.rpc_get_students('valid-admin-a');
   IF result->>'ok' IS DISTINCT FROM 'true'
-     OR jsonb_array_length(result->'rows') <> 1
-     OR result->'rows'->0->>'photo_source_available' IS DISTINCT FROM 'true'
-     OR (result->'rows'->0) ? 'photo_url' THEN
-    RAISE EXCEPTION 'student roster response did not minimize photo URL: %', result;
+     OR jsonb_array_length(result->'rows') <> 2
+     OR EXISTS (
+       SELECT 1
+         FROM jsonb_array_elements(result->'rows') AS row_item
+        WHERE row_item->>'photo_source_available' IS DISTINCT FROM 'true'
+           OR row_item ? 'photo_url'
+     ) THEN
+    RAISE EXCEPTION 'admin student roster response did not minimize photo URL: %', result;
   END IF;
 
   result := public.rpc_get_admissions('valid-admin-a');
