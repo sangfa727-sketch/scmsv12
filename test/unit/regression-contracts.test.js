@@ -448,7 +448,7 @@ test('role-gated navigation covers canonical permission-backed modules', () => {
   const sidebar = read('js/17_sidebar.js');
   for (const token of [
     "attend: 'attendance.view'",
-    "daily: 'daily_report.edit'",
+    "daily: 'daily_report.view'",
     "hw: 'homework.view'",
     "grades: 'assessment.view'",
     "billing: 'billing.view'",
@@ -458,10 +458,10 @@ test('role-gated navigation covers canonical permission-backed modules', () => {
     "leave: 'leave.view'"
   ]) {
     assert.ok(app.includes(token), 'page permission mapping missing: ' + token);
-    assert.ok(sidebar.includes(token), 'sidebar permission mapping missing: ' + token);
+    assert.ok(sidebar.includes('window.canAccessPage(pageId) === true'), 'sidebar must use the central permission gate');
   }
-  assert.ok(app.includes("A.permissions.includes('daily_report.edit') || A.permissions.includes('daily_report.delete')"), 'daily page access must use a valid daily-report permission');
-  assert.ok(sidebar.includes("A.permissions.includes('daily_report.edit') || A.permissions.includes('daily_report.delete')"), 'daily sidebar access must use a valid daily-report permission');
+  assert.ok(app.includes("daily: 'daily_report.view'"), 'daily page access must use the view permission');
+  assert.ok(sidebar.includes("window.canAccessPage(pageId) === true"), 'sidebar must delegate to the central page permission gate');
 });
 
 test('Manage Teacher uses a single modal instance after edit', () => {
@@ -487,7 +487,7 @@ test('canonical role matrix keeps representative module access consistent', () =
 
   for (const token of [
     "attend: 'attendance.view'",
-    "daily: 'daily_report.edit'",
+    "daily: 'daily_report.view'",
     "hw: 'homework.view'",
     "grades: 'assessment.view'",
     "billing: 'billing.view'",
@@ -496,7 +496,7 @@ test('canonical role matrix keeps representative module access consistent', () =
     "leave: 'leave.view'"
   ]) {
     assert.ok(app.includes(token), 'app mapping missing: ' + token);
-    assert.ok(sidebar.includes(token), 'sidebar mapping missing: ' + token);
+    assert.ok(sidebar.includes('window.canAccessPage(pageId) === true'), 'sidebar must use the central permission gate');
   }
 
   const rolePermissions = read('supabase/migrations/20261006122628_sync_web_bootstrap_teacher_permissions.sql');
@@ -512,7 +512,7 @@ test('view permissions do not imply mutation permissions in the navigation contr
   const sidebar = read('js/17_sidebar.js');
 
   assert.ok(app.includes("attend: 'attendance.view'"));
-  assert.ok(sidebar.includes("attend: 'attendance.view'"));
+  assert.ok(sidebar.includes('window.canAccessPage(pageId) === true'));
   assert.ok(app.includes("billing: 'billing.view'"));
   assert.ok(sidebar.includes("billing: 'billing.view'"));
 
