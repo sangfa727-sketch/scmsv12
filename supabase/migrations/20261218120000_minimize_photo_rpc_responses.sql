@@ -603,6 +603,7 @@ BEGIN
   UPDATE public.admissions
      SET status = 'Enrolled', converted_student_id = v_student_id
    WHERE id = p_id
+     AND school_id = v_sess.school_id
    RETURNING * INTO v_adm;
 
   RETURN jsonb_build_object('ok', true, 'student', jsonb_build_object('student_id', v_student.student_id), 'admission', jsonb_build_object('id', v_adm.id, 'status', v_adm.status));
