@@ -10638,27 +10638,47 @@ body > .modal-overlay.teacher-auth-overlay > .teacher-auth-sheet {
 }
 .landing-v2-hero {
   text-align: center;
-  margin: 34px 0 26px;
+  margin: 38px 0 28px;
+  animation: landingV2In .44s cubic-bezier(.22,.8,.2,1) .05s both;
 }
 .landing-title-v2 {
-  font-size: 36px !important;
-  line-height: 1.14 !important;
+  font-size: 42px !important;
+  line-height: 1.12 !important;
+  letter-spacing: -0.025em !important;
   margin: 0 !important;
 }
+.landing-title-v2 em {
+  background: linear-gradient(92deg, var(--accent), var(--blue));
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
+}
 .landing-subtitle-v2 {
-  max-width: 360px;
-  margin: 12px auto 0 !important;
-  font-size: 15px !important;
+  max-width: 380px;
+  margin: 14px auto 0 !important;
+  font-size: 15.5px !important;
+  line-height: 1.6 !important;
 }
 .landing-v2-card {
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 18px;
-  padding: 20px 18px 18px;
-  box-shadow: 0 12px 34px rgba(15, 27, 51, .08);
+  border-radius: 20px;
+  padding: 22px 20px 20px;
+  box-shadow: 0 1px 2px rgba(15, 27, 51, .05), 0 16px 40px rgba(15, 27, 51, .10);
   display: flex;
   flex-direction: column;
   gap: 4px;
+  animation: landingV2In .44s cubic-bezier(.22,.8,.2,1) .12s both;
+}
+.landing-inner-v2 .landing-logo-mark {
+  box-shadow: 0 8px 20px rgba(8, 145, 178, .30);
+}
+.landing-inner-v2 .landing-lang-switch {
+  box-shadow: 0 1px 2px rgba(15, 27, 51, .06);
+}
+.landing-v2-card .landing-google-btn {
+  min-height: 48px;
 }
 [data-theme="dark"] .landing-v2-card {
   box-shadow: 0 12px 34px rgba(0, 0, 0, .34);
@@ -10670,12 +10690,16 @@ body > .modal-overlay.teacher-auth-overlay > .teacher-auth-sheet {
   background: var(--bg2);
   color: var(--text);
   border: 1px solid var(--border) !important;
-  min-height: 48px;
+  border-radius: 14px !important;
+  min-height: 50px;
+  font-size: 15px !important;
+  letter-spacing: .01em;
 }
 .landing-btn-email:hover {
   background: var(--surface2, var(--bg2));
   border-color: var(--border2, var(--border)) !important;
   transform: translateY(-1px);
+  box-shadow: 0 8px 22px rgba(15, 27, 51, .10);
 }
 .landing-btn-email:active { transform: translateY(0); }
 .landing-inner-v2 .landing-footer {
@@ -10684,7 +10708,7 @@ body > .modal-overlay.teacher-auth-overlay > .teacher-auth-sheet {
 @media (max-width: 430px) {
   .landing-inner-v2 { padding: 20px 18px 18px !important; }
   .landing-v2-hero { margin: 26px 0 20px; }
-  .landing-title-v2 { font-size: 30px !important; }
+  .landing-title-v2 { font-size: 33px !important; }
 }
 @media (prefers-reduced-motion: reduce) {
   .landing-inner-v2 { animation: none !important; }
