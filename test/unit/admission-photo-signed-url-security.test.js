@@ -61,8 +61,8 @@ test('admission RPC responses omit raw applicant photo URLs and expose only a pr
 
 
 test('photo response migration binds every staff RPC session to teacher tenant and role', () => {
-  const joins = [...responseMigration.matchAll(/JOIN public\.teachers t\s+ON t\.teacher_id = s\.teacher_id([\s\S]{0,100}?)(?=WHERE s\.session_token)/g)];
-  assert.ok(joins.length >= 8, 'expected all staff RPC session joins to be covered');
+  const joins = [...responseMigration.matchAll(/join public\.teachers t\s+on t\.teacher_id = s\.teacher_id([\s\S]{0,160}?)(?=where s\.session_token)/gi)];
+  assert.equal(joins.length, 11, 'expected every staff RPC session join to be covered');
   for (const join of joins) {
     assert.match(join[1], /AND t\.school_id = s\.school_id/);
     assert.match(join[1], /AND t\.role = s\.role/);
