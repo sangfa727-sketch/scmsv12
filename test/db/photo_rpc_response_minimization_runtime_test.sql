@@ -220,4 +220,144 @@ BEGIN
 END
 $fail_closed$;
 
+
+-- Exercise successful read responses, not only denial paths. These fixtures are
+-- intentionally minimal and isolated; they validate response contracts after
+-- the migration has been applied to PostgreSQL.
+CREATE TABLE public.schools (
+  school_id text PRIMARY KEY,
+  school_name text NOT NULL,
+  status text NOT NULL
+);
+CREATE TABLE public.students (
+  student_id text PRIMARY KEY,
+  school_id text NOT NULL,
+  name_mm text,
+  name_en text,
+  name_local text,
+  class text,
+  grade text,
+  gender text,
+  date_of_birth date,
+  status text,
+  photo_url text,
+  house text,
+  home_color text,
+  parent_name text,
+  parent_tg_id text,
+  parent_phone text,
+  parent_phone2 text,
+  parent_email text,
+  qr_token text
+);
+CREATE TABLE public.teacher_class_assignments (
+  school_id text NOT NULL,
+  teacher_id text NOT NULL,
+  class_name text NOT NULL,
+  is_active boolean NOT NULL DEFAULT true
+);
+CREATE TABLE public.admissions (
+  id bigint PRIMARY KEY,
+  school_id text NOT NULL,
+  applicant_name_en text,
+  applicant_name_local text,
+  date_of_birth date,
+  gender text,
+  desired_class text,
+  parent_name text,
+  parent_phone text,
+  parent_email text,
+  application_date date,
+  status text,
+  interview_date date,
+  source text,
+  notes text,
+  converted_student_id text,
+  applicant_photo_url text,
+  registration_invoice_id bigint
+);
+ALTER TABLE public.parent_sessions ADD COLUMN parent_email text;
+ALTER TABLE public.parent_sessions ADD COLUMN device_ua text;
+
+CREATE OR REPLACE FUNCTION extensions.gen_random_bytes(p_count integer)
+RETURNS bytea LANGUAGE sql IMMUTABLE
+AS $random$ SELECT decode(repeat('ab', greatest(p_count, 0)), 'hex') $random$;
+
+INSERT INTO public.schools(school_id, school_name, status)
+VALUES ('school-a', 'School A', 'active');
+INSERT INTO public.teachers(teacher_id, school_id, role, status)
+VALUES ('admin-a', 'school-a', 'admin', 'active');
+INSERT INTO public.app_web_sessions(session_token, teacher_id, school_id, role, expires_at)
+VALUES ('valid-admin-a', 'admin-a', 'school-a', 'admin', now() + interval '1 day');
+INSERT INTO public.students(
+  student_id, school_id, name_mm, name_en, name_local, class, grade, gender,
+  date_of_birth, status, photo_url, house, home_color, parent_name,
+  parent_tg_id, parent_phone, parent_phone2, parent_email, qr_token
+) VALUES (
+  'student-a', 'school-a', 'ကျောင်းသား', 'Student A', 'Student A Local',
+  'Grade 1', '1', 'Male', DATE '2018-01-01', 'Active',
+  'school-a/students/student-a/photo.jpg', 'Blue', 'blue', 'Parent A',
+  'tg-parent-a', '09123456789', NULL, 'parent-a@example.test', 'qr-token-a'
+);
+INSERT INTO public.admissions(
+  id, school_id, applicant_name_en, applicant_name_local, date_of_birth,
+  gender, desired_class, parent_name, parent_phone, parent_email,
+  application_date, status, interview_date, source, notes,
+  converted_student_id, applicant_photo_url, registration_invoice_id
+) VALUES (
+  1, 'school-a', 'Applicant A', 'Applicant Local', DATE '2018-02-02',
+  'Female', 'Grade 1', 'Guardian A', '09987654321', 'guardian-a@example.test',
+  current_date, 'Applied', NULL, 'website', 'Test admission',
+  NULL, 'school-a/admissions/1/photo.jpg', NULL
+);
+
+DO $success_contract$
+DECLARE
+  result jsonb;
+  student_payload jsonb;
+  admission_payload jsonb;
+BEGIN
+  result := public.rpc_get_student_by_id('valid-admin-a', 'student-a');
+  student_payload := result->'student';
+  IF result->>'ok' IS DISTINCT FROM 'true'
+     OR student_payload->>'photo_source_available' IS DISTINCT FROM 'true'
+     OR student_payload ? 'photo_url' THEN
+    RAISE EXCEPTION 'student detail response did not minimize photo URL: %', result;
+  END IF;
+
+  result := public.rpc_get_students('valid-admin-a');
+  IF result->>'ok' IS DISTINCT FROM 'true'
+     OR jsonb_array_length(result->'rows') <> 1
+     OR result->'rows'->0->>'photo_source_available' IS DISTINCT FROM 'true'
+     OR (result->'rows'->0) ? 'photo_url' THEN
+    RAISE EXCEPTION 'student roster response did not minimize photo URL: %', result;
+  END IF;
+
+  result := public.rpc_get_admissions('valid-admin-a');
+  admission_payload := result->'rows'->0;
+  IF result->>'ok' IS DISTINCT FROM 'true'
+     OR jsonb_array_length(result->'rows') <> 1
+     OR admission_payload->>'applicant_photo_available' IS DISTINCT FROM 'true'
+     OR admission_payload ? 'applicant_photo_url' THEN
+    RAISE EXCEPTION 'admission list response did not minimize applicant photo URL: %', result;
+  END IF;
+
+  result := public.rpc_get_admission_detail('valid-admin-a', 1);
+  admission_payload := result->'admission';
+  IF result->>'ok' IS DISTINCT FROM 'true'
+     OR admission_payload->>'applicant_photo_available' IS DISTINCT FROM 'true'
+     OR admission_payload ? 'applicant_photo_url' THEN
+    RAISE EXCEPTION 'admission detail response did not minimize applicant photo URL: %', result;
+  END IF;
+
+  result := public.rpc_parent_google_login('qr-token-a', 'parent-a@example.test', 'runtime-test');
+  student_payload := result->'student';
+  IF result->>'ok' IS DISTINCT FROM 'true'
+     OR student_payload->>'photo_source_available' IS DISTINCT FROM 'true'
+     OR student_payload ? 'photo_url' THEN
+    RAISE EXCEPTION 'parent login response did not minimize student photo URL: %', result;
+  END IF;
+END
+$success_contract$;
+
 SELECT 'PASS: Photo Privacy migration applies; 13 RPCs retain restricted grants, SECURITY DEFINER, search_path, and fail-closed session behavior' AS result;
