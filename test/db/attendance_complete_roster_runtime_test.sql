@@ -22,6 +22,7 @@ CREATE TABLE public.attendance(
   id bigserial primary key, date date, day_of_week text, student_id text, name_en text,
   class text, status text, note text, teacher_id text, school_id text, "timestamp" timestamptz
 );
+CREATE UNIQUE INDEX attendance_date_student_id_key ON public.attendance(date,student_id);
 CREATE TABLE public.audit_log(
   id bigserial primary key, source text, actor text, action text, school_id text, payload jsonb
 );
