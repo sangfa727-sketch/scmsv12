@@ -171,7 +171,7 @@ test('Manage Access translates unknown permission keys and hides raw backend err
   assert.match(source, /return _taUi\(fallbackKey \|\| 'operationFailed'\)/);
   const render = block(source, 'async function _renderTeacherAccess()', 'window.openTeacherAccess');
   assert.match(render, /if \(hasRenderedContent\) \{[\s\S]*error\.textContent = message/);
-  assert.ok(render.includes("root.innerHTML = '<div class=\\"form-error\\">' + message + '</div>';"));
+  assert.ok(render.includes(`root.innerHTML = '<div class="form-error">' + message + '</div>';`));
 });
 
 test('Class and subject assignment handlers validate required selections and send the correct RPC actions', () => {
