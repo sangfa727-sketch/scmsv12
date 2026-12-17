@@ -158,7 +158,7 @@ BEGIN
    AND st.school_id = v_sess.school_id
    AND st.class = trim(p_class)
    AND st.status = 'Active'
-  ON CONFLICT (school_id, student_id, date)
+  ON CONFLICT (date, student_id)
   DO UPDATE SET
     day_of_week = EXCLUDED.day_of_week,
     name_en = EXCLUDED.name_en,
@@ -166,7 +166,8 @@ BEGIN
     note = EXCLUDED.note,
     teacher_id = EXCLUDED.teacher_id,
     "timestamp" = EXCLUDED."timestamp"
-  WHERE attendance.class = EXCLUDED.class;
+  WHERE attendance.class = EXCLUDED.class
+    AND attendance.school_id = EXCLUDED.school_id;
 
   GET DIAGNOSTICS v_saved = ROW_COUNT;
   IF v_saved <> v_total THEN
