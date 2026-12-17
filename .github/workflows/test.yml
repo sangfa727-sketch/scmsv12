@@ -63,6 +63,41 @@ jobs:
           PGPASSWORD: scms_attendance_test
         run: psql -h 127.0.0.1 -U scms_attendance_test -d scms_attendance_test -v ON_ERROR_STOP=1 -f test/db/attendance_complete_roster_runtime_test.sql
 
+  qr-resolve-active-school-runtime:
+    name: Public QR resolver active-school runtime test
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: scms_qr_test
+          POSTGRES_PASSWORD: scms_qr_test
+          POSTGRES_DB: scms_qr_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U scms_qr_test -d scms_qr_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install PostgreSQL client
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+      - name: Wait for isolated PostgreSQL
+        env:
+          PGPASSWORD: scms_qr_test
+        run: |
+          for i in {1..30}; do
+            pg_isready -h 127.0.0.1 -p 5432 -U scms_qr_test -d scms_qr_test && exit 0
+            sleep 1
+          done
+          exit 1
+      - name: Apply QR resolver migration and run runtime assertions
+        env:
+          PGPASSWORD: scms_qr_test
+        run: psql -h 127.0.0.1 -U scms_qr_test -d scms_qr_test -v ON_ERROR_STOP=1 -f test/db/qr_resolve_active_school_runtime_test.sql
+
   teacher-create-runtime:
     name: Teacher creation RPC runtime test
     runs-on: ubuntu-latest
