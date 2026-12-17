@@ -458,7 +458,7 @@ const PAGE_PERMISSION = Object.freeze({
   dashboard: 'dashboard.view',
   students: 'students.view',
   attend: 'attendance.view',
-  daily: 'daily_report.edit',
+  daily: 'daily_report.view',
   hw: 'homework.view',
   grades: 'assessment.view',
   billing: 'billing.view',
@@ -467,17 +467,37 @@ const PAGE_PERMISSION = Object.freeze({
   transport: 'transport.view',
   leave: 'leave.view',
   insights: 'students.view',
+  incidents: 'incident.view',
+  parents: 'communication.view',
+  timetable: 'timetable.view',
+  summary: 'report_card.view',
 });
 
+// These are navigation utilities, not data modules. Every data page must be mapped.
+const PAGE_ACCESS_EXEMPT = new Set(['more', 'chat']);
+
 function _pageAccessAllowed(pageId) {
+  if (typeof pageId !== 'string' || !pageId.trim()) return false;
   const A = window.APP || {};
+  const isMapped = Object.prototype.hasOwnProperty.call(PAGE_PERMISSION, pageId);
+  if (!isMapped && !PAGE_ACCESS_EXEMPT.has(pageId) && pageId !== 'website') return false;
+
+  if (PAGE_ACCESS_EXEMPT.has(pageId)) return true;
+  if (pageId === 'website') {
+    if (typeof window.isSchoolWebsiteEnabled !== 'function' || !window.isSchoolWebsiteEnabled()) return false;
+    if (A.platform !== 'web' || A.is_admin) return true;
+    const role = String(A.teacher_role || A.role || '').trim().toLowerCase().replace(/[ -]+/g, '_');
+    return ['owner', 'school_owner', 'admin', 'super_admin'].includes(role) ||
+      (Array.isArray(A.permissions) && A.permissions.includes('website.manage'));
+  }
   if (A.platform !== 'web' || A.is_admin) return true;
-  const permission = PAGE_PERMISSION[pageId];
-  if (!permission) return true;
-  if (pageId === 'billing') return Array.isArray(A.permissions) && (A.permissions.includes('billing.view') || A.permissions.includes('billing.class.view'));
-  if (pageId === 'daily') return Array.isArray(A.permissions) && (A.permissions.includes('daily_report.edit') || A.permissions.includes('daily_report.delete'));
-  return Array.isArray(A.permissions) && A.permissions.includes(permission);
+
+  const permissions = Array.isArray(A.permissions) ? A.permissions : [];
+  if (pageId === 'billing') return permissions.includes('billing.view') || permissions.includes('billing.class.view');
+  return permissions.includes(PAGE_PERMISSION[pageId]);
 }
+
+window.canAccessPage = _pageAccessAllowed;
 
 // UI affordances are convenience only; server-side RPC authorization remains authoritative.
 window.hasWebPermission = function(permissionKey) {

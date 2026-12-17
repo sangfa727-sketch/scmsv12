@@ -194,14 +194,22 @@ MODULE_ITEMS.forEach(m => Object.defineProperty(m, 'label', { get: () => m.id ==
 window.getSidebarModuleIds = function () {
   const saved = window.APP.ui_prefs && window.APP.ui_prefs.sidebar_modules;
   const ids = Array.isArray(saved) ? saved : MODULE_ITEMS.map(m => m.id);
-  return ids.filter(id => id !== 'admissions' || !!window.APP?.is_admin);
+  return ids.filter(id =>
+    (id !== 'admissions' || !!window.APP?.is_admin) &&
+    typeof window.canAccessPage === 'function' &&
+    window.canAccessPage(id) === true
+  );
 };
 
 let _modulesDraft = null;   // Set of ids ticked in the open sheet (not saved yet)
 
 window.openModulesMenu = function () {
   _modulesDraft = new Set(getSidebarModuleIds());
-  const visibleModuleItems = MODULE_ITEMS.filter(m => m.id !== 'admissions' || !!window.APP?.is_admin);
+  const visibleModuleItems = MODULE_ITEMS.filter(m =>
+    (m.id !== 'admissions' || !!window.APP?.is_admin) &&
+    typeof window.canAccessPage === 'function' &&
+    window.canAccessPage(m.id) === true
+  );
   openModal(`
     <div class="modal-sheet" onclick="event.stopPropagation()">
       <div class="modal-handle"></div>
@@ -234,7 +242,11 @@ window.saveSidebarModules = async function () {
   const btn = document.getElementById('btnSaveModules');
   if (btn) { btn.disabled = true; btn.textContent = t('common.saving'); }
   try {
-    const ids = MODULE_ITEMS.map(m => m.id).filter(id => _modulesDraft.has(id));  // keep canonical order
+    const ids = MODULE_ITEMS.map(m => m.id).filter(id =>
+      _modulesDraft.has(id) &&
+      typeof window.canAccessPage === 'function' &&
+      window.canAccessPage(id) === true
+    );  // keep canonical order and revalidate before persisting
     const res = await API.setMyUiPrefs({ sidebar_modules: ids });
     window.APP.ui_prefs = (res && res.ui_prefs) || { ...(window.APP.ui_prefs || {}), sidebar_modules: ids };
     try { renderSidebar(); } catch (e) {}
@@ -250,6 +262,10 @@ window.saveSidebarModules = async function () {
 window.modulesGo = function (pageId) {
   if (pageId === 'admissions' && !window.APP?.is_admin) {
     showToast(t('cg.adminOnly'));
+    return;
+  }
+  if (typeof window.canAccessPage !== 'function' || window.canAccessPage(pageId) !== true) {
+    showToast('Permission denied');
     return;
   }
   closeModal();

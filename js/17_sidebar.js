@@ -37,37 +37,18 @@ const SIDEBAR_ITEMS = [
   { id: 'chat',      icon: '🗨️', key: 'sb.chat', hideInTWA: true  },
 ];
 
-const SIDEBAR_PERMISSION = Object.freeze({
-  dashboard: 'dashboard.view',
-  students: 'students.view',
-  attend: 'attendance.view',
-  daily: 'daily_report.edit',
-  hw: 'homework.view',
-  grades: 'assessment.view',
-  billing: 'billing.view',
-  admissions: 'admissions.view',
-  library: 'library.view',
-  transport: 'transport.view',
-  leave: 'leave.view',
-  insights: 'students.view',
-});
-
 function _sidebarCanAccess(pageId) {
   const A = window.APP || {};
   if (pageId === 'website') {
     if (typeof window.isSchoolWebsiteEnabled !== 'function' || !window.isSchoolWebsiteEnabled()) return false;
-    // Keep sidebar visibility consistent with More; server-side RPC remains authoritative.
+    // Preserve the existing School Website owner/admin delegation contract.
     if (A.is_admin) return true;
     const role = String(A.teacher_role || A.role || '').trim().toLowerCase().replace(/[ -]+/g, '_');
     const ownerOrAdmin = ['owner', 'school_owner', 'admin', 'super_admin'].includes(role);
     return ownerOrAdmin || (Array.isArray(A.permissions) && A.permissions.includes('website.manage'));
   }
-  if (A.platform !== 'web' || A.is_admin) return true;
-  const permission = SIDEBAR_PERMISSION[pageId];
-  if (!permission) return true; // No permission contract exists for this module yet.
-  if (pageId === 'billing') return Array.isArray(A.permissions) && (A.permissions.includes('billing.view') || A.permissions.includes('billing.class.view'));
-  if (pageId === 'daily') return Array.isArray(A.permissions) && (A.permissions.includes('daily_report.edit') || A.permissions.includes('daily_report.delete'));
-  return Array.isArray(A.permissions) && A.permissions.includes(permission);
+  // One authoritative frontend gate keeps all data modules aligned with navigation.
+  return typeof window.canAccessPage === 'function' && window.canAccessPage(pageId) === true;
 }
 
 function renderSidebar() {
