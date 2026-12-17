@@ -336,7 +336,7 @@ async function _renderTeacherAccess() {
       '<div class="teacher-access-chips">' +
       (classAssignments.length ? classAssignments.map(function(a){
         return '<span class="teacher-access-chip">' + esc(a.class_name) + ' · ' + esc(_taAssignmentTypeLabel(a.assignment_type)) +
-          '<button type="button" onclick="teacherAccessRemoveClass(' + JSON.stringify(a.class_name) + ',' + JSON.stringify(a.assignment_type) + ')">×</button></span>';
+          '<button type="button" data-teacher-access-remove-class data-class-name="' + esc(a.class_name) + '" data-assignment-type="' + esc(a.assignment_type) + '">×</button></span>';
       }).join('') : '<span class="text-muted">' + _taUi('noClasses') + '</span>') +
       '</div></section>';
 
@@ -351,7 +351,7 @@ async function _renderTeacherAccess() {
       (subjectAssignments.length ? subjectAssignments.map(function(a){
         const s = (catalog.subjects || []).find(function(x){ return String(x.id) === String(a.subject_id); });
         return '<div class="teacher-access-item"><span>' + esc(a.class_name) + ' · ' + esc(s ? s.subject_name : ('#' + a.subject_id)) +
-          '</span><button type="button" class="icon-btn-mini" onclick="teacherAccessRemoveSubject(' + JSON.stringify(a.class_name) + ',' + Number(a.subject_id) + ')">×</button></div>';
+          '</span><button type="button" class="icon-btn-mini" data-teacher-access-remove-subject data-class-name="' + esc(a.class_name) + '" data-subject-id="' + Number(a.subject_id) + '">×</button></div>';
       }).join('') : '<span class="text-muted">' + _taUi('noSubjects') + '</span>') +
       '</div></section>';
 
@@ -382,6 +382,20 @@ async function _renderTeacherAccess() {
     });
     html += '</div></section>';
     root.innerHTML = html;
+
+    // Bind removal actions after rendering instead of interpolating JSON strings
+    // into double-quoted inline onclick attributes (which breaks HTML parsing).
+    root.querySelectorAll('[data-teacher-access-remove-class]').forEach(function(button) {
+      button.addEventListener('click', function() {
+        teacherAccessRemoveClass(button.dataset.className, button.dataset.assignmentType);
+      });
+    });
+    root.querySelectorAll('[data-teacher-access-remove-subject]').forEach(function(button) {
+      button.addEventListener('click', function() {
+        teacherAccessRemoveSubject(button.dataset.className, button.dataset.subjectId);
+      });
+    });
+
     if (root.dataset.busy === 'true') root.querySelectorAll('button, select').forEach(function(el) { el.disabled = true; });
 
     root.querySelectorAll('.teacher-access-perm-row').forEach(function(row) {
