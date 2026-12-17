@@ -217,7 +217,7 @@ BEGIN
     RETURN jsonb_build_object('ok', false, 'error', 'invalid_session');
   END IF;
 
-  SELECT COALESCE(jsonb_agg((to_jsonb(a) - 'applicant_photo_url') || jsonb_build_object('applicant_photo_available', a.applicant_photo_url IS NOT NULL) ORDER BY a.application_date DESC, a.id DESC), '[]'::jsonb)
+  SELECT COALESCE(jsonb_agg(jsonb_build_object('id', a.id, 'applicant_name_en', a.applicant_name_en, 'applicant_name_local', a.applicant_name_local, 'date_of_birth', a.date_of_birth, 'gender', a.gender, 'desired_class', a.desired_class, 'parent_name', a.parent_name, 'parent_phone', a.parent_phone, 'parent_email', a.parent_email, 'application_date', a.application_date, 'status', a.status, 'interview_date', a.interview_date, 'source', a.source, 'notes', a.notes, 'converted_student_id', a.converted_student_id, 'applicant_photo_available', a.applicant_photo_url IS NOT NULL, 'registration_invoice_id', a.registration_invoice_id) ORDER BY a.application_date DESC, a.id DESC), '[]'::jsonb)
     INTO v_rows
     FROM public.admissions a
    WHERE a.school_id = v_sess.school_id
