@@ -46,12 +46,15 @@ function _attendanceDateForLabel(iso) {
 }
 
 let _attendClass   = null;
-let _attendDate    = _attendanceISODate();
+let _attendDate    = null;
 let _attendMarks   = {};   // { student_id: status_code | null (explicitly cleared) }
 let _attendNotes   = {};   // { student_id: note_text }
-let _stripAnchor   = _attendanceISODate();   // last (rightmost) day shown in the date strip
+let _stripAnchor   = null;   // school-local ISO date at the right edge of the strip
 
 function renderAttendance() {
+  const today = _attendanceISODate();
+  if (!_attendDate) _attendDate = today;
+  if (!_stripAnchor) _stripAnchor = today;
   _renderDateStrip();
   _renderAttendClassChips();
   _renderAttendStats();
