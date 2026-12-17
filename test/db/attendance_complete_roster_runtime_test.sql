@@ -74,7 +74,7 @@ BEGIN
     RAISE EXCEPTION 'partial roster must be rejected, got %',v_result;
   END IF;
   SELECT count(*) INTO v_count FROM attendance WHERE school_id='school-a' AND date=current_date;
-  IF v_count<>1 THEN RAISE EXCEPTION 'rejected partial save must preserve existing rows'; END IF;
+  IF v_count<>2 THEN RAISE EXCEPTION 'rejected partial save must preserve all pre-existing rows'; END IF;
 
   SELECT public.rpc_save_attendance('token-a','Grade 1',current_date,
     '[{"student_id":"A-1"},{"student_id":"A-2","status":"P"}]'::jsonb) INTO v_result;
