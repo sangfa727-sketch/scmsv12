@@ -1,5 +1,7 @@
 \set ON_ERROR_STOP on
 
+BEGIN;
+
 CREATE TABLE public.app_web_sessions (
   session_token text PRIMARY KEY,
   teacher_id text NOT NULL,
