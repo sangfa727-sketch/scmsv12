@@ -2,6 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const vm = require('node:vm');
 
 const ROOT = path.resolve(__dirname, '..', '..');
 const read = (file) => fs.readFileSync(path.join(ROOT, file), 'utf8');
@@ -909,4 +910,26 @@ test('attendance save migration preserves historical rows and minimizes audit da
   assert.ok(migration.includes("'attendance_status_required'"), 'every student must have an explicit status');
   assert.ok(migration.includes("'write_strategy', 'scoped_upsert'"), 'audit event must record only write metadata');
   assert.ok(!migration.includes("'records', p_records"), 'audit log must not duplicate student notes/status payloads');
+});
+
+
+test('attendance timezone helper handles Myanmar midnight and year rollover', () => {
+  const source = read('js/05_attendance.js');
+  const start = source.indexOf('function _attendanceTimeZone()');
+  const end = source.indexOf('let _attendClass', start);
+  assert.ok(start >= 0 && end > start, 'attendance date helpers must be independently extractable');
+  const helpers = source.slice(start, end);
+  const context = {
+    window: { APP: { config: { timezone: 'Asia/Yangon' } } },
+    Intl, Date, Object, String, Number
+  };
+  vm.runInNewContext(helpers + `
+    globalThis.__attendanceDateChecks = [
+      _attendanceISODate(new Date('2026-12-17T18:00:00.000Z')),
+      _attendanceAddDays('2026-12-31', 1),
+      _attendanceAddDays('2027-01-01', -1),
+      _attendanceDateForLabel('2026-12-18').toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' })
+    ];
+  `, context);
+  assert.deepEqual(Array.from(context.__attendanceDateChecks), ['2026-12-18','2027-01-01','2026-12-31','Friday']);
 });
