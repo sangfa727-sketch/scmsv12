@@ -310,3 +310,18 @@ test('Teacher create/edit forms carry the selected role to the server and invali
   assert.match(create, /_invalidateTeacherManagerCache\(\)/);
   assert.match(create, /setTimeout\(\(\) => openTeacherCardModal\(id, name, login\), 280\)/);
 });
+
+test('Manage Access removal buttons bind safe DOM click handlers without inline JSON attributes', () => {
+  const source = read('js/29_teacher_access.js');
+  const render = block(source, 'async function _renderTeacherAccess()', 'window.openTeacherAccess');
+  assert.match(render, /data-teacher-access-remove-class/);
+  assert.match(render, /data-teacher-access-remove-subject/);
+  assert.match(render, /data-class-name=/);
+  assert.match(render, /data-assignment-type=/);
+  assert.match(render, /data-subject-id=/);
+  assert.match(render, /button\.addEventListener\('click'/);
+  assert.match(render, /teacherAccessRemoveClass\(button\.dataset\.className, button\.dataset\.assignmentType\)/);
+  assert.match(render, /teacherAccessRemoveSubject\(button\.dataset\.className, button\.dataset\.subjectId\)/);
+  assert.doesNotMatch(render, /onclick="teacherAccessRemove(Class|Subject)/);
+  assert.match(render, /esc\(a\.class_name\)/);
+});
