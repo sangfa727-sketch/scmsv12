@@ -4,6 +4,7 @@ const fs = require('node:fs');
 
 const endpoint = fs.readFileSync('supabase/functions/student-photo-signed-urls/index.ts', 'utf8');
 const migration = fs.readFileSync('supabase/migrations/20261017110000_authorize_student_photo_reads.sql', 'utf8');
+const responseMigration = fs.readFileSync('supabase/migrations/20261218120000_minimize_photo_rpc_responses.sql', 'utf8');
 const disableNativeMigration = fs.readFileSync('supabase/migrations/20261017182335_disable_native_twa_and_telegram_entrypoints.sql', 'utf8');
 const api = fs.readFileSync('js/02C_api_students.js', 'utf8');
 const boot = fs.readFileSync('js/14_app.js', 'utf8');
@@ -113,4 +114,13 @@ test('single-student detail fails closed and preserves non-photo RPC fields when
   const detail = api.slice(api.indexOf('async getStudentById(studentId)'), api.indexOf('async getOrCreateStudentQr', api.indexOf('async getStudentById(studentId)')));
   assert.match(detail, /return \{[\s\S]*?\.\.\.result,[\s\S]*?student: \{[\s\S]*?\.\.\.result\.student,[\s\S]*?photo_url: null/);
   assert.match(detail, /photo_source_available: !!\(result\.student\.photo_source_available \|\| result\.student\.photo_url\)/);
+});
+
+
+test('student read and write RPCs return photo availability only, never raw object URLs', () => {
+  assert.match(responseMigration, /photo_source_available/);
+  assert.doesNotMatch(responseMigration, /'photo_url',\s*v_row\.photo_url/);
+  assert.doesNotMatch(responseMigration, /'photo_url',\s*x\.photo_url/);
+  assert.match(responseMigration, /x\.photo_url IS NOT NULL/);
+  assert.match(responseMigration, /v_row\.photo_url IS NOT NULL/);
 });
