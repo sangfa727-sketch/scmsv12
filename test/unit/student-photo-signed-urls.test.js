@@ -124,3 +124,21 @@ test('student read and write RPCs return photo availability only, never raw obje
   assert.match(responseMigration, /x\.photo_url IS NOT NULL/);
   assert.match(responseMigration, /v_row\.photo_url IS NOT NULL/);
 });
+
+
+test('photo response RPCs preserve teacher assigned-class authorization', () => {
+  const single = responseMigration.slice(
+    responseMigration.indexOf('CREATE OR REPLACE FUNCTION public.rpc_get_student_by_id'),
+    responseMigration.indexOf('CREATE OR REPLACE FUNCTION public.rpc_get_students')
+  );
+  const roster = responseMigration.slice(
+    responseMigration.indexOf('CREATE OR REPLACE FUNCTION public.rpc_get_students'),
+    responseMigration.indexOf('CREATE OR REPLACE FUNCTION public.rpc_set_student_photo')
+  );
+  assert.match(single, /private\\.web_has_student_permission\\(\\s*p_session_token,\\s*'students\\.view',\\s*p_student_id\\s*\\) IS NOT TRUE/);
+  assert.match(roster, /s\\.teacher_id, s\\.school_id, s\\.role/);
+  assert.match(roster, /teacher_class_assignments a/);
+  assert.match(roster, /a\\.teacher_id = v_sess\\.teacher_id/);
+  assert.match(roster, /a\\.class_name = trim\\(x\\.class\\)/);
+  assert.match(roster, /a\\.is_active = true/);
+});
