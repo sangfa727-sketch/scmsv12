@@ -918,3 +918,38 @@ jobs:
         env:
           PGPASSWORD: scms_ai_auth_test
         run: psql -h 127.0.0.1 -U scms_ai_auth_test -d scms_ai_auth_test -v ON_ERROR_STOP=1 -f test/db/ai_execution_two_phase_authorization_runtime_test.sql
+
+  monthly-summary-class-scope-runtime:
+    name: Monthly Summary class-scope runtime test
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: scms_summary_test
+          POSTGRES_PASSWORD: scms_summary_test
+          POSTGRES_DB: scms_summary_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U scms_summary_test -d scms_summary_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install PostgreSQL client
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+      - name: Wait for disposable PostgreSQL
+        env:
+          PGPASSWORD: scms_summary_test
+        run: |
+          for i in {1..30}; do
+            pg_isready -h 127.0.0.1 -p 5432 -U scms_summary_test -d scms_summary_test && exit 0
+            sleep 1
+          done
+          exit 1
+      - name: Run Monthly Summary class-scope runtime harness
+        env:
+          PGPASSWORD: scms_summary_test
+        run: psql -h 127.0.0.1 -U scms_summary_test -d scms_summary_test -v ON_ERROR_STOP=1 -f test/db/monthly_summary_class_scope_runtime_test.sql
