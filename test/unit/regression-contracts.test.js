@@ -2,6 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const vm = require('node:vm');
 
 const ROOT = path.resolve(__dirname, '..', '..');
 const read = (file) => fs.readFileSync(path.join(ROOT, file), 'utf8');
@@ -885,4 +886,50 @@ test('desktop AI workspace restores distinct action icons and balanced card sizi
   assert.ok(source.includes('@media(max-width:760px)'), 'existing mobile AI layout must remain available');
   assert.ok(source.includes('#page-chat .smart-chat-ai-tools{display:none!important}'), 'mobile AI quick actions must stay out of the assistant workspace');
   assert.ok(source.includes('class="sc-chat-ai-menu-option"'), 'mobile AI quick actions must remain available in the overflow menu');
+});
+
+
+test('attendance calendar dates use school timezone and avoid UTC date slicing', () => {
+  const source = read('js/05_attendance.js');
+  assert.ok(source.includes('function _attendanceISODate(date = new Date())'), 'attendance local-date helper missing');
+  assert.ok(source.includes('window.APP?.config?.timezone'), 'attendance must honor the configured school timezone');
+  assert.ok(source.includes('Intl.DateTimeFormat'), 'attendance date must be formatted in an explicit timezone');
+  assert.ok(source.includes('_attendanceAddDays(_stripAnchor, -i)'), 'date strip must use calendar-date arithmetic');
+  assert.ok(source.includes('_attendanceAddDays(_attendanceISODate(),-29)'), 'attendance report cutoff must use the same school-local calendar date');
+  assert.ok(!source.includes("toISOString().slice(0, 10)"), 'attendance must not derive calendar dates from UTC');
+  assert.ok(source.includes("_stripAnchor=date;"), 'history correction must retain the selected date-only value');
+});
+
+test('attendance save migration preserves historical rows and minimizes audit data', () => {
+  const migration = read('supabase/migrations/20261217210000_attendance_history_safe_upsert.sql');
+  assert.ok(migration.includes('pg_advisory_xact_lock'), 'attendance writes must serialize per school/date');
+  assert.ok(migration.includes('ON CONFLICT (date, student_id)'), 'attendance save must upsert per tenant/student/date');
+  assert.ok(migration.includes('attendance.class = EXCLUDED.class'), 'upsert must not move a historical row across classes');
+  assert.ok(!migration.includes('DELETE FROM public.attendance'), 'attendance save must not delete the entire class/day');
+  assert.ok(migration.includes("'attendance_roster_incomplete'"), 'complete active roster validation must remain enforced');
+  assert.ok(migration.includes("'attendance_status_required'"), 'every student must have an explicit status');
+  assert.ok(migration.includes("'write_strategy', 'scoped_upsert'"), 'audit event must record only write metadata');
+  assert.ok(!migration.includes("'records', p_records"), 'audit log must not duplicate student notes/status payloads');
+});
+
+
+test('attendance timezone helper handles Myanmar midnight and year rollover', () => {
+  const source = read('js/05_attendance.js');
+  const start = source.indexOf('function _attendanceTimeZone()');
+  const end = source.indexOf('let _attendClass', start);
+  assert.ok(start >= 0 && end > start, 'attendance date helpers must be independently extractable');
+  const helpers = source.slice(start, end);
+  const context = {
+    window: { APP: { config: { timezone: 'Asia/Yangon' } } },
+    Intl, Date, Object, String, Number
+  };
+  vm.runInNewContext(helpers + `
+    globalThis.__attendanceDateChecks = [
+      _attendanceISODate(new Date('2026-12-17T18:00:00.000Z')),
+      _attendanceAddDays('2026-12-31', 1),
+      _attendanceAddDays('2027-01-01', -1),
+      _attendanceDateForLabel('2026-12-18').toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' })
+    ];
+  `, context);
+  assert.deepEqual(Array.from(context.__attendanceDateChecks), ['2026-12-18','2027-01-01','2026-12-31','Friday']);
 });
