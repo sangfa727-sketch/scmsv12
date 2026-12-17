@@ -166,7 +166,7 @@ BEGIN
     note = EXCLUDED.note,
     teacher_id = EXCLUDED.teacher_id,
     "timestamp" = EXCLUDED."timestamp"
-  WHERE public.attendance.class = EXCLUDED.class;
+  WHERE attendance.class = EXCLUDED.class;
 
   GET DIAGNOSTICS v_saved = ROW_COUNT;
   IF v_saved <> v_total THEN
