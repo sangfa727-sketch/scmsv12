@@ -886,3 +886,27 @@ test('desktop AI workspace restores distinct action icons and balanced card sizi
   assert.ok(source.includes('#page-chat .smart-chat-ai-tools{display:none!important}'), 'mobile AI quick actions must stay out of the assistant workspace');
   assert.ok(source.includes('class="sc-chat-ai-menu-option"'), 'mobile AI quick actions must remain available in the overflow menu');
 });
+
+
+test('attendance calendar dates use school timezone and avoid UTC date slicing', () => {
+  const source = read('js/05_attendance.js');
+  assert.ok(source.includes('function _attendanceISODate(date = new Date())'), 'attendance local-date helper missing');
+  assert.ok(source.includes('window.APP?.config?.timezone'), 'attendance must honor the configured school timezone');
+  assert.ok(source.includes('Intl.DateTimeFormat'), 'attendance date must be formatted in an explicit timezone');
+  assert.ok(source.includes('_attendanceAddDays(_stripAnchor, -i)'), 'date strip must use calendar-date arithmetic');
+  assert.ok(source.includes('_attendanceAddDays(_attendanceISODate(),-29)'), 'attendance report cutoff must use the same school-local calendar date');
+  assert.ok(!source.includes("toISOString().slice(0, 10)"), 'attendance must not derive calendar dates from UTC');
+  assert.ok(source.includes("_stripAnchor=date;"), 'history correction must retain the selected date-only value');
+});
+
+test('attendance save migration preserves historical rows and minimizes audit data', () => {
+  const migration = read('supabase/migrations/20261217210000_attendance_history_safe_upsert.sql');
+  assert.ok(migration.includes('pg_advisory_xact_lock'), 'attendance writes must serialize per school/date');
+  assert.ok(migration.includes('ON CONFLICT (school_id, student_id, date)'), 'attendance save must upsert per tenant/student/date');
+  assert.ok(migration.includes('attendance.class = EXCLUDED.class'), 'upsert must not move a historical row across classes');
+  assert.ok(!migration.includes('DELETE FROM public.attendance'), 'attendance save must not delete the entire class/day');
+  assert.ok(migration.includes("'attendance_roster_incomplete'"), 'complete active roster validation must remain enforced');
+  assert.ok(migration.includes("'attendance_status_required'"), 'every student must have an explicit status');
+  assert.ok(migration.includes("'write_strategy', 'scoped_upsert'"), 'audit event must record only write metadata');
+  assert.ok(!migration.includes("'records', p_records"), 'audit log must not duplicate student notes/status payloads');
+});
