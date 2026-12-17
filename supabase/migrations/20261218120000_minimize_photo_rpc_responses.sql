@@ -452,7 +452,7 @@ BEGIN
    where id = p_id and school_id = v_sess.school_id
    returning * into v_row;
   if v_row is null then return jsonb_build_object('ok', false, 'error', 'not_found'); end if;
-  return jsonb_build_object('ok', true, 'admission', to_jsonb(v_row));
+  return jsonb_build_object('ok', true, 'admission', jsonb_build_object('id', v_row.id, 'applicant_photo_available', v_row.applicant_photo_url IS NOT NULL));
 end
 $function$;
 
