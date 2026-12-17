@@ -22,7 +22,8 @@ test('administrative roles retain school-wide class and subject catalogs', () =>
 
 test('teacher subject catalog is restricted to active subject assignments', () => {
   assert.match(migration, /rpc_get_subjects/);
-  assert.match(migration, /public\.teacher_subject_assignments a[\s\S]*a\.teacher_id = v_sess\.teacher_id[\s\S]*a\.subject_id = public\.subjects\.id[\s\S]*a\.is_active = true/);
+  assert.match(migration, /public\.teacher_subject_assignments a[\s\S]*a\.teacher_id = v_sess\.teacher_id[\s\S]*a\.subject_id = subject_row\.id[\s\S]*a\.is_active = true/);
+  assert.match(migration, /FROM public\.subjects AS subject_row/);
 });
 
 test('migration fails closed if the live function definition does not match the expected contract', () => {
