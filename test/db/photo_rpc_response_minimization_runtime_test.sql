@@ -144,6 +144,19 @@ BEGIN
   LOOP
     RAISE EXCEPTION 'RPC grants changed unexpectedly: %', bad.signature;
   END LOOP;
+
+  FOR bad IN
+    SELECT p.proname, pg_get_functiondef(p.oid) AS definition
+      FROM pg_proc p
+      JOIN pg_namespace n ON n.oid = p.pronamespace
+     WHERE n.nspname = 'public' AND p.proname = ANY(expected)
+       AND (
+         pg_get_functiondef(p.oid) LIKE '%''photo_url''%'
+         OR pg_get_functiondef(p.oid) LIKE '%''applicant_photo_url''%'
+       )
+  LOOP
+    RAISE EXCEPTION 'RPC % still exposes a raw photo URL JSON key', bad.proname;
+  END LOOP;
 END
 $catalog$;
 
