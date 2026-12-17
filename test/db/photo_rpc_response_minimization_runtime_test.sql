@@ -45,57 +45,56 @@ CREATE OR REPLACE FUNCTION private.web_has_student_permission(
 ) RETURNS boolean LANGUAGE sql SECURITY DEFINER SET search_path = public, pg_temp
 AS $helper$ SELECT true $helper$;
 
--- Seed matching function signatures with restricted grants. CREATE OR REPLACE
--- must preserve these grants while replacing the function bodies.
-CREATE FUNCTION public.rpc_get_student_by_id(text, text) RETURNS jsonb LANGUAGE sql AS $stub$ SELECT '{}'::jsonb $stub$;
+-- Seed matching named function signatures with restricted grants.
+CREATE FUNCTION public.rpc_get_student_by_id(p_session_token text, p_student_id text) RETURNS jsonb LANGUAGE sql AS $stub$ SELECT '{}'::jsonb $stub$;
 REVOKE ALL ON FUNCTION public.rpc_get_student_by_id(text, text) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.rpc_get_student_by_id(text, text) TO service_role;
 
-CREATE FUNCTION public.rpc_get_students(text) RETURNS jsonb LANGUAGE sql AS $stub$ SELECT '{}'::jsonb $stub$;
+CREATE FUNCTION public.rpc_get_students(p_session_token text) RETURNS jsonb LANGUAGE sql AS $stub$ SELECT '{}'::jsonb $stub$;
 REVOKE ALL ON FUNCTION public.rpc_get_students(text) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.rpc_get_students(text) TO service_role;
 
-CREATE FUNCTION public.rpc_set_student_photo(text, text, text) RETURNS jsonb LANGUAGE sql AS $stub$ SELECT '{}'::jsonb $stub$;
+CREATE FUNCTION public.rpc_set_student_photo(p_session_token text, p_student_id text, p_photo_url text) RETURNS jsonb LANGUAGE sql AS $stub$ SELECT '{}'::jsonb $stub$;
 REVOKE ALL ON FUNCTION public.rpc_set_student_photo(text, text, text) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.rpc_set_student_photo(text, text, text) TO service_role;
 
-CREATE FUNCTION public.rpc_get_admissions(text, text, text) RETURNS jsonb LANGUAGE sql AS $stub$ SELECT '{}'::jsonb $stub$;
+CREATE FUNCTION public.rpc_get_admissions(p_session_token text, p_status text, p_class text) RETURNS jsonb LANGUAGE sql AS $stub$ SELECT '{}'::jsonb $stub$;
 REVOKE ALL ON FUNCTION public.rpc_get_admissions(text, text, text) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.rpc_get_admissions(text, text, text) TO service_role;
 
-CREATE FUNCTION public.rpc_get_admission_detail(text, bigint) RETURNS jsonb LANGUAGE sql AS $stub$ SELECT '{}'::jsonb $stub$;
+CREATE FUNCTION public.rpc_get_admission_detail(p_session_token text, p_id bigint) RETURNS jsonb LANGUAGE sql AS $stub$ SELECT '{}'::jsonb $stub$;
 REVOKE ALL ON FUNCTION public.rpc_get_admission_detail(text, bigint) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.rpc_get_admission_detail(text, bigint) TO service_role;
 
-CREATE FUNCTION public.rpc_create_admission(text, text, text, date, text, text, text, text, text, date, text, text) RETURNS jsonb LANGUAGE sql AS $stub$ SELECT '{}'::jsonb $stub$;
+CREATE FUNCTION public.rpc_create_admission(p_session_token text, p_applicant_name_en text, p_applicant_name_local text, p_date_of_birth date, p_gender text, p_desired_class text, p_parent_name text, p_parent_phone text, p_parent_email text, p_application_date date, p_source text, p_notes text) RETURNS jsonb LANGUAGE sql AS $stub$ SELECT '{}'::jsonb $stub$;
 REVOKE ALL ON FUNCTION public.rpc_create_admission(text, text, text, date, text, text, text, text, text, date, text, text) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.rpc_create_admission(text, text, text, date, text, text, text, text, text, date, text, text) TO service_role;
 
-CREATE FUNCTION public.rpc_update_admission_status(text, bigint, text, date, text) RETURNS jsonb LANGUAGE sql AS $stub$ SELECT '{}'::jsonb $stub$;
+CREATE FUNCTION public.rpc_update_admission_status(p_session_token text, p_id bigint, p_status text, p_interview_date date, p_notes text) RETURNS jsonb LANGUAGE sql AS $stub$ SELECT '{}'::jsonb $stub$;
 REVOKE ALL ON FUNCTION public.rpc_update_admission_status(text, bigint, text, date, text) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.rpc_update_admission_status(text, bigint, text, date, text) TO service_role;
 
-CREATE FUNCTION public.rpc_update_admission(text, bigint, text, text, date, text, text, text, text, text, text, text) RETURNS jsonb LANGUAGE sql AS $stub$ SELECT '{}'::jsonb $stub$;
+CREATE FUNCTION public.rpc_update_admission(p_session_token text, p_id bigint, p_applicant_name_en text, p_applicant_name_local text, p_date_of_birth date, p_gender text, p_desired_class text, p_parent_name text, p_parent_phone text, p_parent_email text, p_source text, p_notes text) RETURNS jsonb LANGUAGE sql AS $stub$ SELECT '{}'::jsonb $stub$;
 REVOKE ALL ON FUNCTION public.rpc_update_admission(text, bigint, text, text, date, text, text, text, text, text, text, text) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.rpc_update_admission(text, bigint, text, text, date, text, text, text, text, text, text, text) TO service_role;
 
-CREATE FUNCTION public.rpc_link_admission_invoice(text, bigint, bigint) RETURNS jsonb LANGUAGE sql AS $stub$ SELECT '{}'::jsonb $stub$;
+CREATE FUNCTION public.rpc_link_admission_invoice(p_session_token text, p_id bigint, p_invoice_id bigint) RETURNS jsonb LANGUAGE sql AS $stub$ SELECT '{}'::jsonb $stub$;
 REVOKE ALL ON FUNCTION public.rpc_link_admission_invoice(text, bigint, bigint) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.rpc_link_admission_invoice(text, bigint, bigint) TO service_role;
 
-CREATE FUNCTION public.rpc_set_admission_photo(text, bigint, text) RETURNS jsonb LANGUAGE sql AS $stub$ SELECT '{}'::jsonb $stub$;
+CREATE FUNCTION public.rpc_set_admission_photo(p_session_token text, p_id bigint, p_photo_url text) RETURNS jsonb LANGUAGE sql AS $stub$ SELECT '{}'::jsonb $stub$;
 REVOKE ALL ON FUNCTION public.rpc_set_admission_photo(text, bigint, text) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.rpc_set_admission_photo(text, bigint, text) TO service_role;
 
-CREATE FUNCTION public.rpc_convert_admission_to_student(text, bigint, text, text, text) RETURNS jsonb LANGUAGE sql AS $stub$ SELECT '{}'::jsonb $stub$;
+CREATE FUNCTION public.rpc_convert_admission_to_student(p_session_token text, p_id bigint, p_class text, p_home_color text, p_status text) RETURNS jsonb LANGUAGE sql AS $stub$ SELECT '{}'::jsonb $stub$;
 REVOKE ALL ON FUNCTION public.rpc_convert_admission_to_student(text, bigint, text, text, text) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.rpc_convert_admission_to_student(text, bigint, text, text, text) TO service_role;
 
-CREATE FUNCTION public.rpc_parent_google_login(text, text, text) RETURNS jsonb LANGUAGE sql AS $stub$ SELECT '{}'::jsonb $stub$;
+CREATE FUNCTION public.rpc_parent_google_login(p_qr_token text, p_google_email text, p_device_ua text) RETURNS jsonb LANGUAGE sql AS $stub$ SELECT '{}'::jsonb $stub$;
 REVOKE ALL ON FUNCTION public.rpc_parent_google_login(text, text, text) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.rpc_parent_google_login(text, text, text) TO service_role;
 
-CREATE FUNCTION public.rpc_parent_get_dashboard(text) RETURNS jsonb LANGUAGE sql AS $stub$ SELECT '{}'::jsonb $stub$;
+CREATE FUNCTION public.rpc_parent_get_dashboard(p_session_token text) RETURNS jsonb LANGUAGE sql AS $stub$ SELECT '{}'::jsonb $stub$;
 REVOKE ALL ON FUNCTION public.rpc_parent_get_dashboard(text) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.rpc_parent_get_dashboard(text) TO service_role;
 
