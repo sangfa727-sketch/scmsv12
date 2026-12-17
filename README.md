@@ -39,9 +39,12 @@ The frontend is not a security boundary. Sensitive reads and writes must be auth
 | Path | Responsibility |
 |---|---|
 | `index.html`, `parent.html` | Main web application and Parent Portal entry points |
-| `js/`, `css/`, `i18n/` | Frontend modules, styles, and localization (verify exact current tree before adding files) |
+| `js/` | Frontend modules and localization bundles (`js/i18n/`) |
+| Root `*.css` and `style.css` | Main application stylesheets |
+| `school-website/` | Public school website, publishing, and admission intake surfaces |
 | `supabase/migrations/` | Ordered, versioned database migrations |
-| `supabase/functions/` | Supabase Edge Functions, when checked into this repository |
+| `supabase/functions/` | Six checked-in Supabase Edge Functions |
+| `school-website/db/` and `db_migration.sql` | Additional SQL/schema assets; review their application order separately |
 | `scripts/rollouts/` | Explicitly approved, manual-only production rollout scripts |
 | `test/` | Unit, integration, and PostgreSQL runtime tests |
 | `.github/workflows/` | CI and automated verification |
@@ -76,6 +79,8 @@ Before merging:
 
 ## Deployment
 
+The repository currently contains a `package.json` with a local static-server script and Capacitor commands, but no committed npm lockfile or dedicated production build script. No Dockerfile, Compose file, Vercel configuration, or root `.env.example` was found in the current repository tree. The exact runtime/deployment contract must be completed before self-hosting.
+
 The current hosted deployment is managed independently from source control. Do not trigger Production deployment as a side effect of documentation or infrastructure work.
 
 A self-hosted deployment is **not yet declared ready** by this document. Before claiming portability, the repository must contain and verify:
@@ -92,7 +97,8 @@ See [Self-hosting readiness](docs/operations/self-hosting.md) and [Backup and re
 
 ## Database change policy
 
-- Add schema changes as new timestamped migrations; do not edit an already-applied migration.
+- There are currently 197 SQL migration files. Two legacy filenames do not follow the 14-digit timestamp convention; migration history/order needs an explicit reconciliation audit before automating deployment.
+- Add future schema changes as new timestamped migrations; do not edit an already-applied migration.
 - Preserve migration history and investigate version drift instead of manually rewriting history.
 - Do not put manual production rollout scripts in the automatic migration directory.
 - Test migrations against disposable PostgreSQL in CI, then separately verify production preflight and postflight under explicit approval.
