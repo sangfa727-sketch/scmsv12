@@ -24,6 +24,8 @@ BEGIN
     FROM public.app_web_sessions s
     JOIN public.teachers t
       ON t.teacher_id = s.teacher_id
+     AND t.school_id = s.school_id
+     AND t.role = s.role
    WHERE s.session_token = p_session_token
      AND s.expires_at > now()
      AND t.status = 'active'
@@ -228,7 +230,10 @@ BEGIN
   END IF;
   SELECT s.teacher_id, s.school_id INTO v_sess
     FROM public.app_web_sessions s
-    JOIN public.teachers t ON t.teacher_id = s.teacher_id
+    JOIN public.teachers t
+      ON t.teacher_id = s.teacher_id
+     AND t.school_id = s.school_id
+     AND t.role = s.role
    WHERE s.session_token = p_session_token
      AND s.expires_at > now()
      AND t.status = 'active'
@@ -321,7 +326,10 @@ BEGIN
   END IF;
   SELECT s.teacher_id, s.school_id INTO v_sess
     FROM public.app_web_sessions s
-    JOIN public.teachers t ON t.teacher_id = s.teacher_id
+    JOIN public.teachers t
+      ON t.teacher_id = s.teacher_id
+     AND t.school_id = s.school_id
+     AND t.role = s.role
    WHERE s.session_token = p_session_token
      AND s.expires_at > now()
      AND t.status = 'active'
@@ -366,7 +374,10 @@ BEGIN
   END IF;
   SELECT s.teacher_id, s.school_id INTO v_sess
     FROM public.app_web_sessions s
-    JOIN public.teachers t ON t.teacher_id = s.teacher_id
+    JOIN public.teachers t
+      ON t.teacher_id = s.teacher_id
+     AND t.school_id = s.school_id
+     AND t.role = s.role
    WHERE s.session_token = p_session_token
      AND s.expires_at > now()
      AND t.status = 'active'
@@ -416,7 +427,10 @@ BEGIN
   END IF;
   SELECT s.teacher_id, s.school_id INTO v_sess
     FROM public.app_web_sessions s
-    JOIN public.teachers t ON t.teacher_id = s.teacher_id
+    JOIN public.teachers t
+      ON t.teacher_id = s.teacher_id
+     AND t.school_id = s.school_id
+     AND t.role = s.role
    WHERE s.session_token = p_session_token
      AND s.expires_at > now()
      AND t.status = 'active'
@@ -492,7 +506,10 @@ BEGIN
   END IF;
   SELECT s.teacher_id, s.school_id INTO v_sess
     FROM public.app_web_sessions s
-    JOIN public.teachers t ON t.teacher_id = s.teacher_id
+    JOIN public.teachers t
+      ON t.teacher_id = s.teacher_id
+     AND t.school_id = s.school_id
+     AND t.role = s.role
    WHERE s.session_token = p_session_token
      AND s.expires_at > now()
      AND t.status = 'active'
@@ -532,7 +549,10 @@ BEGIN
   END IF;
   SELECT s.teacher_id, s.school_id INTO v_sess
     FROM public.app_web_sessions s
-    JOIN public.teachers t ON t.teacher_id = s.teacher_id
+    JOIN public.teachers t
+      ON t.teacher_id = s.teacher_id
+     AND t.school_id = s.school_id
+     AND t.role = s.role
    WHERE s.session_token = p_session_token
      AND s.expires_at > now()
      AND t.status = 'active'
