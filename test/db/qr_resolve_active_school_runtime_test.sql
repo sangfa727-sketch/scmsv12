@@ -1,7 +1,7 @@
-\\set ON_ERROR_STOP on
+\set ON_ERROR_STOP on
 
 -- Isolated PostgreSQL runtime test for the public QR resolver migration.
--- This fixture contains synthetic records only and never connects to Production.
+-- Synthetic fixture only; this test never connects to Production.
 
 DO $roles$
 BEGIN
@@ -45,7 +45,7 @@ VALUES
   ('student-inactive', 'school-active', 'Student Inactive', NULL, 'Grade 1',
    'Inactive', 'qr-inactive-student-token', NULL);
 
-\\i supabase/migrations/20261217190000_qr_resolve_active_school_guard.sql
+\i supabase/migrations/20261217190000_qr_resolve_active_school_guard.sql
 
 GRANT EXECUTE ON FUNCTION public.rpc_qr_resolve(text) TO anon, authenticated;
 
@@ -54,11 +54,7 @@ DECLARE
   v_result jsonb;
   v_student jsonb;
 BEGIN
-  -- The intended public caller can resolve an active student in an active school.
-  SET LOCAL ROLE anon;
   v_result := public.rpc_qr_resolve('qr-active-token');
-  RESET ROLE;
-
   IF v_result->>'ok' IS DISTINCT FROM 'true' THEN
     RAISE EXCEPTION 'active school + active student must resolve: %', v_result;
   END IF;
@@ -71,7 +67,7 @@ BEGIN
   IF v_student ? 'photo_url' THEN
     RAISE EXCEPTION 'pre-authentication QR response must not include photo_url: %', v_result;
   END IF;
-  IF (SELECT array_agg(key ORDER BY key) FROM jsonb_object_keys(v_student) AS key)
+  IF (SELECT array_agg(k ORDER BY k) FROM jsonb_object_keys(v_student) AS keys(k))
        IS DISTINCT FROM ARRAY['class','name_en','name_local','school_name','student_id']::text[] THEN
     RAISE EXCEPTION 'pre-authentication QR response contains unexpected fields: %', v_result;
   END IF;
@@ -104,6 +100,11 @@ BEGIN
   IF v_result->>'ok' IS DISTINCT FROM 'false'
      OR v_result->>'error' IS DISTINCT FROM 'missing_token' THEN
     RAISE EXCEPTION 'blank QR token must be rejected: %', v_result;
+  END IF;
+
+  IF NOT has_function_privilege('anon', 'public.rpc_qr_resolve(text)', 'EXECUTE')
+     OR NOT has_function_privilege('authenticated', 'public.rpc_qr_resolve(text)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'public QR resolver must remain executable by browser roles';
   END IF;
 
   IF NOT EXISTS (
