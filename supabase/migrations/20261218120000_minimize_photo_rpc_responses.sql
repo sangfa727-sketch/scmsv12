@@ -269,7 +269,10 @@ begin
 
   select s.teacher_id, s.school_id into v_sess
     from public.app_web_sessions s
-    join public.teachers t on t.teacher_id = s.teacher_id
+    join public.teachers t
+      on t.teacher_id = s.teacher_id
+     and t.school_id = s.school_id
+     and t.role = s.role
    where s.session_token = p_session_token
      and s.expires_at > now()
      and t.status = 'active'
@@ -474,7 +477,10 @@ BEGIN
   END IF;
   select s.teacher_id, s.school_id into v_sess
     from public.app_web_sessions s
-    join public.teachers t on t.teacher_id = s.teacher_id
+    join public.teachers t
+      on t.teacher_id = s.teacher_id
+     and t.school_id = s.school_id
+     and t.role = s.role
    where s.session_token = p_session_token
      and s.expires_at > now()
      and t.status = 'active'
