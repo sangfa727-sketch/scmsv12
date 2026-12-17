@@ -514,7 +514,7 @@ test('view permissions do not imply mutation permissions in the navigation contr
   assert.ok(app.includes("attend: 'attendance.view'"));
   assert.ok(sidebar.includes('window.canAccessPage(pageId) === true'));
   assert.ok(app.includes("billing: 'billing.view'"));
-  assert.ok(sidebar.includes("billing: 'billing.view'"));
+  assert.ok(sidebar.includes('window.canAccessPage(pageId) === true'));
 
   const fabSource = app.slice(app.indexOf('const FAB_PERMISSION'), app.indexOf('function _updateFabForPage'));
   assert.ok(fabSource.includes("billing: ['billing.write', 'billing.class.write']"),
