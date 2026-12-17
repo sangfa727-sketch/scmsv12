@@ -248,7 +248,8 @@ CREATE TABLE public.students (
   parent_phone text,
   parent_phone2 text,
   parent_email text,
-  qr_token text
+  qr_token text,
+  updated_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE TABLE public.teacher_class_assignments (
   school_id text NOT NULL,
@@ -276,6 +277,44 @@ CREATE TABLE public.admissions (
   applicant_photo_url text,
   registration_invoice_id bigint
 );
+CREATE OR REPLACE FUNCTION private.web_has_student_permission(
+  p_session_token text, p_permission_key text, p_student_id text
+) RETURNS boolean
+LANGUAGE sql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $student_scope$
+  SELECT EXISTS (
+    SELECT 1
+      FROM public.app_web_sessions s
+      JOIN public.teachers t
+        ON t.teacher_id = s.teacher_id
+       AND t.school_id = s.school_id
+       AND t.role = s.role
+       AND t.status = 'active'
+      JOIN public.students st
+        ON st.student_id = p_student_id
+       AND st.school_id = s.school_id
+     WHERE s.session_token = p_session_token
+       AND s.expires_at > now()
+       AND p_permission_key IN ('students.view', 'students.edit')
+       AND (
+         s.role IN ('admin', 'super_admin', 'school_coordinator', 'administrative_assistant')
+         OR (
+           s.role IN ('teacher', 'senior_teacher', 'assistant_teacher')
+           AND EXISTS (
+             SELECT 1
+               FROM public.teacher_class_assignments a
+              WHERE a.school_id = s.school_id
+                AND a.teacher_id = s.teacher_id
+                AND a.class_name = trim(st.class)
+                AND a.is_active = true
+           )
+         )
+       )
+  );
+$student_scope$;
+
 ALTER TABLE public.parent_sessions ADD COLUMN parent_email text;
 ALTER TABLE public.parent_sessions ADD COLUMN device_ua text;
 
@@ -299,6 +338,23 @@ INSERT INTO public.students(
   'school-a/students/student-a/photo.jpg', 'Blue', 'blue', 'Parent A',
   'tg-parent-a', '09123456789', NULL, 'parent-a@example.test', 'qr-token-a'
 );
+INSERT INTO public.teachers(teacher_id, school_id, role, status)
+VALUES ('teacher-a', 'school-a', 'teacher', 'active');
+INSERT INTO public.app_web_sessions(session_token, teacher_id, school_id, role, expires_at)
+VALUES ('valid-teacher-a', 'teacher-a', 'school-a', 'teacher', now() + interval '1 day');
+INSERT INTO public.students(
+  student_id, school_id, name_mm, name_en, name_local, class, grade, gender,
+  date_of_birth, status, photo_url, house, home_color, parent_name,
+  parent_tg_id, parent_phone, parent_phone2, parent_email, qr_token
+) VALUES (
+  'student-b', 'school-a', 'ကျောင်းသား B', 'Student B', 'Student B Local',
+  'Grade 2', '2', 'Female', DATE '2018-02-01', 'Active',
+  'school-a/students/student-b/photo.jpg', 'Red', 'red', 'Parent B',
+  'tg-parent-b', '09123450000', NULL, 'parent-b@example.test', 'qr-token-b'
+);
+INSERT INTO public.teacher_class_assignments(school_id, teacher_id, class_name, is_active)
+VALUES ('school-a', 'teacher-a', 'Grade 1', true);
+
 INSERT INTO public.admissions(
   id, school_id, applicant_name_en, applicant_name_local, date_of_birth,
   gender, desired_class, parent_name, parent_phone, parent_email,
@@ -348,6 +404,31 @@ BEGIN
      OR admission_payload->>'applicant_photo_available' IS DISTINCT FROM 'true'
      OR admission_payload ? 'applicant_photo_url' THEN
     RAISE EXCEPTION 'admission detail response did not minimize applicant photo URL: %', result;
+  END IF;
+
+  result := public.rpc_get_students('valid-teacher-a');
+  IF result->>'ok' IS DISTINCT FROM 'true'
+     OR jsonb_array_length(result->'rows') <> 1
+     OR result->'rows'->0->>'student_id' IS DISTINCT FROM 'student-a' THEN
+    RAISE EXCEPTION 'teacher roster crossed its assigned class boundary: %', result;
+  END IF;
+
+  result := public.rpc_get_student_by_id('valid-teacher-a', 'student-b');
+  IF result->>'error' IS DISTINCT FROM 'permission_denied' THEN
+    RAISE EXCEPTION 'teacher could read a student outside assigned class: %', result;
+  END IF;
+
+  result := public.rpc_set_student_photo('valid-teacher-a', 'student-b', 'school-a/students/student-b/unauthorized.jpg');
+  IF result->>'error' IS DISTINCT FROM 'permission_denied' THEN
+    RAISE EXCEPTION 'teacher could change photo outside assigned class: %', result;
+  END IF;
+
+  result := public.rpc_set_student_photo('valid-teacher-a', 'student-a', 'school-a/students/student-a/new-photo.jpg');
+  student_payload := result->'student';
+  IF result->>'ok' IS DISTINCT FROM 'true'
+     OR student_payload->>'photo_source_available' IS DISTINCT FROM 'true'
+     OR student_payload ? 'photo_url' THEN
+    RAISE EXCEPTION 'authorized photo update did not return minimized response: %', result;
   END IF;
 
   result := public.rpc_parent_google_login('qr-token-a', 'parent-a@example.test', 'runtime-test');
