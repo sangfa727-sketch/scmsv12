@@ -49,6 +49,20 @@ VALUES
 
 GRANT EXECUTE ON FUNCTION public.rpc_qr_resolve(text) TO anon, authenticated;
 
+-- Exercise the public endpoint as the actual unauthenticated browser role.
+SET ROLE anon;
+DO $anon_assertions$
+DECLARE
+  v_result jsonb;
+BEGIN
+  v_result := public.rpc_qr_resolve('qr-active-token');
+  IF v_result->>'ok' IS DISTINCT FROM 'true' THEN
+    RAISE EXCEPTION 'anon must resolve active school + active student: %', v_result;
+  END IF;
+END
+$anon_assertions$;
+RESET ROLE;
+
 DO $assertions$
 DECLARE
   v_result jsonb;
