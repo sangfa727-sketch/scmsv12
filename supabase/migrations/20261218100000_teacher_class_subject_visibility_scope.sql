@@ -98,7 +98,7 @@ $old$;
              )
            )
          )
-$old$;
+$new$;
 
   IF position(v_new IN v_def) = 0 THEN
     IF position(v_old IN v_def) = 0 THEN
