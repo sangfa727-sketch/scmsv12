@@ -45,9 +45,16 @@ VALUES
   ('student-inactive', 'school-active', 'Student Inactive', NULL, 'Grade 1',
    'Inactive', 'qr-inactive-student-token', NULL);
 
-\i supabase/migrations/20261217190000_qr_resolve_active_school_guard.sql
-
+-- Seed the pre-migration public RPC ACL so CREATE OR REPLACE must preserve it.
+CREATE FUNCTION public.rpc_qr_resolve(p_qr_token text)
+RETURNS jsonb
+LANGUAGE sql
+AS $stub$
+  SELECT jsonb_build_object('ok', false, 'error', 'stub');
+$stub$;
 GRANT EXECUTE ON FUNCTION public.rpc_qr_resolve(text) TO anon, authenticated;
+
+\i supabase/migrations/20261217190000_qr_resolve_active_school_guard.sql
 
 -- Exercise the public endpoint as the actual unauthenticated browser role.
 SET ROLE anon;
