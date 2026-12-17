@@ -12,11 +12,44 @@
 
 'use strict';
 
+function _attendanceTimeZone() {
+  return window.APP?.config?.timezone || window.APP?.school_timezone || '';
+}
+
+function _attendanceISODate(date = new Date()) {
+  const options = { year: 'numeric', month: '2-digit', day: '2-digit' };
+  const timeZone = _attendanceTimeZone();
+  if (timeZone) options.timeZone = timeZone;
+  try {
+    const parts = new Intl.DateTimeFormat('en-US', options).formatToParts(date);
+    const values = Object.fromEntries(parts.filter(part => part.type !== 'literal').map(part => [part.type, part.value]));
+    return values.year + '-' + values.month + '-' + values.day;
+  } catch (error) {
+    const y = date.getFullYear();
+    const m = String(date.getMonth() + 1).padStart(2, '0');
+    const d = String(date.getDate()).padStart(2, '0');
+    return y + '-' + m + '-' + d;
+  }
+}
+
+function _attendanceAddDays(iso, amount) {
+  const [year, month, day] = String(iso).split('-').map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day + amount, 12));
+  return date.getUTCFullYear() + '-' +
+    String(date.getUTCMonth() + 1).padStart(2, '0') + '-' +
+    String(date.getUTCDate()).padStart(2, '0');
+}
+
+function _attendanceDateForLabel(iso) {
+  const [year, month, day] = iso.split('-').map(Number);
+  return new Date(Date.UTC(year, month - 1, day, 12));
+}
+
 let _attendClass   = null;
-let _attendDate    = new Date().toISOString().slice(0, 10);
+let _attendDate    = _attendanceISODate();
 let _attendMarks   = {};   // { student_id: status_code | null (explicitly cleared) }
 let _attendNotes   = {};   // { student_id: note_text }
-let _stripAnchor   = new Date();   // last (rightmost) day shown in the date strip
+let _stripAnchor   = _attendanceISODate();   // last (rightmost) day shown in the date strip
 
 function renderAttendance() {
   _renderDateStrip();
@@ -30,16 +63,15 @@ function _renderDateStrip() {
   const strip = document.getElementById('dateStrip');
   const label = document.getElementById('dateStripLabel');
   if (!strip) return;
-  const todayIso = new Date().toISOString().slice(0, 10);
+  const todayIso = _attendanceISODate();
   let html = '';
   const days = [];
   for (let i = 6; i >= 0; i--) {
-    const d = new Date(_stripAnchor);
-    d.setDate(_stripAnchor.getDate() - i);
-    days.push(d);
-    const iso = d.toISOString().slice(0, 10);
-    const day = d.toLocaleDateString(I18N.dateLocale(), { weekday: 'short' });
-    const num = d.getDate();
+    const iso = _attendanceAddDays(_stripAnchor, -i);
+    const d = _attendanceDateForLabel(iso);
+    days.push({ iso, date: d });
+    const day = d.toLocaleDateString(I18N.dateLocale(), { weekday: 'short', timeZone: 'UTC' });
+    const num = d.getUTCDate();
     const active = iso === _attendDate ? ' active' : '';
     const isToday = iso === todayIso ? ' today' : '';
     html += `<button class="date-chip${active}${isToday}" onclick="selectAttendDate('${iso}')">${day}<span>${num}</span></button>`;
@@ -47,12 +79,12 @@ function _renderDateStrip() {
   strip.innerHTML = html;
 
   if (label) {
-    const first = days[0], last = days[6];
-    const fm = first.toLocaleDateString(I18N.dateLocale(), { month: 'short' });
-    const lm = last.toLocaleDateString(I18N.dateLocale(), { month: 'short' });
+    const first = days[0].date, last = days[6].date;
+    const fm = first.toLocaleDateString(I18N.dateLocale(), { month: 'short', timeZone: 'UTC' });
+    const lm = last.toLocaleDateString(I18N.dateLocale(), { month: 'short', timeZone: 'UTC' });
     label.textContent = (fm === lm)
-      ? last.toLocaleDateString(I18N.dateLocale(), { month: 'long', year: 'numeric' })
-      : `${fm} – ${lm} ${last.getFullYear()}`;
+      ? last.toLocaleDateString(I18N.dateLocale(), { month: 'long', year: 'numeric', timeZone: 'UTC' })
+      : `${fm} – ${lm} ${last.getUTCFullYear()}`;
   }
 }
 
@@ -65,13 +97,13 @@ window.selectAttendDate = function(iso) {
 };
 
 window.shiftDateStrip = function(dir) {
-  _stripAnchor.setDate(_stripAnchor.getDate() + dir * 7);
+  _stripAnchor = _attendanceAddDays(_stripAnchor, dir * 7);
   _renderDateStrip();
 };
 
 window.resetDateStripToToday = function() {
-  _stripAnchor = new Date();
-  _attendDate  = new Date().toISOString().slice(0, 10);
+  _stripAnchor = _attendanceISODate();
+  _attendDate  = _attendanceISODate();
   _attendMarks = {};
   _attendNotes = {};
   _renderDateStrip();
@@ -536,18 +568,17 @@ window.loadAttendanceAudit = async function() {
 };
 
 window.correctAttendance=function(cls,date){
-  closeModal();_attendClass=cls;_attendDate=date;_attendMarks={};_attendNotes={};_stripAnchor=new Date(date+'T00:00:00');
+  closeModal();_attendClass=cls;_attendDate=date;_attendMarks={};_attendNotes={};_stripAnchor=date;
   _renderDateStrip();_renderAttendClassChips();
   setTimeout(()=>{document.getElementById('page-attend')?.scrollIntoView({behavior:'smooth',block:'start'});showToast(t('att.correctionMode'));},120);
 };
 function _attendanceReportSummary(){
-  const data=window.APP.attendance||[], cutoff=new Date();cutoff.setHours(0,0,0,0);cutoff.setDate(cutoff.getDate()-29);
+  const data=window.APP.attendance||[], cutoff=_attendanceAddDays(_attendanceISODate(),-29);
   const counts={P:0,A:0,L:0,T:0,S:0,E:0,H:0};
-  data.forEach(a=>{if(!a?.date||new Date(a.date+'T00:00:00')<cutoff)return;if(counts[a.status]!==undefined)counts[a.status]++;});
+  data.forEach(a=>{if(!a?.date||a.date<cutoff)return;if(counts[a.status]!==undefined)counts[a.status]++;});
   const marked=Object.values(counts).reduce((a,b)=>a+b,0);
-  return {...counts,marked,days:new Set(data.filter(a=>a?.date&&new Date(a.date+'T00:00:00')>=cutoff).map(a=>a.date)).size,presentPct:marked?Math.round(counts.P/marked*100):0};
+  return {...counts,marked,days:new Set(data.filter(a=>a?.date&&a.date>=cutoff).map(a=>a.date)).size,presentPct:marked?Math.round(counts.P/marked*100):0};
 }
-
 
 // ─── Save attendance ──────────────────────────────────────────────────────
 
