@@ -68,3 +68,12 @@ test('photo response migration binds every staff RPC session to teacher tenant a
     assert.match(join[1], /AND t\.role = s\.role/);
   }
 });
+
+
+test('admission conversion keeps the final write tenant-scoped', () => {
+  const conversion = responseMigration.slice(
+    responseMigration.indexOf('CREATE OR REPLACE FUNCTION public.rpc_convert_admission_to_student'),
+    responseMigration.indexOf('CREATE OR REPLACE FUNCTION public.rpc_parent_google_login')
+  );
+  assert.match(conversion, /UPDATE public\.admissions[\s\S]*?WHERE id = p_id\s+AND school_id = v_sess\.school_id\s+RETURNING \* INTO v_adm/);
+});
