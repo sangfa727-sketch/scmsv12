@@ -75,13 +75,15 @@ BEGIN
   END IF;
 
   v_old := $old$
+        FROM public.subjects
        WHERE school_id = v_sess.school_id
          AND is_active = true
 $old$;
 
   v_new := $new$
-       WHERE school_id = v_sess.school_id
-         AND is_active = true
+        FROM public.subjects AS subject_row
+       WHERE subject_row.school_id = v_sess.school_id
+         AND subject_row.is_active = true
          AND (
            v_sess.role in ('admin', 'super_admin', 'school_coordinator', 'administrative_assistant')
            OR (
@@ -91,12 +93,12 @@ $old$;
                  FROM public.teacher_subject_assignments a
                 WHERE a.school_id = v_sess.school_id
                   AND a.teacher_id = v_sess.teacher_id
-                  AND a.subject_id = public.subjects.id
+                  AND a.subject_id = subject_row.id
                   AND a.is_active = true
              )
            )
          )
-$new$;
+$old$;
 
   IF position(v_new IN v_def) = 0 THEN
     IF position(v_old IN v_def) = 0 THEN
