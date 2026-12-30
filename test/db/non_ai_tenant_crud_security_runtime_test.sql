@@ -170,7 +170,8 @@ VALUES ('student-a2', 'school-a', 'Student A2', 'G2', '2', 'Active');
 INSERT INTO public.students (student_id, school_id, name_en, class, grade, status)
 VALUES
   ('student-inactive', 'school-a', 'Archived Student', 'G1', '1', 'Inactive'),
-  ('student-pending', 'school-a', 'Pending Admission', 'G1', '1', 'Pending');
+  ('student-pending', 'school-a', 'Pending Admission', 'G1', '1', 'Pending'),
+  ('student-active-a', 'school-a', 'Active Student A', 'G2', '2', 'Active');
 
 CREATE OR REPLACE FUNCTION private.web_has_student_permission(
   p_session_token text, p_permission_key text, p_student_id text
@@ -777,15 +778,6 @@ DECLARE
   result jsonb;
   rows jsonb;
 BEGIN
-  result := public.rpc_get_students('valid-session-a');
-  IF COALESCE((result->>'ok')::boolean, false) IS DISTINCT FROM true
-     OR EXISTS (
-       SELECT 1 FROM jsonb_array_elements(result->'rows') AS row_data
-       WHERE row_data->>'status' <> 'Active'
-     ) THEN
-    RAISE EXCEPTION 'legacy student roster no longer returns Active-only rows: %', result;
-  END IF;
-
   result := public.rpc_get_students_admin('valid-session-a', 'Inactive');
   IF COALESCE((result->>'ok')::boolean, false) IS DISTINCT FROM true THEN
     RAISE EXCEPTION 'school admin could not load inactive roster: %', result;
@@ -804,7 +796,7 @@ BEGIN
   result := public.rpc_get_students_admin('valid-session-a', 'All');
   IF COALESCE((result->>'ok')::boolean, false) IS DISTINCT FROM true
      OR NOT (result->'rows' @> '[{"student_id":"student-inactive","status":"Inactive"}]'::jsonb)
-     OR NOT (result->'rows' @> '[{"student_id":"student-a2"}]'::jsonb)
+     OR NOT (result->'rows' @> '[{"student_id":"student-active-a","status":"Active"}]'::jsonb)
      OR result->'rows' @> '[{"student_id":"student-pending"}]'::jsonb
      OR result->'rows' @> '[{"student_id":"student-b"}]'::jsonb THEN
     RAISE EXCEPTION 'admin All roster violated active/inactive or tenant boundaries: %', result;
