@@ -64,10 +64,11 @@ INSERT INTO public.app_web_sessions VALUES
  ('session-expired','teacher-a','school-a','teacher',now()-interval '1 day'),
  ('session-inactive','inactive-a','school-a','teacher',now()+interval '1 day'),
  ('session-school-b','teacher-b','school-b','teacher',now()+interval '1 day');
-INSERT INTO public.students(student_id,school_id,class,name_en) VALUES
- ('student-a','school-a','Orchid 1','Student A'),
- ('student-b','school-b','Orchid 1','Student B'),
- ('student-no-class','school-a',NULL,'No Class');
+INSERT INTO public.students(student_id,school_id,class,name_en,status) VALUES
+ ('student-a','school-a','Orchid 1','Student A','Active'),
+ ('student-b','school-b','Orchid 1','Student B','Active'),
+ ('student-no-class','school-a',NULL,'No Class','Active'),
+ ('student-inactive','school-a','Orchid 1','Inactive Student','Inactive');
 INSERT INTO public.permission_definitions VALUES
  ('students.view','students','View students','class',false,true),
  ('students.edit','students','Edit students','class',false,true);
@@ -78,6 +79,7 @@ INSERT INTO public.teacher_class_assignments VALUES ('school-a','teacher-a','Orc
 
 -- Apply the actual PR migration to this disposable database.
 \ir ../../supabase/migrations/20261028100000_health_rpc_dedicated_permissions.sql
+\ir ../../supabase/migrations/20261231200000_health_archive_read_only.sql
 
 -- Structural assertions from the companion regression test.
 \ir ../../supabase/tests/012_health_permission_boundary.sql
@@ -99,6 +101,16 @@ BEGIN
   IF private.web_has_health_student_permission('session-inactive','health.view','student-a') THEN
     RAISE EXCEPTION 'inactive teacher must be denied';
   END IF;
+  IF NOT private.web_has_health_student_permission('session-admin','health.view','student-inactive') THEN
+    RAISE EXCEPTION 'inactive student Health history must remain readable to authorized admin';
+  END IF;
+  IF private.web_has_health_student_permission('session-admin','health.edit','student-inactive') THEN
+    RAISE EXCEPTION 'inactive student Health writes must be blocked even for admin';
+  END IF;
+  IF private.web_has_health_student_permission('session-teacher','health.edit','student-inactive') THEN
+    RAISE EXCEPTION 'inactive student Health writes must be blocked for assigned teacher';
+  END IF;
+
   IF private.web_has_health_student_permission('session-teacher','health.view','student-b') THEN
     RAISE EXCEPTION 'cross-school student ID must be denied';
   END IF;
