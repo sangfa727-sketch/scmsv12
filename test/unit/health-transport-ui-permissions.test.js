@@ -48,7 +48,7 @@ test('Transport route mutations require transport.manage and student assignment 
   for (const [entry, permission] of checks) {
     const start = transport.indexOf(entry);
     assert.notEqual(start, -1, `missing ${entry}`);
-    assert.match(transport.slice(start, start + 180), new RegExp(`_requireTransportPermission\\('${permission.replace('.', '\\\\.')}'\\)`), `${entry} must recheck ${permission}`);
+    assert.ok(transport.slice(start, start + 180).includes(`_requireTransportPermission('${permission}')`), `${entry} must recheck ${permission}`);
   }
 });
 
