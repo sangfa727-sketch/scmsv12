@@ -94,6 +94,20 @@ INSERT INTO public.students(student_id,school_id,class) VALUES
 
 \ir ../../supabase/migrations/20261230200000_incident_audit_trail.sql
 
+CREATE OR REPLACE FUNCTION public.reject_incident_audit_for_test()
+RETURNS trigger LANGUAGE plpgsql AS $
+BEGIN
+  IF NEW.action='incident.create' AND NEW.payload->>'student_id'='STU-FAIL' THEN
+    RAISE EXCEPTION 'simulated audit store failure';
+  END IF;
+  RETURN NEW;
+END;
+$;
+
+CREATE TRIGGER reject_incident_audit_for_test
+  BEFORE INSERT ON public.audit_log
+  FOR EACH ROW EXECUTE FUNCTION public.reject_incident_audit_for_test();
+
 DO $assert$
 DECLARE
   v_result jsonb;
@@ -178,19 +192,6 @@ BEGIN
   ) THEN RAISE EXCEPTION 'delete audit event missing'; END IF;
 
   -- If audit persistence fails, the incident insert must roll back too.
-  CREATE OR REPLACE FUNCTION public.reject_incident_audit_for_test()
-  RETURNS trigger LANGUAGE plpgsql AS $$
-  BEGIN
-    IF NEW.action='incident.create' AND NEW.payload->>'student_id'='STU-FAIL' THEN
-      RAISE EXCEPTION 'simulated audit store failure';
-    END IF;
-    RETURN NEW;
-  END;
-  $$;
-  CREATE TRIGGER reject_incident_audit_for_test
-    BEFORE INSERT ON public.audit_log
-    FOR EACH ROW EXECUTE FUNCTION public.reject_incident_audit_for_test();
-
   BEGIN
     PERFORM public.rpc_save_incident(
       'token-teacher-a','STU-FAIL','Student Fail','Class A','Other','Info',
