@@ -329,8 +329,9 @@ BEGIN
   IF v_inv IS NULL THEN
     RETURN jsonb_build_object('ok', false, 'error', 'registration_invoice_not_found');
   END IF;
+  -- invoice_type is the durable discriminator set when the Admission link is created.
+  -- Do not re-interpret the editable free-text notes field during activation.
   IF v_inv.invoice_type <> 'registration'
-     OR lower(trim(COALESCE(v_inv.notes, ''))) NOT IN ('registration', 'registration fee')
      OR v_inv.status <> 'Paid'
      OR v_inv.paid_amount < v_inv.total_amount
      OR v_inv.total_amount <= 0 THEN
