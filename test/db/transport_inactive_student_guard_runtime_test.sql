@@ -152,7 +152,14 @@ BEGIN
      OR NOT has_function_privilege('service_role', 'public.rpc_assign_student_transport(text,text,bigint,text,time without time zone,time without time zone,text)', 'EXECUTE') THEN
     RAISE EXCEPTION 'RPC execute grants were not preserved';
   END IF;
-  IF has_function_privilege('public', 'public.rpc_assign_student_transport(text,text,bigint,text,time without time zone,time without time zone,text)', 'EXECUTE') THEN
+  IF EXISTS (
+    SELECT 1
+      FROM pg_proc p
+      CROSS JOIN LATERAL aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) AS acl
+     WHERE p.oid = 'public.rpc_assign_student_transport(text,text,bigint,text,time without time zone,time without time zone,text)'::regprocedure
+       AND acl.grantee = 0
+       AND acl.privilege_type = 'EXECUTE'
+  ) THEN
     RAISE EXCEPTION 'PUBLIC still has RPC execute privilege';
   END IF;
 END
