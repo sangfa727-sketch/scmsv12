@@ -123,10 +123,10 @@ INSERT INTO public.role_permissions VALUES
  ('teacher','report_card.view',true),('teacher','students.view',true);
 INSERT INTO public.teacher_class_assignments VALUES
  ('S1','T1','Grade 1',true),('S1','T1','Grade 2',true),
- ('S1','T2','Grade 1',true),('S1','A1','Grade 1',true);
+ ('S1','T2','Grade 1',true),('S2','T1','Grade X',true),('S1','A1','Grade 1',true);
 INSERT INTO public.teacher_subject_assignments VALUES
  ('S1','T1',10,'Grade 1',true),('S1','T1',10,'Grade 2',true),
- ('S1','T2',10,'Grade 1',true),('S1','A1',10,'Grade 1',true);
+ ('S1','T2',10,'Grade 1',true),('S2','T1',88,'Grade X',true),('S1','A1',10,'Grade 1',true);
 
 DO $$
 BEGIN
@@ -151,8 +151,8 @@ BEGIN
   IF private.web_has_permission('tok-t1','homework.view','Grade 1',11) THEN
     RAISE EXCEPTION 'unassigned subject must deny';
   END IF;
-  IF private.web_has_permission('tok-t2','homework.view','Grade 1',10) THEN
-    RAISE EXCEPTION 'tenant identity must not cross school boundary';
+  IF private.web_has_permission('tok-t1','homework.view','Grade X',88) THEN
+    RAISE EXCEPTION 'another-school assignments must not cross tenant boundary';
   END IF;
   IF NOT private.web_has_permission('tok-admin','homework.view','Grade 99',999) THEN
     RAISE EXCEPTION 'admin bypass semantics must remain unchanged';
