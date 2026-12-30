@@ -868,6 +868,67 @@ window.verifyWebSession = async function () {
   }
 };
 
+// Revalidate revoked web sessions when a previously backgrounded tab becomes active.
+// A successful permission/assignment change on the server invalidates every target
+// teacher session; this check removes stale school data from already-open tabs.
+let _sessionRevalidationPromise = null;
+let _lastSessionRevalidationAt = 0;
+function _clearRevokedWebAppState(clearSession = true) {
+  if (clearSession) {
+    clearWebSession();
+  } else {
+    try { sessionStorage.removeItem(_WEB_SESSION_KEY); } catch (e) {}
+  }
+  if (window.SCMSDataLoader?.clear) window.SCMSDataLoader.clear();
+  [
+    'students', 'attendance', 'dailyReports', 'homework', 'parentComms',
+    'incidents', 'timetable', 'monthlySummary', 'subjects', 'terms',
+    'admissions', 'library', 'transport', 'health', 'leaveRequests',
+  ].forEach((key) => { if (window.APP) window.APP[key] = []; });
+  if (window.APPStore) window.APPStore.reset();
+}
+
+async function _revalidateWebSessionOnResume() {
+  const activeSession = getWebSession();
+  if (!activeSession?.session_token || activeSession.type !== 'web') return;
+  if (_sessionRevalidationPromise) return _sessionRevalidationPromise;
+  const now = Date.now();
+  if (now - _lastSessionRevalidationAt < 15000) return;
+  _lastSessionRevalidationAt = now;
+  _sessionRevalidationPromise = (async () => {
+    const verified = await window.verifyWebSession();
+    if (verified?.session_token) return true;
+    // Fail closed: remove tenant data before returning through the login gate.
+    _clearRevokedWebAppState();
+    window.location.reload();
+    return false;
+  })().finally(() => { _sessionRevalidationPromise = null; });
+  return _sessionRevalidationPromise;
+}
+
+if (!window.__scmsSessionResumeListenersInstalled) {
+  window.__scmsSessionResumeListenersInstalled = true;
+  window.addEventListener('focus', () => { void _revalidateWebSessionOnResume(); });
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') void _revalidateWebSessionOnResume();
+  });
+  // A logout or account switch in another same-origin tab must not leave this
+  // tab displaying the previous tenant's cached records.
+  window.addEventListener('storage', (event) => {
+    if (event.key !== _WEB_SESSION_KEY) return;
+    const readToken = (raw) => {
+      try { return raw ? JSON.parse(raw)?.session_token || null : null; } catch (e) { return null; }
+    };
+    const oldToken = readToken(event.oldValue);
+    const nextToken = readToken(event.newValue);
+    if (oldToken === nextToken) return;
+    // Keep a newly written shared localStorage session for the next boot, but
+    // remove this tab's sessionStorage fallback and all previously loaded data.
+    _clearRevokedWebAppState(false);
+    window.location.reload();
+  });
+}
+
 window.webLogout = async function () {
   const sess = getWebSession();
   if (sess && sess.session_token) {

@@ -7,6 +7,19 @@ const vm = require('node:vm');
 const ROOT = path.resolve(__dirname, '..', '..');
 const read = (file) => fs.readFileSync(path.join(ROOT, file), 'utf8');
 
+test('web sessions are revalidated when a tab resumes and stale state is cleared', () => {
+  const source = read('js/00_landing.js');
+  assert.ok(source.includes("window.addEventListener('focus'"), 'window focus must trigger session revalidation');
+  assert.ok(source.includes("document.addEventListener('visibilitychange'"), 'visible-tab transition must trigger session revalidation');
+  assert.ok(source.includes('window.verifyWebSession()'), 'resume handler must call the server session verifier');
+  assert.ok(source.includes('const activeSession = getWebSession()'), 'resume handler must read the persisted session token');
+  assert.ok(source.includes("activeSession.type !== 'web'"), 'resume handler must only target web sessions');
+  assert.ok(source.includes('window.SCMSDataLoader?.clear'), 'revoked sessions must clear the shared data cache');
+  assert.ok(source.includes('window.APPStore.reset()'), 'revoked sessions must reset centralized state');
+  assert.ok(source.includes('window.location.reload()'), 'revoked sessions must return through the login boot gate');
+  assert.ok(source.includes('15000'), 'resume checks must be throttled to avoid duplicate requests');
+});
+
 test('dashboard navigation targets resolve to real app pages', () => {
   const dashboard = read('js/27_dashboard.js');
   const html = read('index.html');
@@ -775,6 +788,21 @@ test('official message recipient modes keep independent verified previews', () =
   assert.match(html, /js\/16_chat\.js\?v=20261028a/);
 });
 
+test('web-session resume and cross-tab account changes clear stale tenant state', () => {
+  const landing = read('js/00_landing.js');
+  assert.ok(landing.includes("window.addEventListener('focus'"), 'resume must revalidate on focus');
+  assert.ok(landing.includes("document.addEventListener('visibilitychange'"), 'resume must revalidate on visibility');
+  assert.ok(landing.includes("window.addEventListener('storage'"), 'other-tab session changes must be observed');
+  assert.ok(landing.includes("if (event.key !== _WEB_SESSION_KEY) return;"), 'unrelated storage keys must be ignored');
+  assert.ok(landing.includes('if (oldToken === nextToken) return;'), 'same-session storage updates must be ignored');
+  assert.ok(landing.includes('_clearRevokedWebAppState(false);'), 'cross-tab reset must preserve a newly written shared session');
+  assert.ok(landing.includes('sessionStorage.removeItem(_WEB_SESSION_KEY)'), 'cross-tab reset must remove this tab\'s stale session fallback');
+  assert.ok(landing.includes('_clearRevokedWebAppState();'), 'revocation must clear shared app state');
+  assert.ok(landing.includes('window.SCMSDataLoader.clear()'), 'revocation must clear the data loader cache');
+  assert.ok(landing.includes('window.APPStore.reset()'), 'revocation must reset the app store');
+  assert.ok(landing.includes('window.location.reload()'), 'revocation must return through the login boot gate');
+});
+
 test('web-session sign out delegates to server-side session revocation', () => {
   const app = read('js/14_app.js');
   assert.ok(app.includes("const webSession = typeof getWebSession === 'function' ? getWebSession() : null;"), 'sign out must identify an active web session');
@@ -932,4 +960,29 @@ test('attendance timezone helper handles Myanmar midnight and year rollover', ()
     ];
   `, context);
   assert.deepEqual(Array.from(context.__attendanceDateChecks), ['2026-12-18','2027-01-01','2026-12-31','Friday']);
+});
+
+test('Manage Access preview denies class_subject access after class revocation', () => {
+  const source = read('js/29_teacher_access.js');
+  const start = source.indexOf('function _taEffectiveAllowed(');
+  const end = source.indexOf('function _taEffectiveLabel(', start);
+  assert.ok(start >= 0 && end > start, 'effective permission helper must remain independently testable');
+  const helper = source.slice(start, end);
+  const context = { _taOverride: () => null, String };
+  vm.runInNewContext(helper + `
+    globalThis.check = _taEffectiveAllowed;
+  `, context);
+  const teacher = { role: 'teacher' };
+  const permission = { scope_type: 'class_subject', permission_key: 'homework.view' };
+  const classes = [{ class_name: 'Grade 1', is_active: true }];
+  const subjects = [{ class_name: 'Grade 1', subject_id: 10, is_active: true }];
+  assert.equal(context.check(teacher, permission, true, [], classes, subjects, 'Grade 1', 10), true);
+  assert.equal(context.check(teacher, permission, true, [], [], subjects, 'Grade 1', 10), false,
+    'subject assignment alone must not survive class assignment revocation');
+  assert.equal(context.check(teacher, permission, true, [], classes, [], 'Grade 1', 10), false,
+    'class assignment alone must not grant subject access');
+  assert.equal(context.check(teacher, permission, true, [], classes, subjects, 'Grade 2', 10), false,
+    'assignment must match the selected class');
+  assert.equal(context.check({ role: 'admin' }, permission, true, [], [], [], 'Grade 9', 99), true,
+    'admin bypass must remain unchanged');
 });
