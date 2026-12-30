@@ -121,6 +121,14 @@ BEGIN
     RAISE EXCEPTION 'invoice student mismatch must be rejected: %',v;
   END IF;
 
+  -- A normal tuition invoice must not be linkable as the Registration Invoice.
+  INSERT INTO invoices(id,school_id,student_id,status,total_amount,paid_amount,notes)
+  VALUES (19,'S-A',v_student,'Paid',200,200,'Tuition');
+  SELECT public.rpc_link_admission_invoice('admin-token',1,19) INTO v;
+  IF v->>'error'<>'registration_invoice_required' THEN
+    RAISE EXCEPTION 'non-registration invoice must be rejected: %',v;
+  END IF;
+
   -- Invoice notes are used by the existing UI as the Registration marker.
   INSERT INTO invoices(id,school_id,student_id,status,total_amount,paid_amount,notes)
   VALUES (20,'S-A',v_student,'Unpaid',200,0,'Registration');
