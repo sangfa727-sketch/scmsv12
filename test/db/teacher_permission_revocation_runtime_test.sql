@@ -83,9 +83,20 @@ BEGIN
       INTO v_assignment;
   ELSIF v_scope='class_subject' THEN
     IF nullif(trim(p_class_name),'') IS NULL OR p_subject_id IS NULL THEN RETURN false; END IF;
-    SELECT EXISTS(SELECT 1 FROM public.teacher_subject_assignments a
-      WHERE a.school_id=v_school_id AND a.teacher_id=v_teacher_id AND a.subject_id=p_subject_id
-      AND a.class_name=trim(p_class_name) AND a.is_active=true) INTO v_assignment;
+    SELECT EXISTS(
+      SELECT 1
+      FROM public.teacher_class_assignments ca
+      JOIN public.teacher_subject_assignments sa
+        ON sa.school_id=ca.school_id
+       AND sa.teacher_id=ca.teacher_id
+       AND sa.class_name=ca.class_name
+       AND sa.subject_id=p_subject_id
+       AND sa.is_active=true
+      WHERE ca.school_id=v_school_id
+        AND ca.teacher_id=v_teacher_id
+        AND ca.class_name=trim(p_class_name)
+        AND ca.is_active=true
+    ) INTO v_assignment;
   ELSE RETURN false;
   END IF;
   RETURN coalesce(v_assignment,false);
