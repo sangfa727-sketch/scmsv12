@@ -15,6 +15,12 @@
 let _stuClass  = 'All';
 let _stuSearch = '';
 let _stuStatus = 'Active';
+let _studentRosterRequestId = 0;
+
+function _canBrowseArchivedStudents() {
+  return window.APP?.platform === 'web'
+    && ['admin', 'super_admin'].includes(String(window.APP?.teacher_role || '').toLowerCase());
+}
 let _parentLinkPollTimer = null;   // polls server after registering a student
 let _pendingPhotoFile    = null;   // File picked in the Add/Edit form, uploaded on save
 let _removePhotoRequested = false; // "Remove photo" tapped — clear on save
@@ -166,15 +172,38 @@ function _renderStudentStats() {
 function _renderStatusChips() {
   const el = document.getElementById('studentStatusChips');
   if (!el) return;
-  const items = [['Active','Active'], ['Inactive','Inactive'], ['All','All']];
-  el.innerHTML = items.map(([value,label]) => '<button type="button" class="chip' + (value === _stuStatus ? ' active' : '') + '" aria-pressed="' + (value === _stuStatus ? 'true' : 'false') + '" data-status="' + esc(value) + '" onclick="filterStuStatus(\'' + esc(value) + '\')">' + esc(label) + '</button>').join('');
+  const items = _canBrowseArchivedStudents()
+    ? [['Active','Active'], ['Inactive','Inactive'], ['All','All']]
+    : [['Active','Active']];
+  el.innerHTML = items.map(([value,label]) => '<button type="button" class="chip' + (value === _stuStatus ? ' active' : '') + '" aria-pressed="' + (value === _stuStatus ? 'true' : 'false') + '" data-status="' + esc(value) + '" onclick="filterStuStatus(\\'' + esc(value) + '\\')">' + esc(label) + '</button>').join('');
 }
-window.filterStuStatus = function(status) {
-  _stuStatus = status || 'Active';
-  _stuClass = 'All';
-  _renderClassChips();
-  document.querySelectorAll('#studentStatusChips .chip').forEach(b => b.classList.toggle('active', b.dataset.status === _stuStatus));
-  _renderStudentList();
+window.filterStuStatus = async function(status) {
+  const nextStatus = status || 'Active';
+  if (nextStatus !== 'Active' && !_canBrowseArchivedStudents()) return;
+
+  const previousStatus = _stuStatus;
+  const requestId = ++_studentRosterRequestId;
+  try {
+    // Fetch the combined Active + Inactive roster once, then preserve the
+    // existing local filter/search/class behavior. Pending admissions remain hidden.
+    if (_canBrowseArchivedStudents()) {
+      const rows = await API.getStudents(nextStatus === 'Active' ? 'Active' : 'All');
+      if (requestId !== _studentRosterRequestId) return;
+      window.APP.students = rows || [];
+    }
+
+    _stuStatus = nextStatus;
+    _stuClass = 'All';
+    _renderStatusChips();
+    _renderClassChips();
+    _renderStudentList();
+    _renderStudentStats();
+  } catch (error) {
+    if (requestId !== _studentRosterRequestId) return;
+    _stuStatus = previousStatus;
+    _renderStatusChips();
+    showToast(t('common.failed') + ' ' + (error.message || t('common.networkError')));
+  }
 };
 
 // ─── Class filter chips ────────────────────────────────────────────────────
@@ -1046,6 +1075,7 @@ window.saveStudentForm = async function(mode, studentId) {
 };
 
 window.reactivateStudent = async function(studentId) {
+  if (!_canBrowseArchivedStudents()) return;
   try {
     const result = await API.reactivateStudent(studentId);
     if (!result?.ok) throw new Error(result?.message || result?.error || 'Reactivation failed');
