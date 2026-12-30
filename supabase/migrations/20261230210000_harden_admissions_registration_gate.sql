@@ -2,6 +2,39 @@
 -- Keep RPC signatures and browser execute grants compatible with current clients.
 BEGIN;
 
+ALTER TABLE public.invoices
+  ADD COLUMN IF NOT EXISTS invoice_type text NOT NULL DEFAULT 'general';
+
+DO $invoice_type_constraint$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+     WHERE conrelid = 'public.invoices'::regclass
+       AND conname = 'invoices_invoice_type_check'
+  ) THEN
+    ALTER TABLE public.invoices
+      ADD CONSTRAINT invoices_invoice_type_check
+      CHECK (invoice_type IN ('general', 'registration'));
+  END IF;
+END
+$invoice_type_constraint$;
+
+-- Preserve existing valid Admission links as typed registration invoices.
+UPDATE public.invoices i
+   SET invoice_type = 'registration'
+ WHERE EXISTS (
+   SELECT 1
+     FROM public.admissions a
+    WHERE a.registration_invoice_id = i.id
+      AND a.school_id = i.school_id
+      AND a.converted_student_id = i.student_id
+      AND lower(trim(COALESCE(i.notes, ''))) IN ('registration', 'registration fee')
+ );
+
+CREATE UNIQUE INDEX IF NOT EXISTS admissions_registration_invoice_unique
+  ON public.admissions(registration_invoice_id)
+  WHERE registration_invoice_id IS NOT NULL;
+
 CREATE OR REPLACE FUNCTION public.rpc_convert_admission_to_student(
   p_session_token text,
   p_id bigint,
@@ -190,6 +223,19 @@ BEGIN
      AND v_adm.registration_invoice_id <> p_invoice_id THEN
     RETURN jsonb_build_object('ok', false, 'error', 'registration_invoice_already_linked');
   END IF;
+  IF EXISTS (
+    SELECT 1 FROM public.admissions other
+     WHERE other.registration_invoice_id = p_invoice_id
+       AND other.id <> p_id
+  ) THEN
+    RETURN jsonb_build_object('ok', false, 'error', 'invoice_already_linked');
+  END IF;
+
+  UPDATE public.invoices
+     SET invoice_type = 'registration'
+   WHERE id = p_invoice_id
+     AND school_id = v_sess.school_id
+   RETURNING * INTO v_inv;
 
   UPDATE public.admissions
      SET registration_invoice_id = p_invoice_id
@@ -283,7 +329,8 @@ BEGIN
   IF v_inv IS NULL THEN
     RETURN jsonb_build_object('ok', false, 'error', 'registration_invoice_not_found');
   END IF;
-  IF lower(trim(COALESCE(v_inv.notes, ''))) NOT IN ('registration', 'registration fee')
+  IF v_inv.invoice_type <> 'registration'
+     OR lower(trim(COALESCE(v_inv.notes, ''))) NOT IN ('registration', 'registration fee')
      OR v_inv.status <> 'Paid'
      OR v_inv.paid_amount < v_inv.total_amount
      OR v_inv.total_amount <= 0 THEN
