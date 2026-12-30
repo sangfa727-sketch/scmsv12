@@ -92,7 +92,7 @@ VALUES (10,'S-A','STU-OTHER','Paid',100,100,'Registration'),
        (13,'S-A','STU-LEGACY','Paid',150,150,'Registration fee');
 UPDATE admissions SET converted_student_id='STU-LEGACY',registration_invoice_id=13 WHERE id=3;
 
-\i ../../supabase/migrations/20261230210000_harden_admissions_registration_gate.sql
+\ir ../../supabase/migrations/20261230210000_harden_admissions_registration_gate.sql
 
 DO $admissions_test$
 DECLARE v jsonb; v_student text;
