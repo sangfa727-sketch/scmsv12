@@ -175,7 +175,7 @@ function _renderStatusChips() {
   const items = _canBrowseArchivedStudents()
     ? [['Active','Active'], ['Inactive','Inactive'], ['All','All']]
     : [['Active','Active']];
-  el.innerHTML = items.map(([value,label]) => '<button type="button" class="chip' + (value === _stuStatus ? ' active' : '') + '" aria-pressed="' + (value === _stuStatus ? 'true' : 'false') + '" data-status="' + esc(value) + '" onclick="filterStuStatus(\'' + esc(value) + '\\')">' + esc(label) + '</button>').join('');
+  el.innerHTML = items.map(([value,label]) => '<button type="button" class="chip' + (value === _stuStatus ? ' active' : '') + '" aria-pressed="' + (value === _stuStatus ? 'true' : 'false') + '" data-status="' + esc(value) + '" onclick="filterStuStatus(\'' + esc(value) + '\')">' + esc(label) + '</button>').join('');
 }
 window.filterStuStatus = async function(status) {
   const nextStatus = status || 'Active';
