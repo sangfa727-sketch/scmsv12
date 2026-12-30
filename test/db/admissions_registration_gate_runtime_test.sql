@@ -123,6 +123,14 @@ BEGIN
     RAISE EXCEPTION 'cross-school admission must not be visible: %',v;
   END IF;
 
+  -- Any unrelated Paid invoice for the same Student must not bypass the linked-invoice gate.
+  INSERT INTO invoices(id,school_id,student_id,status,total_amount,paid_amount,notes)
+  VALUES (18,'S-A',v_student,'Paid',500,500,'Tuition');
+  SELECT public.rpc_activate_student('admin-token',v_student) INTO v;
+  IF v->>'error'<>'registration_invoice_not_linked' THEN
+    RAISE EXCEPTION 'an unrelated Paid invoice must not activate a student: %',v;
+  END IF;
+
   -- A different student's invoice cannot be linked to this admission.
   SELECT public.rpc_link_admission_invoice('admin-token',1,10) INTO v;
   IF v->>'error'<>'invoice_student_mismatch' THEN
