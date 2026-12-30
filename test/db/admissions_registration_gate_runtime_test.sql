@@ -28,7 +28,7 @@ CREATE TABLE public.students(
 CREATE TABLE public.invoices(
   id bigint PRIMARY KEY, school_id text NOT NULL, student_id text NOT NULL,
   status text NOT NULL, total_amount numeric NOT NULL, paid_amount numeric NOT NULL DEFAULT 0,
-  notes text
+  notes text, invoice_type text NOT NULL DEFAULT 'general'
 );
 CREATE TABLE public.admissions(
   id bigint PRIMARY KEY, school_id text NOT NULL, status text NOT NULL,
@@ -79,20 +79,28 @@ INSERT INTO app_web_sessions VALUES
  ('other-school-token','ADMIN-B','S-B','admin',now()+interval '1 day');
 INSERT INTO admissions(id,school_id,status,applicant_name_en,desired_class)
 VALUES (1,'S-A','Accepted','Applicant One','Grade 1'),
-       (2,'S-A','Applied','Applicant Two','Grade 1');
+       (2,'S-A','Applied','Applicant Two','Grade 1'),
+       (3,'S-A','Enrolled','Legacy Applicant','Grade 1');
 INSERT INTO students(student_id,school_id,name_en,class,status)
 VALUES ('STU-OTHER','S-A','Other Student','Grade 1','Pending'),
-       ('STU-ASSIST','S-A','Assistant Student','Grade 1','Pending');
+       ('STU-ASSIST','S-A','Assistant Student','Grade 1','Pending'),
+       ('STU-LEGACY','S-A','Legacy Student','Grade 1','Active');
 INSERT INTO invoices(id,school_id,student_id,status,total_amount,paid_amount,notes)
 VALUES (10,'S-A','STU-OTHER','Paid',100,100,'Registration'),
        (11,'S-A','STU-ASSIST','Paid',100,100,'Registration'),
-       (12,'S-A','STU-OTHER','Unpaid',100,0,'Tuition');
+       (12,'S-A','STU-OTHER','Unpaid',100,0,'Tuition'),
+       (13,'S-A','STU-LEGACY','Paid',150,150,'Registration fee');
+UPDATE admissions SET converted_student_id='STU-LEGACY',registration_invoice_id=13 WHERE id=3;
 
 \i ../../supabase/migrations/20261230210000_harden_admissions_registration_gate.sql
 
 DO $admissions_test$
 DECLARE v jsonb; v_student text;
 BEGIN
+  IF NOT EXISTS(SELECT 1 FROM invoices WHERE id=13 AND invoice_type='registration') THEN
+    RAISE EXCEPTION 'valid legacy linked Registration Invoice must be backfilled to typed registration';
+  END IF;
+
   -- Client cannot choose Active: server always creates Pending.
   SELECT public.rpc_convert_admission_to_student('admin-token',1,'Grade 1',NULL,'Active') INTO v;
   IF v->>'ok'<>'true' OR v#>>'{student,status}'<>'Pending' THEN
@@ -134,6 +142,9 @@ BEGIN
   VALUES (20,'S-A',v_student,'Unpaid',200,0,'Registration');
   SELECT public.rpc_link_admission_invoice('admin-token',1,20) INTO v;
   IF v->>'ok'<>'true' THEN RAISE EXCEPTION 'valid registration invoice link failed: %',v; END IF;
+  IF NOT EXISTS(SELECT 1 FROM invoices WHERE id=20 AND invoice_type='registration') THEN
+    RAISE EXCEPTION 'linking must persist invoice_type=registration';
+  END IF;
 
   -- Unpaid linked invoice must not activate.
   SELECT public.rpc_activate_student('admin-token',v_student) INTO v;
