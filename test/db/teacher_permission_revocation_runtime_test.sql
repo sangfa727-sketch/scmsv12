@@ -181,3 +181,66 @@ END;
 $$;
 
 DO $$ BEGIN RAISE NOTICE 'PASS: teacher permission revocation runtime assertions'; END $$;
+
+-- Apply the session-revocation trigger migration in this disposable fixture.
+\ir ../../supabase/migrations/20261230110000_revoke_sessions_on_teacher_access_change.sql
+
+-- Assignment and permission mutations must revoke every active session for only
+-- the affected teacher, while leaving other teachers' sessions untouched.
+INSERT INTO public.app_web_sessions VALUES
+ ('tok-t1-revoke-class','T1','S1','teacher',now()+interval '1 hour'),
+ ('tok-t2-preserve-class','T2','S2','teacher',now()+interval '1 hour');
+UPDATE public.teacher_class_assignments
+   SET is_active=false
+ WHERE school_id='S1' AND teacher_id='T1' AND class_name='Grade 2';
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM public.app_web_sessions WHERE session_token='tok-t1-revoke-class') THEN
+    RAISE EXCEPTION 'class assignment update must revoke target teacher sessions';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.app_web_sessions WHERE session_token='tok-t2-preserve-class') THEN
+    RAISE EXCEPTION 'class assignment update must not revoke another teacher sessions';
+  END IF;
+END;
+$$;
+
+INSERT INTO public.app_web_sessions VALUES
+ ('tok-t1-revoke-subject','T1','S1','teacher',now()+interval '1 hour');
+UPDATE public.teacher_subject_assignments
+   SET is_active=false
+ WHERE school_id='S1' AND teacher_id='T1' AND class_name='Grade 2';
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM public.app_web_sessions WHERE session_token='tok-t1-revoke-subject') THEN
+    RAISE EXCEPTION 'subject assignment update must revoke target teacher sessions';
+  END IF;
+END;
+$$;
+
+INSERT INTO public.teacher_permissions(school_id,teacher_id,permission_key,scope_type,allowed)
+VALUES ('S1','T1','students.view','global',true);
+INSERT INTO public.app_web_sessions VALUES
+ ('tok-t1-revoke-permission-insert','T1','S1','teacher',now()+interval '1 hour');
+UPDATE public.teacher_permissions SET allowed=false
+ WHERE school_id='S1' AND teacher_id='T1' AND permission_key='students.view';
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM public.app_web_sessions WHERE session_token='tok-t1-revoke-permission-insert') THEN
+    RAISE EXCEPTION 'permission override update must revoke target teacher sessions';
+  END IF;
+END;
+$$;
+
+INSERT INTO public.app_web_sessions VALUES
+ ('tok-t1-revoke-permission-delete','T1','S1','teacher',now()+interval '1 hour');
+DELETE FROM public.teacher_permissions
+ WHERE school_id='S1' AND teacher_id='T1' AND permission_key='students.view';
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM public.app_web_sessions WHERE session_token='tok-t1-revoke-permission-delete') THEN
+    RAISE EXCEPTION 'permission override delete must revoke target teacher sessions';
+  END IF;
+END;
+$$;
+
+DO $$ BEGIN RAISE NOTICE 'PASS: teacher access mutations revoke target sessions atomically'; END $$;
