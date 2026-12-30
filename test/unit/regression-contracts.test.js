@@ -7,6 +7,17 @@ const vm = require('node:vm');
 const ROOT = path.resolve(__dirname, '..', '..');
 const read = (file) => fs.readFileSync(path.join(ROOT, file), 'utf8');
 
+test('web sessions are revalidated when a tab resumes and stale state is cleared', () => {
+  const source = read('js/00_landing.js');
+  assert.ok(source.includes("window.addEventListener('focus'"), 'window focus must trigger session revalidation');
+  assert.ok(source.includes("document.addEventListener('visibilitychange'"), 'visible-tab transition must trigger session revalidation');
+  assert.ok(source.includes('window.verifyWebSession()'), 'resume handler must call the server session verifier');
+  assert.ok(source.includes('window.SCMSDataLoader?.clear()'), 'revoked sessions must clear the shared data cache');
+  assert.ok(source.includes('window.APPStore.reset()'), 'revoked sessions must reset centralized state');
+  assert.ok(source.includes('window.location.reload()'), 'revoked sessions must return through the login boot gate');
+  assert.ok(source.includes('15000'), 'resume checks must be throttled to avoid duplicate requests');
+});
+
 test('dashboard navigation targets resolve to real app pages', () => {
   const dashboard = read('js/27_dashboard.js');
   const html = read('index.html');
