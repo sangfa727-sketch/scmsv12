@@ -874,8 +874,8 @@ window.verifyWebSession = async function () {
 let _sessionRevalidationPromise = null;
 let _lastSessionRevalidationAt = 0;
 async function _revalidateWebSessionOnResume() {
-  const activeSession = window.APP?.webSession;
-  if (!activeSession?.session_token || window.APP?.platform !== 'web') return;
+  const activeSession = getWebSession();
+  if (!activeSession?.session_token || activeSession.type !== 'web') return;
   if (_sessionRevalidationPromise) return _sessionRevalidationPromise;
   const now = Date.now();
   if (now - _lastSessionRevalidationAt < 15000) return;
@@ -883,12 +883,11 @@ async function _revalidateWebSessionOnResume() {
   _sessionRevalidationPromise = (async () => {
     const verified = await window.verifyWebSession();
     if (verified?.session_token) {
-      window.APP.webSession = verified;
       return true;
     }
     // Fail closed: clear legacy arrays and cached slices before reloading into
     // the normal landing/login flow. The server remains the authorization gate.
-    window.APP.webSession = null;
+    clearWebSession();
     if (window.SCMSDataLoader?.clear) window.SCMSDataLoader.clear();
     [
       'students', 'attendance', 'dailyReports', 'homework', 'parentComms',
