@@ -253,3 +253,26 @@ END;
 $$;
 
 DO $$ BEGIN RAISE NOTICE 'PASS: teacher access mutations revoke target sessions atomically'; END $$;
+
+-- Revocation and the permission change are one transaction: rollback must restore
+-- the session as well as the assignment state.
+INSERT INTO public.app_web_sessions VALUES
+ ('tok-t1-rollback-atomicity','T1','S1','teacher',now()+interval '1 hour');
+BEGIN;
+UPDATE public.teacher_class_assignments SET is_active=true
+ WHERE school_id='S1' AND teacher_id='T1' AND class_name='Grade 2';
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM public.app_web_sessions WHERE session_token='tok-t1-rollback-atomicity') THEN
+    RAISE EXCEPTION 'session must be revoked inside the access mutation transaction';
+  END IF;
+END;
+$$;
+ROLLBACK;
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM public.app_web_sessions WHERE session_token='tok-t1-rollback-atomicity') THEN
+    RAISE EXCEPTION 'rollback must restore the session atomically';
+  END IF;
+END;
+$$;
