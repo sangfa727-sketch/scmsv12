@@ -12,6 +12,8 @@ test('web sessions are revalidated when a tab resumes and stale state is cleared
   assert.ok(source.includes("window.addEventListener('focus'"), 'window focus must trigger session revalidation');
   assert.ok(source.includes("document.addEventListener('visibilitychange'"), 'visible-tab transition must trigger session revalidation');
   assert.ok(source.includes('window.verifyWebSession()'), 'resume handler must call the server session verifier');
+  assert.ok(source.includes('const activeSession = getWebSession()'), 'resume handler must read the persisted session token');
+  assert.ok(source.includes("activeSession.type !== 'web'"), 'resume handler must only target web sessions');
   assert.ok(source.includes('window.SCMSDataLoader?.clear()'), 'revoked sessions must clear the shared data cache');
   assert.ok(source.includes('window.APPStore.reset()'), 'revoked sessions must reset centralized state');
   assert.ok(source.includes('window.location.reload()'), 'revoked sessions must return through the login boot gate');
