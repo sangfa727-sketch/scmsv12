@@ -953,6 +953,12 @@ jobs:
         env:
           PGPASSWORD: scms_health_test
         run: psql -h 127.0.0.1 -U scms_health_test -d scms_health_test -v ON_ERROR_STOP=1 -f test/db/health_rpc_dedicated_permissions_runtime_test.sql
+      - name: Run Health and Transport audit trail runtime test
+        env:
+          PGPASSWORD: scms_health_test
+        run: |
+          createdb -h 127.0.0.1 -p 5432 -U scms_health_test health_transport_audit_test
+          psql -h 127.0.0.1 -p 5432 -U scms_health_test -d health_transport_audit_test -v ON_ERROR_STOP=1 -f test/db/health_transport_audit_trail_runtime_test.sql
 
   ai-two-phase-authorization-runtime:
     name: AI two-phase authorization and confirmation replay runtime test
