@@ -933,3 +933,28 @@ test('attendance timezone helper handles Myanmar midnight and year rollover', ()
   `, context);
   assert.deepEqual(Array.from(context.__attendanceDateChecks), ['2026-12-18','2027-01-01','2026-12-31','Friday']);
 });
+
+test('Manage Access preview denies class_subject access after class revocation', () => {
+  const source = read('js/29_teacher_access.js');
+  const start = source.indexOf('function _taEffectiveAllowed(');
+  const end = source.indexOf('function _taEffectiveLabel(', start);
+  assert.ok(start >= 0 && end > start, 'effective permission helper must remain independently testable');
+  const helper = source.slice(start, end);
+  const context = { _taOverride: () => null, String };
+  vm.runInNewContext(helper + `
+    globalThis.check = _taEffectiveAllowed;
+  `, context);
+  const teacher = { role: 'teacher' };
+  const permission = { scope_type: 'class_subject', permission_key: 'homework.view' };
+  const classes = [{ class_name: 'Grade 1', is_active: true }];
+  const subjects = [{ class_name: 'Grade 1', subject_id: 10, is_active: true }];
+  assert.equal(context.check(teacher, permission, true, [], classes, subjects, 'Grade 1', 10), true);
+  assert.equal(context.check(teacher, permission, true, [], [], subjects, 'Grade 1', 10), false,
+    'subject assignment alone must not survive class assignment revocation');
+  assert.equal(context.check(teacher, permission, true, [], classes, [], 'Grade 1', 10), false,
+    'class assignment alone must not grant subject access');
+  assert.equal(context.check(teacher, permission, true, [], classes, subjects, 'Grade 2', 10), false,
+    'assignment must match the selected class');
+  assert.equal(context.check({ role: 'admin' }, permission, true, [], [], [], 'Grade 9', 99), true,
+    'admin bypass must remain unchanged');
+});
