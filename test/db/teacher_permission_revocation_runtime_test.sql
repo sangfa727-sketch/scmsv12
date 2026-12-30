@@ -184,12 +184,12 @@ DO $$ BEGIN RAISE NOTICE 'PASS: teacher permission revocation runtime assertions
 
 -- CI PostgreSQL is a plain PostgreSQL service, not a Supabase stack.
 -- Create the API roles required by the migration's explicit privilege revocation.
-DO $
+DO $roles$
 BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='anon') THEN CREATE ROLE anon NOLOGIN; END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='authenticated') THEN CREATE ROLE authenticated NOLOGIN; END IF;
 END;
-$;
+$roles$;
 
 -- Apply the session-revocation trigger migration in this disposable fixture.
 \ir ../../supabase/migrations/20261230110000_revoke_sessions_on_teacher_access_change.sql
