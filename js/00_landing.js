@@ -868,6 +868,48 @@ window.verifyWebSession = async function () {
   }
 };
 
+// Revalidate revoked web sessions when a previously backgrounded tab becomes active.
+// A successful permission/assignment change on the server invalidates every target
+// teacher session; this check removes stale school data from already-open tabs.
+let _sessionRevalidationPromise = null;
+let _lastSessionRevalidationAt = 0;
+async function _revalidateWebSessionOnResume() {
+  const activeSession = window.APP?.webSession;
+  if (!activeSession?.session_token || window.APP?.platform !== 'web') return;
+  if (_sessionRevalidationPromise) return _sessionRevalidationPromise;
+  const now = Date.now();
+  if (now - _lastSessionRevalidationAt < 15000) return;
+  _lastSessionRevalidationAt = now;
+  _sessionRevalidationPromise = (async () => {
+    const verified = await window.verifyWebSession();
+    if (verified?.session_token) {
+      window.APP.webSession = verified;
+      return true;
+    }
+    // Fail closed: clear legacy arrays and cached slices before reloading into
+    // the normal landing/login flow. The server remains the authorization gate.
+    window.APP.webSession = null;
+    if (window.SCMSDataLoader?.clear) window.SCMSDataLoader.clear();
+    [
+      'students', 'attendance', 'dailyReports', 'homework', 'parentComms',
+      'incidents', 'timetable', 'monthlySummary', 'subjects', 'terms',
+      'admissions', 'library', 'transport', 'health', 'leaveRequests',
+    ].forEach((key) => { if (window.APP) window.APP[key] = []; });
+    if (window.APPStore) window.APPStore.reset();
+    window.location.reload();
+    return false;
+  })().finally(() => { _sessionRevalidationPromise = null; });
+  return _sessionRevalidationPromise;
+}
+
+if (!window.__scmsSessionResumeListenersInstalled) {
+  window.__scmsSessionResumeListenersInstalled = true;
+  window.addEventListener('focus', () => { void _revalidateWebSessionOnResume(); });
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') void _revalidateWebSessionOnResume();
+  });
+}
+
 window.webLogout = async function () {
   const sess = getWebSession();
   if (sess && sess.session_token) {
