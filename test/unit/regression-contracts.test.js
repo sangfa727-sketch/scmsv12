@@ -788,6 +788,19 @@ test('official message recipient modes keep independent verified previews', () =
   assert.match(html, /js\/16_chat\.js\?v=20261028a/);
 });
 
+test('web-session resume and cross-tab account changes clear stale tenant state', () => {
+  const landing = read('js/00_landing.js');
+  assert.ok(landing.includes("window.addEventListener('focus'"), 'resume must revalidate on focus');
+  assert.ok(landing.includes("document.addEventListener('visibilitychange'"), 'resume must revalidate on visibility');
+  assert.ok(landing.includes("window.addEventListener('storage'"), 'other-tab session changes must be observed');
+  assert.ok(landing.includes("if (event.key !== _WEB_SESSION_KEY) return;"), 'unrelated storage keys must be ignored');
+  assert.ok(landing.includes('if (nextToken === current.session_token) return;'), 'same-session storage updates must not log out this tab');
+  assert.ok(landing.includes('_clearRevokedWebAppState();'), 'revocation must clear shared app state');
+  assert.ok(landing.includes('window.SCMSDataLoader.clear()'), 'revocation must clear the data loader cache');
+  assert.ok(landing.includes('window.APPStore.reset()'), 'revocation must reset the app store');
+  assert.ok(landing.includes('window.location.reload()'), 'revocation must return through the login boot gate');
+});
+
 test('web-session sign out delegates to server-side session revocation', () => {
   const app = read('js/14_app.js');
   assert.ok(app.includes("const webSession = typeof getWebSession === 'function' ? getWebSession() : null;"), 'sign out must identify an active web session');
