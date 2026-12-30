@@ -28,6 +28,22 @@ window.showHealthRecord = function(studentId) {
 
 let _healthProfileCache = {};
 
+function _healthCanEdit(studentId) {
+  const app = window.APP || {};
+  const role = String(app.teacher_role || app.role || '').trim().toLowerCase().replace(/[ -]+/g, '_');
+  const isAdmin = role === 'admin' || role === 'super_admin';
+  const permissions = Array.isArray(app.permissions) ? app.permissions : [];
+  const student = (Array.isArray(app.students) ? app.students : []).find(item => String(item.student_id) === String(studentId));
+  const isInactive = student && String(student.status || '').trim().toLowerCase() === 'inactive';
+  return !isInactive && (isAdmin || permissions.includes('health.edit'));
+}
+
+function _requireHealthEdit(studentId) {
+  if (_healthCanEdit(studentId)) return true;
+  showToast(t('common.permissionDenied') || 'Permission denied');
+  return false;
+}
+
 async function _loadHealthRecord(studentId) {
   const el = document.getElementById('healthRecordBody');
   if (!el) return;
@@ -46,6 +62,7 @@ function _renderHealthRecordView(studentId, profile, vaccinations, visits) {
   profile = profile || {};
 
   const hasAlert = !!(profile.allergies || profile.medical_conditions);
+  const canEdit = _healthCanEdit(studentId);
 
   el.innerHTML = `
     ${hasAlert ? `
@@ -62,7 +79,7 @@ function _renderHealthRecordView(studentId, profile, vaccinations, visits) {
       <div class="billing-detail-row"><span>${t('health.doctor')}</span><span>${esc(profile.doctor_name || '—')}${profile.doctor_phone ? ' · ' + esc(profile.doctor_phone) : ''}</span></div>
     </div>
     ${profile.notes ? `<p class="billing-notes">${esc(profile.notes)}</p>` : ''}
-    <button class="btn-secondary" onclick="_showEditHealthProfile('${esc(studentId)}')">${t('health.editProfile')}</button>
+    ${canEdit ? `<button class="btn-secondary" onclick="_showEditHealthProfile('${esc(studentId)}')">${t('health.editProfile')}</button>` : ''}
 
     <div class="billing-section-title mt16">${t('health.vaccinations')}</div>
     ${vaccinations.length ? vaccinations.map(v => `
@@ -71,10 +88,10 @@ function _renderHealthRecordView(studentId, profile, vaccinations, visits) {
           <div class="card-name" style="font-size:14px">${esc(v.vaccine_name)}</div>
           <div class="card-sub">${v.date_given ? esc(fmtDate(v.date_given)) : t('health.noDate')}${v.notes ? ' · ' + esc(v.notes) : ''}</div>
         </div>
-        <button type="button" class="icon-btn-mini danger" onclick="_deleteVaccinationRow(${v.id}, '${esc(studentId)}')" title="${esc(t('btn.delete'))}">🗑</button>
+        ${canEdit ? `<button type="button" class="icon-btn-mini danger" onclick="_deleteVaccinationRow(${v.id}, '${esc(studentId)}')" title="${esc(t('btn.delete'))}">🗑</button>` : ''}
       </div>
     `).join('') : `<p class="muted-note">${t('health.noVax')}</p>`}
-    <button class="btn-pill-action ghost" onclick="_showAddVaccination('${esc(studentId)}')">${t('health.addVax')}</button>
+    ${canEdit ? `<button class="btn-pill-action ghost" onclick="_showAddVaccination('${esc(studentId)}')">${t('health.addVax')}</button>` : ''}
 
     <div class="billing-section-title mt16">${t('health.visits')}</div>
     ${visits.length ? visits.map(v => `
@@ -83,10 +100,10 @@ function _renderHealthRecordView(studentId, profile, vaccinations, visits) {
           <div class="card-name" style="font-size:14px">${esc(fmtDate(v.date))} — ${esc(v.reason)}</div>
           <div class="card-sub">${v.treatment ? esc(v.treatment) : ''}${v.notes ? ' · ' + esc(v.notes) : ''}</div>
         </div>
-        <button type="button" class="icon-btn-mini danger" onclick="_deleteHealthVisitRow(${v.id}, '${esc(studentId)}')" title="${esc(t('btn.delete'))}">🗑</button>
+        ${canEdit ? `<button type="button" class="icon-btn-mini danger" onclick="_deleteHealthVisitRow(${v.id}, '${esc(studentId)}')" title="${esc(t('btn.delete'))}">🗑</button>` : ''}
       </div>
     `).join('') : `<p class="muted-note">${t('health.noVisits')}</p>`}
-    <button class="btn-pill-action ghost" onclick="_showAddHealthVisit('${esc(studentId)}')">${t('health.logVisit')}</button>
+    ${canEdit ? `<button class="btn-pill-action ghost" onclick="_showAddHealthVisit('${esc(studentId)}')">${t('health.logVisit')}</button>` : ''}
 
     <button class="btn-secondary mt16" onclick="closeModal()">${t('common.close')}</button>
   `;
@@ -95,6 +112,7 @@ function _renderHealthRecordView(studentId, profile, vaccinations, visits) {
 /* ─── Edit profile ───────────────────────────────────────────────────────── */
 
 window._showEditHealthProfile = function(studentId) {
+  if (!_requireHealthEdit(studentId)) return;
   const p = _healthProfileCache || {};
   const el = document.getElementById('healthRecordBody');
   if (!el) return;
@@ -128,6 +146,7 @@ window._showEditHealthProfile = function(studentId) {
 };
 
 window._saveHealthProfile = async function(studentId) {
+  if (!_requireHealthEdit(studentId)) return;
   const btn = document.getElementById('hpSaveBtn');
   btn.disabled = true; btn.textContent = t('common.saving');
   try {
@@ -153,6 +172,7 @@ window._saveHealthProfile = async function(studentId) {
 /* ─── Vaccinations ───────────────────────────────────────────────────────── */
 
 window._showAddVaccination = function(studentId) {
+  if (!_requireHealthEdit(studentId)) return;
   const el = document.getElementById('healthRecordBody');
   if (!el) return;
   el.innerHTML = `
@@ -171,6 +191,7 @@ window._showAddVaccination = function(studentId) {
 };
 
 window._saveVaccination = async function(studentId) {
+  if (!_requireHealthEdit(studentId)) return;
   const name = document.getElementById('vxName').value.trim();
   if (!name) { showToast(t('health.enterVaccine')); return; }
 
@@ -191,6 +212,7 @@ window._saveVaccination = async function(studentId) {
 };
 
 window._deleteVaccinationRow = function(id, studentId) {
+  if (!_requireHealthEdit(studentId)) return;
   showConfirm(t('health.delVaxTitle'), '', t('btn.delete'), async () => {
     try {
       await API.deleteVaccination(id);
@@ -205,6 +227,7 @@ window._deleteVaccinationRow = function(id, studentId) {
 /* ─── Clinic / nurse visits ──────────────────────────────────────────────── */
 
 window._showAddHealthVisit = function(studentId) {
+  if (!_requireHealthEdit(studentId)) return;
   const el = document.getElementById('healthRecordBody');
   if (!el) return;
   el.innerHTML = `
@@ -225,6 +248,7 @@ window._showAddHealthVisit = function(studentId) {
 };
 
 window._saveHealthVisit = async function(studentId) {
+  if (!_requireHealthEdit(studentId)) return;
   const reason = document.getElementById('hvReason').value.trim();
   if (!reason) { showToast(t('health.enterReason')); return; }
 
@@ -246,6 +270,7 @@ window._saveHealthVisit = async function(studentId) {
 };
 
 window._deleteHealthVisitRow = function(id, studentId) {
+  if (!_requireHealthEdit(studentId)) return;
   showConfirm(t('health.delVisitTitle'), '', t('btn.delete'), async () => {
     try {
       await API.deleteHealthVisit(id);
