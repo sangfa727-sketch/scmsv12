@@ -36,11 +36,13 @@ INSERT INTO students VALUES
  ('A-1','school-a','Grade 1','Active','Student A1'),
  ('A-2','school-a','Grade 1','Active','Student A2'),
  ('A-OLD','school-a','Grade 2','Active','Moved Student'),
+ ('A-INACTIVE','school-a','Grade 1','Inactive','Archived Student'),
  ('B-1','school-b','Grade 1','Active','Student B1');
 INSERT INTO attendance(date,student_id,class,status,school_id)
 VALUES
  (current_date,'A-1','Grade 1','A','school-a'),
- (current_date,'A-OLD','Grade 1','P','school-a');
+ (current_date,'A-OLD','Grade 1','P','school-a'),
+ (current_date,'A-INACTIVE','Grade 1','A','school-a');
 
 \i supabase/migrations/20261217170000_attendance_complete_roster.sql
 \i supabase/migrations/20261217210000_attendance_history_safe_upsert.sql
@@ -75,7 +77,7 @@ BEGIN
     RAISE EXCEPTION 'partial roster must be rejected, got %',v_result;
   END IF;
   SELECT count(*) INTO v_count FROM attendance WHERE school_id='school-a' AND date=current_date;
-  IF v_count<>2 THEN RAISE EXCEPTION 'rejected partial save must preserve all pre-existing rows'; END IF;
+  IF v_count<>3 THEN RAISE EXCEPTION 'rejected partial save must preserve all pre-existing rows, including inactive history'; END IF;
 
   SELECT public.rpc_save_attendance('token-a','Grade 1',current_date,
     '[{"student_id":"A-1"},{"student_id":"A-2","status":"P"}]'::jsonb) INTO v_result;
@@ -104,6 +106,9 @@ BEGIN
   IF v_count<>2 THEN RAISE EXCEPTION 'expected exactly two current-roster rows, got %',v_count; END IF;
   IF NOT EXISTS(SELECT 1 FROM attendance WHERE school_id='school-a' AND student_id='A-OLD' AND date=current_date AND class='Grade 1') THEN
     RAISE EXCEPTION 'existing attendance for a student now in another class must be preserved';
+  END IF;
+  IF NOT EXISTS(SELECT 1 FROM attendance WHERE school_id='school-a' AND student_id='A-INACTIVE' AND date=current_date AND class='Grade 1' AND status='A') THEN
+    RAISE EXCEPTION 'existing attendance history for an inactive student must be preserved';
   END IF;
   SELECT public.rpc_save_attendance('token-a','Grade 1',current_date,
     '[{"student_id":"A-1","status":"A","note":"Excused"},{"student_id":"A-2","status":"P"}]'::jsonb) INTO v_result;
