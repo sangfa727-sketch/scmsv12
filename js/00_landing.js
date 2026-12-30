@@ -873,8 +873,12 @@ window.verifyWebSession = async function () {
 // teacher session; this check removes stale school data from already-open tabs.
 let _sessionRevalidationPromise = null;
 let _lastSessionRevalidationAt = 0;
-function _clearRevokedWebAppState() {
-  clearWebSession();
+function _clearRevokedWebAppState(clearSession = true) {
+  if (clearSession) {
+    clearWebSession();
+  } else {
+    try { sessionStorage.removeItem(_WEB_SESSION_KEY); } catch (e) {}
+  }
   if (window.SCMSDataLoader?.clear) window.SCMSDataLoader.clear();
   [
     'students', 'attendance', 'dailyReports', 'homework', 'parentComms',
@@ -912,12 +916,15 @@ if (!window.__scmsSessionResumeListenersInstalled) {
   // tab displaying the previous tenant's cached records.
   window.addEventListener('storage', (event) => {
     if (event.key !== _WEB_SESSION_KEY) return;
-    const current = getWebSession();
-    if (!current?.session_token || current.type !== 'web') return;
-    let nextToken = null;
-    try { nextToken = event.newValue ? JSON.parse(event.newValue)?.session_token || null : null; } catch (e) {}
-    if (nextToken === current.session_token) return;
-    _clearRevokedWebAppState();
+    const readToken = (raw) => {
+      try { return raw ? JSON.parse(raw)?.session_token || null : null; } catch (e) { return null; }
+    };
+    const oldToken = readToken(event.oldValue);
+    const nextToken = readToken(event.newValue);
+    if (oldToken === nextToken) return;
+    // Keep a newly written shared localStorage session for the next boot, but
+    // remove this tab's sessionStorage fallback and all previously loaded data.
+    _clearRevokedWebAppState(false);
     window.location.reload();
   });
 }
