@@ -7,6 +7,8 @@ BEGIN
 END;
 $roles$;
 
+CREATE TABLE public.route_effects (id bigint PRIMARY KEY);
+
 CREATE TABLE public.audit_log (
   id bigserial PRIMARY KEY, ts timestamptz NOT NULL DEFAULT now(),
   source text, actor text, action text, school_id text, payload jsonb,
@@ -49,6 +51,7 @@ CREATE FUNCTION public.rpc_add_route(text,text,text,text,text,text)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
 DECLARE v_sess record; v_row record;
 BEGIN SELECT 'T1'::text AS teacher_id,'S1'::text AS school_id INTO v_sess; SELECT 21::bigint AS id INTO v_row;
+  INSERT INTO public.route_effects(id) VALUES (v_row.id);
   RETURN jsonb_build_object('ok', true, 'route', to_jsonb(v_row));
 END $$;
 CREATE FUNCTION public.rpc_update_route(text,bigint,text,text,text,text,text)
@@ -117,3 +120,31 @@ BEGIN
   END IF;
 END;
 $assert$;
+
+-- Audit failure must abort the RPC statement and roll back its business write.
+CREATE FUNCTION public.fail_route_audit() RETURNS trigger LANGUAGE plpgsql AS $
+BEGIN
+  IF NEW.action = 'transport.route.create' THEN
+    RAISE EXCEPTION 'simulated audit storage failure';
+  END IF;
+  RETURN NEW;
+END $;
+CREATE TRIGGER fail_route_audit_before_insert
+BEFORE INSERT ON public.audit_log
+FOR EACH ROW EXECUTE FUNCTION public.fail_route_audit();
+
+DO $rollback$
+DECLARE v_failed boolean := false; v_effects integer; v_audits integer;
+BEGIN
+  BEGIN
+    PERFORM public.rpc_add_route('s','route','driver','phone','vehicle','notes');
+  EXCEPTION WHEN OTHERS THEN
+    v_failed := true;
+  END;
+  SELECT count(*) INTO v_effects FROM public.route_effects;
+  SELECT count(*) INTO v_audits FROM public.audit_log;
+  IF NOT v_failed THEN RAISE EXCEPTION 'RPC should fail when audit insert fails'; END IF;
+  IF v_effects <> 1 THEN RAISE EXCEPTION 'Business write was not rolled back; route_effects=%',v_effects; END IF;
+  IF v_audits <> 10 THEN RAISE EXCEPTION 'Unexpected audit rows after failed RPC: %',v_audits; END IF;
+END;
+$rollback$;
