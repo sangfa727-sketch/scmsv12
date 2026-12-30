@@ -35,7 +35,7 @@ test('SCMS core module page shells are present in the app document', async ({ pa
 test('web session logout in one tab clears another tab and reloads it', async ({ page }) => {
   const context = page.context();
   const otherTab = await context.newPage();
-  const verifyUrl = /\\/rest\\/v1\\/rpc\\/rpc_web_session_verify/;
+  const verifyUrl = '**/rest/v1/rpc/rpc_web_session_verify';
   await context.route(verifyUrl, async (route) => {
     await route.fulfill({
       status: 200,
