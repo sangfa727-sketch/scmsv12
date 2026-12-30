@@ -72,6 +72,7 @@ INSERT INTO public.app_web_sessions (session_token, teacher_id, school_id, role,
 INSERT INTO public.students (student_id, school_id, status, class) VALUES
   ('active-a', 'school-a', 'Active', 'Grade 1'),
   ('inactive-a', 'school-a', 'Inactive', 'Grade 1'),
+  ('active-no-permission', 'school-a', 'Active', 'Grade 1'),
   ('active-b', 'school-b', 'Active', 'Grade 2');
 
 INSERT INTO public.transport_routes (id, school_id) VALUES
@@ -141,7 +142,7 @@ BEGIN
   END IF;
 
   result := public.rpc_assign_student_transport(
-    'no-permission-a', 'active-a', 101, NULL, NULL, NULL, NULL
+    'no-permission-a', 'active-no-permission', 101, NULL, NULL, NULL, NULL
   );
   IF result->>'error' IS DISTINCT FROM 'permission_denied' THEN
     RAISE EXCEPTION 'Missing Student edit permission was accepted: %', result;
