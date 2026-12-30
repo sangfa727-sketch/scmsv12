@@ -873,6 +873,17 @@ window.verifyWebSession = async function () {
 // teacher session; this check removes stale school data from already-open tabs.
 let _sessionRevalidationPromise = null;
 let _lastSessionRevalidationAt = 0;
+function _clearRevokedWebAppState() {
+  clearWebSession();
+  if (window.SCMSDataLoader?.clear) window.SCMSDataLoader.clear();
+  [
+    'students', 'attendance', 'dailyReports', 'homework', 'parentComms',
+    'incidents', 'timetable', 'monthlySummary', 'subjects', 'terms',
+    'admissions', 'library', 'transport', 'health', 'leaveRequests',
+  ].forEach((key) => { if (window.APP) window.APP[key] = []; });
+  if (window.APPStore) window.APPStore.reset();
+}
+
 async function _revalidateWebSessionOnResume() {
   const activeSession = getWebSession();
   if (!activeSession?.session_token || activeSession.type !== 'web') return;
@@ -882,19 +893,9 @@ async function _revalidateWebSessionOnResume() {
   _lastSessionRevalidationAt = now;
   _sessionRevalidationPromise = (async () => {
     const verified = await window.verifyWebSession();
-    if (verified?.session_token) {
-      return true;
-    }
-    // Fail closed: clear legacy arrays and cached slices before reloading into
-    // the normal landing/login flow. The server remains the authorization gate.
-    clearWebSession();
-    if (window.SCMSDataLoader?.clear) window.SCMSDataLoader.clear();
-    [
-      'students', 'attendance', 'dailyReports', 'homework', 'parentComms',
-      'incidents', 'timetable', 'monthlySummary', 'subjects', 'terms',
-      'admissions', 'library', 'transport', 'health', 'leaveRequests',
-    ].forEach((key) => { if (window.APP) window.APP[key] = []; });
-    if (window.APPStore) window.APPStore.reset();
+    if (verified?.session_token) return true;
+    // Fail closed: remove tenant data before returning through the login gate.
+    _clearRevokedWebAppState();
     window.location.reload();
     return false;
   })().finally(() => { _sessionRevalidationPromise = null; });
@@ -906,6 +907,18 @@ if (!window.__scmsSessionResumeListenersInstalled) {
   window.addEventListener('focus', () => { void _revalidateWebSessionOnResume(); });
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') void _revalidateWebSessionOnResume();
+  });
+  // A logout or account switch in another same-origin tab must not leave this
+  // tab displaying the previous tenant's cached records.
+  window.addEventListener('storage', (event) => {
+    if (event.key !== _WEB_SESSION_KEY) return;
+    const current = getWebSession();
+    if (!current?.session_token || current.type !== 'web') return;
+    let nextToken = null;
+    try { nextToken = event.newValue ? JSON.parse(event.newValue)?.session_token || null : null; } catch (e) {}
+    if (nextToken === current.session_token) return;
+    _clearRevokedWebAppState();
+    window.location.reload();
   });
 }
 
