@@ -163,7 +163,13 @@ BEGIN
      OR NOT has_function_privilege('authenticated','public.rpc_activate_student(text,text)','EXECUTE') THEN
     RAISE EXCEPTION 'browser RPC execute grants must be preserved';
   END IF;
-  IF has_function_privilege('public','public.rpc_activate_student(text,text)','EXECUTE') THEN
+  IF EXISTS (
+    SELECT 1
+      FROM pg_proc p, LATERAL aclexplode(p.proacl) acl
+     WHERE p.oid = 'public.rpc_activate_student(text,text)'::regprocedure
+       AND acl.grantee = 0
+       AND acl.privilege_type = 'EXECUTE'
+  ) THEN
     RAISE EXCEPTION 'PUBLIC must not inherit activation RPC execute';
   END IF;
 END
