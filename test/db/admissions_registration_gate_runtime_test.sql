@@ -154,6 +154,9 @@ BEGIN
     RAISE EXCEPTION 'linking must persist invoice_type=registration';
   END IF;
 
+  -- The typed invoice discriminator remains authoritative if staff later edit free-text notes.
+  UPDATE invoices SET notes='Registration payment for 2026 intake' WHERE id=20;
+
   -- Unpaid linked invoice must not activate.
   SELECT public.rpc_activate_student('admin-token',v_student) INTO v;
   IF v->>'error'<>'registration_fee_not_paid' THEN
