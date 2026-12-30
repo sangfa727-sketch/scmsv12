@@ -35,7 +35,7 @@ test('SCMS core module page shells are present in the app document', async ({ pa
 test('web session logout in one tab clears another tab and reloads it', async ({ page }) => {
   const context = page.context();
   const otherTab = await context.newPage();
-  const verifyUrl = /\/rest\/v1\/rpc\/rpc_web_session_verify/;
+  const verifyUrl = /\\/rest\\/v1\\/rpc\\/rpc_web_session_verify/;
   await context.route(verifyUrl, async (route) => {
     await route.fulfill({
       status: 200,
@@ -51,12 +51,6 @@ test('web session logout in one tab clears another tab and reloads it', async ({
   });
 
   await page.goto('/', { waitUntil: 'domcontentloaded' });
-  await otherTab.goto('/', { waitUntil: 'domcontentloaded' });
-  let otherTabReloads = 0;
-  otherTab.on('framenavigated', (frame) => {
-    if (frame === otherTab.mainFrame()) otherTabReloads += 1;
-  });
-
   await page.evaluate(() => {
     localStorage.setItem('scms_web_session', JSON.stringify({
       type: 'web',
@@ -66,15 +60,26 @@ test('web session logout in one tab clears another tab and reloads it', async ({
       role: 'teacher',
     }));
   });
-  await expect.poll(() => otherTabReloads, { timeout: 10000 }).toBeGreaterThan(0);
+
+  // Open the second tab after the shared session exists. This isolates the
+  // logout propagation case from the separate account-switch/reload case.
+  await otherTab.goto('/', { waitUntil: 'domcontentloaded' });
   await expect.poll(async () => otherTab.evaluate(() => {
     try { return JSON.parse(localStorage.getItem('scms_web_session') || 'null')?.session_token || null; }
     catch { return null; }
   }), { timeout: 10000 }).toBe('ci-cross-tab-session');
 
-  const beforeLogoutReloads = otherTabReloads;
+  let otherTabReloads = 0;
+  otherTab.on('framenavigated', (frame) => {
+    if (frame === otherTab.mainFrame()) otherTabReloads += 1;
+  });
+
   await page.evaluate(() => localStorage.removeItem('scms_web_session'));
-  await expect.poll(() => otherTabReloads, { timeout: 10000 }).toBeGreaterThan(beforeLogoutReloads);
+  await expect.poll(() => otherTabReloads, { timeout: 10000 }).toBeGreaterThan(0);
+  await expect.poll(async () => otherTab.evaluate(() => {
+    try { return JSON.parse(localStorage.getItem('scms_web_session') || 'null')?.session_token || null; }
+    catch { return null; }
+  }), { timeout: 10000 }).toBeNull();
   await expect.poll(async () => otherTab.evaluate(() => {
     try { return JSON.parse(sessionStorage.getItem('scms_web_session') || 'null')?.session_token || null; }
     catch { return null; }
