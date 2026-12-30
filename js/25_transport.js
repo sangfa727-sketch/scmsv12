@@ -15,6 +15,19 @@ let _transportRoutesAll  = [];
 let _transportLoadedOnce = false;
 let _transportRouteCache = null; // the currently-open route, for edit/assign views
 
+function _transportHasPermission(permissionKey) {
+  const app = window.APP || {};
+  const role = String(app.teacher_role || app.role || '').trim().toLowerCase().replace(/[ -]+/g, '_');
+  if (role === 'admin' || role === 'super_admin') return true;
+  return Array.isArray(app.permissions) && app.permissions.includes(permissionKey);
+}
+
+function _requireTransportPermission(permissionKey) {
+  if (_transportHasPermission(permissionKey)) return true;
+  showToast(t('common.permissionDenied') || 'Permission denied');
+  return false;
+}
+
 async function renderTransport() {
   const listEl = document.getElementById('transportList');
   if (_transportLoadedOnce) {
@@ -61,6 +74,7 @@ function _renderTransportList() {
 /* ─── New route ──────────────────────────────────────────────────────── */
 
 window.openNewRouteModal = function() {
+  if (!_requireTransportPermission('transport.manage')) return;
   openModal(`
     <div class="modal-sheet transport-form-sheet" onclick="event.stopPropagation()" style="max-height:85vh;overflow-y:auto">
       <div class="modal-handle"></div>
@@ -81,6 +95,7 @@ window.openNewRouteModal = function() {
 };
 
 window._saveNewRoute = async function() {
+  if (!_requireTransportPermission('transport.manage')) return;
   const name = document.getElementById('nrName').value.trim();
   if (!name) { showToast(t('tr.enterName')); return; }
 
@@ -133,6 +148,8 @@ function _renderRouteDetailView(id, students) {
   const r = _transportRouteCache;
   if (!r) { el.innerHTML = `<div class="empty-state">${t('common.itemNotFound')}</div>`; return; }
 
+  const canManage = _transportHasPermission('transport.manage');
+  const canAssign = _transportHasPermission('students.edit');
   el.innerHTML = `
     <h3 class="modal-title">${esc(r.route_name)}</h3>
     <div class="billing-detail-items">
@@ -146,19 +163,20 @@ function _renderRouteDetailView(id, students) {
     ${students.length ? students.map(s => `
       <div class="row-with-delete">
         <span>${esc(s.name_en)} <span class="muted-note">${esc(s.class || '')}${s.pickup_stop ? ' · ' + esc(s.pickup_stop) : ''}${s.pickup_time ? ' · ' + esc(s.pickup_time.slice(0,5)) : ''}</span></span>
-        <button class="icon-btn-mini danger" onclick="_removeFromRoute('${esc(s.student_id)}', ${id})" title="${esc(t('picker.remove'))}">🗑</button>
+        ${canAssign ? `<button class="icon-btn-mini danger" onclick="_removeFromRoute('${esc(s.student_id)}', ${id})" title="${esc(t('picker.remove'))}">🗑</button>` : ''}
       </div>
     `).join('') : `<p class="muted-note">${t('tr.noStudents')}</p>`}
 
     <div class="modal-footer">
-<button class="btn-primary mt16" onclick="_showAssignStudentView(${id})">${t('tr.assign')}</button>
-<button class="btn-secondary" onclick="_showEditRouteView(${id})">${t('tr.editRoute')}</button>
+${canAssign ? `<button class="btn-primary mt16" onclick="_showAssignStudentView(${id})">${t('tr.assign')}</button>` : ''}
+${canManage ? `<button class="btn-secondary" onclick="_showEditRouteView(${id})">${t('tr.editRoute')}</button>` : ''}
 </div>
-    <button class="btn-secondary" onclick="_confirmDeleteRoute(${id})">${t('tr.deleteRoute')}</button>
+    ${canManage ? `<button class="btn-secondary" onclick="_confirmDeleteRoute(${id})">${t('tr.deleteRoute')}</button>` : ''}
   `;
 }
 
 window._showEditRouteView = function(id) {
+  if (!_requireTransportPermission('transport.manage')) return;
   const el = document.getElementById('routeDetailBody');
   if (!el) return;
   const r = _transportRouteCache;
@@ -184,6 +202,7 @@ window._showEditRouteView = function(id) {
 };
 
 window._saveEditRoute = async function(id) {
+  if (!_requireTransportPermission('transport.manage')) return;
   const name = document.getElementById('erName').value.trim();
   if (!name) { showToast(t('tr.routeRequired')); return; }
 
@@ -207,6 +226,7 @@ window._saveEditRoute = async function(id) {
 };
 
 window._showAssignStudentView = function(id) {
+  if (!_requireTransportPermission('students.edit')) return;
   const el = document.getElementById('routeDetailBody');
   if (!el) return;
   el.innerHTML = `
@@ -236,6 +256,7 @@ window._onAssignStudentPicked = function(student) {
 };
 
 window._saveAssignStudent = async function(routeId) {
+  if (!_requireTransportPermission('students.edit')) return;
   const studentId = document.getElementById('asStudentId').value;
   if (!studentId) { showToast(t('lib.pickStudent')); return; }
 
@@ -258,6 +279,7 @@ window._saveAssignStudent = async function(routeId) {
 };
 
 window._removeFromRoute = async function(studentId, routeId) {
+  if (!_requireTransportPermission('students.edit')) return;
   try {
     await API.removeStudentTransport(studentId);
     showToast(t('bill.removedToast'));
@@ -269,6 +291,7 @@ window._removeFromRoute = async function(studentId, routeId) {
 };
 
 window._confirmDeleteRoute = function(id) {
+  if (!_requireTransportPermission('transport.manage')) return;
   showConfirm(
     t('tr.delTitle'),
     t('tr.delBody'),
