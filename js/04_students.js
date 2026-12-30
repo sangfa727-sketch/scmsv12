@@ -175,7 +175,7 @@ function _renderStatusChips() {
   const items = _canBrowseArchivedStudents()
     ? [['Active','Active'], ['Inactive','Inactive'], ['All','All']]
     : [['Active','Active']];
-  el.innerHTML = items.map(([value,label]) => '<button type="button" class="chip' + (value === _stuStatus ? ' active' : '') + '" aria-pressed="' + (value === _stuStatus ? 'true' : 'false') + '" data-status="' + esc(value) + '" onclick="filterStuStatus(\\'' + esc(value) + '\\')">' + esc(label) + '</button>').join('');
+  el.innerHTML = items.map(([value,label]) => '<button type="button" class="chip' + (value === _stuStatus ? ' active' : '') + '" aria-pressed="' + (value === _stuStatus ? 'true' : 'false') + '" data-status="' + esc(value) + '" onclick="filterStuStatus(\'' + esc(value) + '\\')">' + esc(label) + '</button>').join('');
 }
 window.filterStuStatus = async function(status) {
   const nextStatus = status || 'Active';
@@ -388,7 +388,7 @@ window.openStudentDetail = function(studentId) {
         ${s.status === "Active" ? `<button class="btn-secondary" data-id="${esc(s.student_id)}" onclick="showHealthRecord(this.dataset.id)">🏥 ${t("students.btn.health")}</button>` : ""}
         ${s.status === "Active" ? `<button class="btn-secondary" data-id="${esc(s.student_id)}" onclick="showStudentLibrary(this.dataset.id)">📚 ${t("stuLib.title")}</button>` : ""}
         ${s.status === "Active" ? `<button class="btn-secondary" data-id="${esc(s.student_id)}" onclick="showStudentTransport(this.dataset.id)">🚌 ${t("stuTr.title")}</button>` : ""}
-        ${s.status === "Inactive" && window.APP.is_admin ? `<button class="btn-primary" data-id="${esc(s.student_id)}" onclick="reactivateStudent(this.dataset.id)">↻ ${t('students.reactivate')}</button>` : ""}
+        ${s.status === "Inactive" && _canBrowseArchivedStudents() ? `<button class="btn-primary" data-id="${esc(s.student_id)}" onclick="reactivateStudent(this.dataset.id)">↻ ${t('students.reactivate')}</button>` : ""}
       </div>
       <div class="modal-footer student-detail-footer">
         <button class="btn-secondary" type="button" onclick="closeModal()">${t('common.close')}</button>
