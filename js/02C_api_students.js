@@ -31,12 +31,21 @@ async function _nativeStudentRpc(name, payload) {
 
 Object.assign(API, {
 
-  async getStudents() {
+  async getStudents(status = 'Active') {
     let rows;
     if (window.APP.platform === 'web') {
-      const res = await _webRpc('rpc_get_students', { p_session_token: _webSessionToken() });
+      const sessionToken = _webSessionToken();
+      const res = status === 'Active'
+        ? await _webRpc('rpc_get_students', { p_session_token: sessionToken })
+        : await _webRpc('rpc_get_students_admin', {
+            p_session_token: sessionToken,
+            p_status: status,
+          });
       rows = res.rows;
     } else {
+      if (status !== 'Active') {
+        throw new Error('Archived student roster is available in the Web Admin portal only');
+      }
       rows = await twaPost('get_students', {
         school_id: window.APP.school_id,
         status: 'Active',
