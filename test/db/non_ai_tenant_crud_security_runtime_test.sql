@@ -118,6 +118,28 @@ VALUES
   ('teacher-coordinator', 'Coordinator', 'school-a', 'school_coordinator', 'active', 'tg-coordinator'),
   ('teacher-assistant', 'Administrative Assistant', 'school-a', 'administrative_assistant', 'active', 'tg-assistant');
 
+-- Minimal permission-engine stand-in for the new admin-only roster RPC.
+CREATE OR REPLACE FUNCTION private.web_has_permission(
+  p_session_token text, p_permission_key text,
+  p_scope_value text DEFAULT NULL, p_subject_id text DEFAULT NULL
+) RETURNS boolean
+LANGUAGE sql
+SECURITY DEFINER
+SET search_path TO 'pg_catalog', 'pg_temp'
+AS $function$
+  SELECT coalesce(p_permission_key = 'students.view', false)
+     AND EXISTS (
+       SELECT 1 FROM public.app_web_sessions s
+       JOIN public.teachers t
+         ON t.teacher_id = s.teacher_id
+        AND t.school_id = s.school_id
+        AND t.role = s.role
+        AND t.status = 'active'
+       WHERE s.session_token = p_session_token
+         AND s.expires_at > now()
+     );
+$function$;
+
 INSERT INTO public.app_web_sessions
   (session_token, teacher_id, school_id, role, expires_at)
 VALUES
@@ -145,6 +167,11 @@ VALUES
    'Active', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL);
 INSERT INTO public.students (student_id, school_id, name_en, class, grade, status)
 VALUES ('student-a2', 'school-a', 'Student A2', 'G2', '2', 'Active');
+INSERT INTO public.students (student_id, school_id, name_en, class, grade, status)
+VALUES
+  ('student-inactive', 'school-a', 'Archived Student', 'G1', '1', 'Inactive'),
+  ('student-pending', 'school-a', 'Pending Admission', 'G1', '1', 'Pending'),
+  ('student-active-a', 'school-a', 'Active Student A', 'G2', '2', 'Active');
 
 CREATE OR REPLACE FUNCTION private.web_has_student_permission(
   p_session_token text, p_permission_key text, p_student_id text
@@ -269,6 +296,7 @@ $function$;
 \ir ../../supabase/migrations/20261014136000_secure_student_photo_upload.sql
 \ir ../../supabase/migrations/20261014137000_harden_student_delete_authorization.sql
 \ir ../../supabase/migrations/20261014138000_secure_native_student_mutations.sql
+\ir ../../supabase/migrations/20261231203000_admin_inactive_student_roster.sql
 
 DO $assert_identity$
 DECLARE
@@ -743,5 +771,52 @@ BEGIN
   END IF;
 END
 $assert_student_delete$;
+
+
+DO $assert_admin_inactive_student_roster$
+DECLARE
+  result jsonb;
+  rows jsonb;
+BEGIN
+  result := public.rpc_get_students_admin('valid-session-a', 'Inactive');
+  IF COALESCE((result->>'ok')::boolean, false) IS DISTINCT FROM true THEN
+    RAISE EXCEPTION 'school admin could not load inactive roster: %', result;
+  END IF;
+  rows := result->'rows';
+  IF NOT (rows @> '[{"student_id":"student-inactive","status":"Inactive"}]'::jsonb) THEN
+    RAISE EXCEPTION 'inactive student missing from admin Inactive filter: %', rows;
+  END IF;
+  IF rows @> '[{"student_id":"student-pending"}]'::jsonb THEN
+    RAISE EXCEPTION 'Inactive filter exposed Pending admission student';
+  END IF;
+  IF rows @> '[{"student_id":"student-b"}]'::jsonb THEN
+    RAISE EXCEPTION 'School A admin roster exposed School B student';
+  END IF;
+
+  result := public.rpc_get_students_admin('valid-session-a', 'All');
+  IF COALESCE((result->>'ok')::boolean, false) IS DISTINCT FROM true
+     OR NOT (result->'rows' @> '[{"student_id":"student-inactive","status":"Inactive"}]'::jsonb)
+     OR NOT (result->'rows' @> '[{"student_id":"student-active-a","status":"Active"}]'::jsonb)
+     OR result->'rows' @> '[{"student_id":"student-pending"}]'::jsonb
+     OR result->'rows' @> '[{"student_id":"student-b"}]'::jsonb THEN
+    RAISE EXCEPTION 'admin All roster violated active/inactive or tenant boundaries: %', result;
+  END IF;
+
+  result := public.rpc_get_students_admin('valid-session-b', 'Inactive');
+  IF result->>'error' IS DISTINCT FROM 'forbidden' THEN
+    RAISE EXCEPTION 'non-admin teacher accessed archived roster: %', result;
+  END IF;
+
+  result := public.rpc_get_students_admin('stale-school-session', 'Inactive');
+  IF result->>'error' IS DISTINCT FROM 'invalid_session' THEN
+    RAISE EXCEPTION 'stale tenant session accessed archived roster: %', result;
+  END IF;
+
+  result := public.rpc_get_students_admin('valid-session-a', 'Pending');
+  IF result->>'error' IS DISTINCT FROM 'invalid_status' THEN
+    RAISE EXCEPTION 'unsupported roster status was accepted: %', result;
+  END IF;
+END
+$assert_admin_inactive_student_roster$;
 
 SELECT 'PASS: Telegram login/connect fails closed for stale identities; student CRUD responses omit internal fields' AS result;
