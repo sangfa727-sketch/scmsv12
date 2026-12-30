@@ -278,9 +278,13 @@ function _taEffectiveAllowed(teacher, permission, roleDefault, overrides, classA
     }));
   }
   if (scope === 'class_subject') {
-    return !!(cls && subject && (subjectAssignments || []).some(function(a) {
+    const hasClass = !!(cls && (classAssignments || []).some(function(a) {
+      return a.is_active && a.class_name === cls;
+    }));
+    const hasSubject = !!(cls && subject && (subjectAssignments || []).some(function(a) {
       return a.is_active && a.class_name === cls && String(a.subject_id) === String(subject);
     }));
+    return hasClass && hasSubject;
   }
   return false;
 }
