@@ -257,28 +257,28 @@ DO $$ BEGIN RAISE NOTICE 'PASS: teacher access mutations revoke target sessions 
 -- INSERT paths (class_add, subject_add, permission_set) revoke the target teacher too.
 INSERT INTO public.app_web_sessions VALUES ('tok-t1-revoke-class-insert','T1','S1','teacher',now()+interval '1 hour');
 INSERT INTO public.teacher_class_assignments VALUES ('S1','T1','Grade 3',true);
-DO $ BEGIN
+DO $check$ BEGIN
   IF EXISTS (SELECT 1 FROM public.app_web_sessions WHERE session_token='tok-t1-revoke-class-insert') THEN
     RAISE EXCEPTION 'class assignment insert must revoke target teacher sessions';
   END IF;
-END; $;
+END; $check$;
 
 INSERT INTO public.app_web_sessions VALUES ('tok-t1-revoke-subject-insert','T1','S1','teacher',now()+interval '1 hour');
 INSERT INTO public.teacher_subject_assignments VALUES ('S1','T1',12,'Grade 3',true);
-DO $ BEGIN
+DO $check$ BEGIN
   IF EXISTS (SELECT 1 FROM public.app_web_sessions WHERE session_token='tok-t1-revoke-subject-insert') THEN
     RAISE EXCEPTION 'subject assignment insert must revoke target teacher sessions';
   END IF;
-END; $;
+END; $check$;
 
 INSERT INTO public.app_web_sessions VALUES ('tok-t1-revoke-permission-insert-event','T1','S1','teacher',now()+interval '1 hour');
 INSERT INTO public.teacher_permissions(school_id,teacher_id,permission_key,scope_type,allowed)
 VALUES ('S1','T1','report_card.view','class','true');
-DO $ BEGIN
+DO $check$ BEGIN
   IF EXISTS (SELECT 1 FROM public.app_web_sessions WHERE session_token='tok-t1-revoke-permission-insert-event') THEN
     RAISE EXCEPTION 'permission override insert must revoke target teacher sessions';
   END IF;
-END; $;
+END; $check$;
 
 -- Revocation and the permission change are one transaction: rollback must restore
 -- the session as well as the assignment state.
