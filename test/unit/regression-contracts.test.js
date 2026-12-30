@@ -794,7 +794,9 @@ test('web-session resume and cross-tab account changes clear stale tenant state'
   assert.ok(landing.includes("document.addEventListener('visibilitychange'"), 'resume must revalidate on visibility');
   assert.ok(landing.includes("window.addEventListener('storage'"), 'other-tab session changes must be observed');
   assert.ok(landing.includes("if (event.key !== _WEB_SESSION_KEY) return;"), 'unrelated storage keys must be ignored');
-  assert.ok(landing.includes('if (nextToken === current.session_token) return;'), 'same-session storage updates must not log out this tab');
+  assert.ok(landing.includes('if (oldToken === nextToken) return;'), 'same-session storage updates must be ignored');
+  assert.ok(landing.includes('_clearRevokedWebAppState(false);'), 'cross-tab reset must preserve a newly written shared session');
+  assert.ok(landing.includes('sessionStorage.removeItem(_WEB_SESSION_KEY)'), 'cross-tab reset must remove this tab\'s stale session fallback');
   assert.ok(landing.includes('_clearRevokedWebAppState();'), 'revocation must clear shared app state');
   assert.ok(landing.includes('window.SCMSDataLoader.clear()'), 'revocation must clear the data loader cache');
   assert.ok(landing.includes('window.APPStore.reset()'), 'revocation must reset the app store');
