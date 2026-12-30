@@ -18,13 +18,13 @@ CREATE TABLE public.audit_log (
 CREATE FUNCTION public.rpc_upsert_health_profile(text,text,text,text,text,text,text,text,text,text,text)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
 DECLARE v_sess record; p_session_token alias for $1; p_student_id alias for $2;
-BEGIN v_sess.teacher_id:='T1'; v_sess.school_id:='S1';
+BEGIN SELECT 'T1'::text AS teacher_id,'S1'::text AS school_id INTO v_sess;
   return jsonb_build_object('ok', true, 'profile', jsonb_build_object('student_id',p_student_id));
 END $$;
 CREATE FUNCTION public.rpc_add_vaccination(text,text,text,date,text)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
 DECLARE v_sess record; v_row record; p_student_id alias for $2;
-BEGIN v_sess.teacher_id:='T1'; v_sess.school_id:='S1'; v_row.id:=11; v_row.student_id:=p_student_id;
+BEGIN SELECT 'T1'::text AS teacher_id,'S1'::text AS school_id INTO v_sess; SELECT 11::bigint AS id,p_student_id::text AS student_id INTO v_row;
   return jsonb_build_object('ok', true, 'vaccination', jsonb_build_object('id',v_row.id));
 END $$;
 CREATE FUNCTION public.rpc_delete_vaccination(text,bigint)
@@ -36,7 +36,7 @@ END $$;
 CREATE FUNCTION public.rpc_add_health_visit(text,text,date,text,text,text)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
 DECLARE v_sess record; v_row record; p_student_id alias for $2;
-BEGIN v_sess.teacher_id:='T1'; v_sess.school_id:='S1'; v_row.id:=12; v_row.student_id:=p_student_id;
+BEGIN SELECT 'T1'::text AS teacher_id,'S1'::text AS school_id INTO v_sess; SELECT 12::bigint AS id,p_student_id::text AS student_id INTO v_row;
   return jsonb_build_object('ok', true, 'visit', jsonb_build_object('id',v_row.id));
 END $$;
 CREATE FUNCTION public.rpc_delete_health_visit(text,bigint)
@@ -48,13 +48,13 @@ END $$;
 CREATE FUNCTION public.rpc_add_route(text,text,text,text,text,text)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
 DECLARE v_sess record; v_row record;
-BEGIN v_sess.teacher_id:='T1'; v_sess.school_id:='S1'; v_row.id:=21;
+BEGIN SELECT 'T1'::text AS teacher_id,'S1'::text AS school_id INTO v_sess; SELECT 21::bigint AS id INTO v_row;
   RETURN jsonb_build_object('ok', true, 'route', to_jsonb(v_row));
 END $$;
 CREATE FUNCTION public.rpc_update_route(text,bigint,text,text,text,text,text)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
 DECLARE v_sess record; v_row record;
-BEGIN v_sess.teacher_id:='T1'; v_sess.school_id:='S1'; v_row.id:=$2;
+BEGIN SELECT 'T1'::text AS teacher_id,'S1'::text AS school_id INTO v_sess; SELECT $2::bigint AS id INTO v_row;
   RETURN jsonb_build_object('ok', true, 'route', to_jsonb(v_row));
 END $$;
 CREATE FUNCTION public.rpc_delete_route(text,bigint)
@@ -66,13 +66,13 @@ END $$;
 CREATE FUNCTION public.rpc_assign_student_transport(text,text,bigint,text,time without time zone,time without time zone,text)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
 DECLARE v_sess record; v_row record; p_student_id alias for $2; p_route_id alias for $3;
-BEGIN v_sess.teacher_id:='T1'; v_sess.school_id:='S1'; v_row.id:=31;
+BEGIN SELECT 'T1'::text AS teacher_id,'S1'::text AS school_id INTO v_sess; SELECT 31::bigint AS id INTO v_row;
   RETURN jsonb_build_object('ok',true,'assignment',to_jsonb(v_row));
 END $$;
 CREATE FUNCTION public.rpc_remove_student_transport(text,text)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
 DECLARE v_sess record; v_n int; p_student_id alias for $2;
-BEGIN v_sess.teacher_id:='T1'; v_sess.school_id:='S1'; v_n:=1;
+BEGIN SELECT 'T1'::text AS teacher_id,'S1'::text AS school_id INTO v_sess; v_n:=1;
   RETURN jsonb_build_object('ok', true);
 END $$;
 
