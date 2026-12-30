@@ -30,7 +30,7 @@ END $$;
 CREATE FUNCTION public.rpc_delete_vaccination(text,bigint)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
 DECLARE v_sess record; v_row record;
-BEGIN v_sess.teacher_id:='T1'; v_sess.school_id:='S1'; v_row.id:=$2; v_row.student_id:='ST1';
+BEGIN SELECT 'T1'::text AS teacher_id,'S1'::text AS school_id INTO v_sess; SELECT $2::bigint AS id,'ST1'::text AS student_id INTO v_row;
   return jsonb_build_object('ok', true);
 END $$;
 CREATE FUNCTION public.rpc_add_health_visit(text,text,date,text,text,text)
@@ -42,7 +42,7 @@ END $$;
 CREATE FUNCTION public.rpc_delete_health_visit(text,bigint)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
 DECLARE v_sess record; v_row record;
-BEGIN v_sess.teacher_id:='T1'; v_sess.school_id:='S1'; v_row.id:=$2; v_row.student_id:='ST1';
+BEGIN SELECT 'T1'::text AS teacher_id,'S1'::text AS school_id INTO v_sess; SELECT $2::bigint AS id INTO v_row; v_row.student_id:='ST1';
   return jsonb_build_object('ok', true);
 END $$;
 CREATE FUNCTION public.rpc_add_route(text,text,text,text,text,text)
@@ -60,7 +60,7 @@ END $$;
 CREATE FUNCTION public.rpc_delete_route(text,bigint)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
 DECLARE v_sess record; v_n int; p_id alias for $2;
-BEGIN v_sess.teacher_id:='T1'; v_sess.school_id:='S1'; v_n:=1;
+BEGIN SELECT 'T1'::text AS teacher_id,'S1'::text AS school_id INTO v_sess; v_n:=1;
   RETURN jsonb_build_object('ok', true);
 END $$;
 CREATE FUNCTION public.rpc_assign_student_transport(text,text,bigint,text,time without time zone,time without time zone,text)
