@@ -53,6 +53,31 @@ REVOKE ALL ON FUNCTION public.rpc_delete_payment(text,bigint) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.rpc_record_payment(text,bigint,numeric,date,text,text) TO anon,authenticated,service_role;
 GRANT EXECUTE ON FUNCTION public.rpc_delete_payment(text,bigint) TO anon,authenticated,service_role;
 
+CREATE FUNCTION public.rpc_parent_get_dashboard(p_session_token text)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO 'public', 'pg_temp'
+AS $function$
+DECLARE v_rows jsonb;
+BEGIN
+  SELECT COALESCE(jsonb_agg(
+    jsonb_build_object('payments', COALESCE((
+      SELECT jsonb_agg(x.amount)
+      FROM (
+        SELECT p.id, p.payment_date, p.method, p.amount
+          FROM public.payments p
+         WHERE p.invoice_id = i.id
+         ORDER BY p.payment_date DESC, p.id DESC
+      ) x
+    ), '[]'::jsonb))
+  ), '[]'::jsonb)
+  INTO v_rows
+  FROM public.invoices i;
+  RETURN jsonb_build_object('ok', true, 'invoices', v_rows);
+END
+$function$;
+
 \i supabase/migrations/20270101000000_billing_payment_void_ledger.sql
 
 DO $assert$
@@ -60,6 +85,12 @@ DECLARE
   v jsonb;
   v_count integer;
 BEGIN
+  IF position('p.status = ''posted''' IN pg_get_functiondef(
+    'public.rpc_parent_get_dashboard(text)'::regprocedure
+  )) = 0 THEN
+    RAISE EXCEPTION 'Parent Portal must exclude voided payments from payment totals';
+  END IF;
+
   PERFORM public._recalc_invoice(1);
   -- Legacy payments are backfilled as posted and a full payment remains paid.
   IF (SELECT status FROM public.payments WHERE id=1) <> 'posted' THEN
