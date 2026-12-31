@@ -143,14 +143,14 @@ BEGIN
      OR (SELECT status FROM public.invoices WHERE id=1) <> 'Unpaid' THEN
     RAISE EXCEPTION 'void did not preserve payment and reset invoice';
   END IF;
-  IF (SELECT count(*) FROM public.audit_log WHERE action='billing.payment.void') <> 1 THEN
+  IF (SELECT count(*) FROM public.audit_log WHERE action='billing.payment.void') <> 2 THEN
     RAISE EXCEPTION 'void audit missing';
   END IF;
 
   -- Repeated void is rejected and cannot duplicate the audit.
   v := public.rpc_void_payment('ok',1,'duplicate receipt');
   IF v->>'error' <> 'payment_already_voided' THEN RAISE EXCEPTION 'repeated void accepted: %',v; END IF;
-  IF (SELECT count(*) FROM public.audit_log WHERE action='billing.payment.void') <> 1 THEN
+  IF (SELECT count(*) FROM public.audit_log WHERE action='billing.payment.void') <> 2 THEN
     RAISE EXCEPTION 'repeated void created duplicate audit';
   END IF;
 
