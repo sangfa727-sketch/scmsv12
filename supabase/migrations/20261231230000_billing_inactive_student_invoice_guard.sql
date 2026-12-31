@@ -38,19 +38,20 @@ BEGIN
     RETURN jsonb_build_object('ok', false, 'error', 'student_not_found');
   END IF;
 
-  -- Inactive is archived: preserve old invoices, but block new financial
-  -- obligations until the student is reactivated. Pending is intentionally
-  -- allowed because Admissions must issue the registration-fee invoice.
-  IF lower(trim(coalesce(v_student.status, ''))) = 'inactive' THEN
-    RETURN jsonb_build_object('ok', false, 'error', 'student_not_active');
-  END IF;
-
   IF NOT private.web_has_permission(p_session_token, 'billing.write', NULL, NULL)
      AND NOT private.web_has_permission(
        p_session_token, 'billing.class.write',
        nullif(trim(v_student.class), '')::text, NULL
      ) THEN
     RETURN jsonb_build_object('ok', false, 'error', 'permission_denied');
+  END IF;
+
+  -- Inactive is archived: preserve old invoices, but block new financial
+  -- obligations until the student is reactivated. Check permission first so
+  -- callers without billing access cannot infer a student's archive state.
+  -- Pending is intentionally allowed for Admissions registration billing.
+  IF lower(trim(coalesce(v_student.status, ''))) = 'inactive' THEN
+    RETURN jsonb_build_object('ok', false, 'error', 'student_not_active');
   END IF;
 
   IF p_student_id IS NULL OR trim(p_student_id) = '' THEN
