@@ -58,7 +58,7 @@
     'tm.cardStep2':'2. กรอก Login Name ของคุณ',
     'tm.cardStep3':'3. กรอก PIN เพื่อเข้าสู่ระบบ',
     'tm.cardSecurity':'เก็บบัตรและ PIN ให้ปลอดภัย ห้ามแชร์ QR หรือ PIN','tm.printCard':'พิมพ์บัตร','tm.regenerateCard':'สร้างบัตรใหม่','tm.cardFailed':'ไม่สามารถสร้างบัตรครูได้','tm.resetPassword':'รีเซ็ตรหัสผ่าน',
-    'inv.title':'✉️ เชิญผ่าน Google','inv.subtitle':'ครูเข้าสู่ระบบด้วยบัญชี Google ของตนเองและเข้าร่วมด้วยรหัสนี้','inv.name':'ชื่อ (ไม่บังคับ)','inv.namePh':'เช่น Daw Hla Hla','inv.role':'บทบาท *','inv.roleTeacher':'ครู','inv.roleAdmin':'ผู้ดูแลระบบ','inv.generate':'สร้างรหัส','inv.generating':'กำลังสร้าง…','inv.codeLabel':'รหัสเชิญ','inv.hint':'ส่งรหัสนี้ให้ครู (ใช้ได้ 14 วัน) ครูสามารถใช้รหัสจาก Google Sign-In → “ฉันมีรหัสเชิญ”','inv.pastInvites':'คำเชิญก่อนหน้า','inv.usedBy':'✅ ใช้โดย {id}','inv.expired':'⌛ หมดอายุ','inv.pending':'⏳ รอดำเนินการ','inv.back':'ย้อนกลับ','inv.failed':'สร้างคำเชิญไม่สำเร็จ: {err}'
+    'inv.title':'✉️ เชิญผ่าน Google','inv.subtitle':'ครูเข้าสู่ระบบด้วยบัญชี Google ของตนเองและเข้าร่วมด้วยรหัสนี้','inv.name':'ชื่อ (ไม่บังคับ)','inv.namePh':'เช่น Daw Hla Hla','inv.role':'บทบาท *','inv.roleTeacher':'ครู','inv.roleAdmin':'ผู้ดูแลระบบ','inv.generate':'สร้างรหัส','inv.generating':'กำลังสร้าง…','inv.codeLabel':'รหัสเชิญ','inv.hint':'ส่งรหัสนี้ให้ครู (ใช้ได้ 14 วัน) ครูสามารถใช้รหัสจาก Google Sign-In → “ฉันมีรหัสเชิญ”','inv.pastInvites':'คำเชิญก่อนหน้า','inv.usedBy':'✅ ใช้โดย {id}','inv.expired':'⌛ หมดอายุ','inv.pending':'⏳ รอดำเนินการ','inv.back':'ย้อนกลับ','inv.failed':'สร้างคำเชิญไม่สำเร็จ: {err}',
     'bill.voidPayment':'ยกเลิกรายการชำระเงิน',
     'bill.voidPaymentHelp':'เก็บบันทึกการชำระเงินเดิมไว้ และคำนวณยอดคงเหลือของใบแจ้งหนี้ใหม่',
     'bill.voidReason':'เหตุผลในการยกเลิก',
