@@ -60,6 +60,13 @@ Object.assign(API, {
       });
     },
   
+  async voidPayment(id, reason) {
+      return _webRpc('rpc_void_payment', {
+        p_session_token: _webSessionToken(), p_payment_id: id, p_reason: reason,
+      });
+    },
+
+  // Legacy destructive endpoint intentionally not used by the Billing UI.
   async deletePayment(id) {
       return _webRpc('rpc_delete_payment', { p_session_token: _webSessionToken(), p_payment_id: id });
     },
