@@ -1,5 +1,7 @@
 \set ON_ERROR_STOP on
-begin;
+create role anon;
+create role authenticated;
+
 
 create table public.students (student_id text primary key);
 create table public.fee_items (
@@ -23,6 +25,7 @@ create table public.invoice_items (
 
 \i supabase/migrations/20261231235000_international_school_service_billing_foundation.sql
 
+begin;
 insert into public.students(student_id) values ('STU-1');
 insert into public.fee_items(school_id,name,category,default_amount,is_recurring)
 values ('SCH-1','Meals','Meals',120000,true),('SCH-1','Uniform','Uniform',50000,false);
