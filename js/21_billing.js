@@ -555,6 +555,10 @@ window._openAddFeeItem = function() {
       </div>
       <label class="field-label">${t('bill.defaultAmount')}</label>
       <input class="form-input" id="fiAmount" type="number" min="0" value="0">
+      <label class="field-label" for="fiRecurring">
+        <input id="fiRecurring" type="checkbox" checked>
+        ${t('bill.recurring')}
+      </label>
       <div class="modal-footer">
 <button class="btn-primary mt16" id="fiSaveBtn" onclick="_saveNewFeeItem()">${t('common.add')}</button>
 <button class="btn-secondary" onclick="closeModal()">${t('common.cancel')}</button>
@@ -575,7 +579,7 @@ window._saveNewFeeItem = async function() {
       name,
       category: document.querySelector('#fiCategoryPills .pill.active')?.dataset.value || 'Other',
       default_amount: Number(document.getElementById('fiAmount').value) || 0,
-      is_recurring: true,
+      is_recurring: document.getElementById('fiRecurring')?.checked === true,
     });
     _billingFeeItems = await API.getFeeItems();
     _renderFeeItemsList(); // refresh the manager sheet underneath, in place
