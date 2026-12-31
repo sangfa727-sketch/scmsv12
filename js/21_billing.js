@@ -369,6 +369,9 @@ async function _loadInvoiceDetail(id) {
     </div>
 
     ${inv.notes ? `<p class="billing-notes">${esc(inv.notes)}</p>` : ''}
+    ${inv.status === 'Cancelled' && inv.cancellation_reason
+      ? `<p class="billing-notes">${t('bill.cancelledReason')}: ${esc(inv.cancellation_reason)}</p>`
+      : ''}
 
     <div class="billing-payments-section">
       <div class="billing-section-title">${t('bill.payments')}</div>
