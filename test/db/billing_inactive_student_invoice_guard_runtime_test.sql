@@ -139,8 +139,14 @@ BEGIN
      IS DISTINCT FROM true
      OR has_function_privilege('service_role', 'public.rpc_create_invoice(text,text,bigint,date,text,jsonb)', 'EXECUTE')
      IS DISTINCT FROM true
-     OR has_function_privilege('public', 'public.rpc_create_invoice(text,text,bigint,date,text,jsonb)', 'EXECUTE')
-     IS DISTINCT FROM false THEN
+     OR EXISTS (
+       SELECT 1
+         FROM pg_proc p
+         CROSS JOIN LATERAL aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a
+        WHERE p.oid = 'public.rpc_create_invoice(text,text,bigint,date,text,jsonb)'::regprocedure
+          AND a.grantee = 0
+          AND a.privilege_type = 'EXECUTE'
+     ) THEN
     RAISE EXCEPTION 'RPC execute allowlist was not preserved or PUBLIC was enabled';
   END IF;
 
