@@ -97,4 +97,47 @@ REVOKE ALL ON FUNCTION public.rpc_cancel_invoice(text, bigint, text) FROM PUBLIC
 GRANT EXECUTE ON FUNCTION public.rpc_cancel_invoice(text, bigint, text)
   TO anon, authenticated, service_role;
 
+
+-- Retire physical invoice deletion while retaining the existing RPC contract.
+CREATE OR REPLACE FUNCTION public.rpc_delete_invoice(
+  p_session_token text,
+  p_id bigint
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO 'public', 'pg_temp'
+AS $function$
+DECLARE
+  v_sess record;
+  v_invoice record;
+BEGIN
+  SELECT * INTO v_sess FROM public._billing_session(p_session_token);
+  IF v_sess.v_school_id IS NULL THEN
+    RETURN jsonb_build_object('ok', false, 'error', 'invalid_session');
+  END IF;
+
+  SELECT i.*, s.class INTO v_invoice
+    FROM public.invoices i
+    JOIN public.students s ON s.student_id=i.student_id AND s.school_id=i.school_id
+   WHERE i.id=p_id AND i.school_id=v_sess.v_school_id;
+  IF v_invoice.id IS NULL THEN
+    RETURN jsonb_build_object('ok', false, 'error', 'not_found');
+  END IF;
+
+  IF NOT private.web_has_permission(p_session_token, 'billing.write', NULL, NULL)
+     AND NOT private.web_has_permission(
+       p_session_token, 'billing.class.write', nullif(trim(v_invoice.class), ''), NULL
+     ) THEN
+    RETURN jsonb_build_object('ok', false, 'error', 'permission_denied');
+  END IF;
+
+  RETURN jsonb_build_object(
+    'ok', false,
+    'error', 'invoice_cancellation_required',
+    'message', 'Invoices are retained for audit history. Use the cancellation workflow instead.'
+  );
+END
+$function$;
+
 COMMIT;
