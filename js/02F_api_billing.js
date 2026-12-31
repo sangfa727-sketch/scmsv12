@@ -52,6 +52,12 @@ Object.assign(API, {
       return _webRpc('rpc_delete_invoice', { p_session_token: _webSessionToken(), p_id: id });
     },
   
+  async cancelInvoice(id, reason) {
+      return _webRpc('rpc_cancel_invoice', {
+        p_session_token: _webSessionToken(), p_id: id, p_reason: reason,
+      });
+    },
+  
   async recordPayment(invoiceId, data) {
       return _webRpc('rpc_record_payment', {
         p_session_token: _webSessionToken(),
