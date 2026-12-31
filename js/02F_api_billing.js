@@ -66,11 +66,7 @@ Object.assign(API, {
       });
     },
 
-  // Legacy destructive endpoint intentionally not used by the Billing UI.
-  async deletePayment(id) {
-      return _webRpc('rpc_delete_payment', { p_session_token: _webSessionToken(), p_payment_id: id });
-    },
-  
+
   async getBillingSummary(filters = {}) {
       return _webRpc('rpc_get_billing_summary', {
         p_session_token: _webSessionToken(),
