@@ -125,7 +125,11 @@ BEGIN
   IF NOT has_function_privilege('anon','public.rpc_record_payment(text,bigint,numeric,date,text,text)','EXECUTE')
      OR NOT has_function_privilege('authenticated','public.rpc_record_payment(text,bigint,numeric,date,text,text)','EXECUTE')
      OR NOT has_function_privilege('service_role','public.rpc_record_payment(text,bigint,numeric,date,text,text)','EXECUTE')
-     OR has_function_privilege('public','public.rpc_record_payment(text,bigint,numeric,date,text,text)','EXECUTE') THEN
+     OR EXISTS (
+       SELECT 1 FROM pg_proc p CROSS JOIN LATERAL aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a
+       WHERE p.oid='public.rpc_record_payment(text,bigint,numeric,date,text,text)'::regprocedure
+         AND a.grantee=0 AND a.privilege_type='EXECUTE'
+     ) THEN
     RAISE EXCEPTION 'record-payment grants changed';
   END IF;
 END
