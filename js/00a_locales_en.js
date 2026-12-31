@@ -863,6 +863,7 @@ window.I18N_EN = {
   'bill.pendingNote': 'This student is <em>Pending</em>. Once this invoice is fully paid, you can make them an active student here.',
   'bill.recordPayment': 'Record payment',
   'bill.cancelInvoice': 'Cancel invoice',
+  'bill.cancelledReason': 'Cancellation reason',
   'bill.cancelTitle': 'Cancel this invoice?',
   'bill.cancelReasonPrompt': 'Enter a reason for cancellation (required):',
   'bill.cancelReasonRequired': 'Please enter a cancellation reason (max 500 characters).',
