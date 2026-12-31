@@ -543,7 +543,7 @@ function _renderFeeItemsList() {
 window._openEditFeeItem = function(id) {
   if (!_billingCanManageFees()) { showToast(t('cg.adminOnly')); return; }
   const item = _billingFeeItems.find(f => Number(f.id) === Number(id));
-  if (!item) { showToast(t('common.notFound')); return; }
+  if (!item) { showToast(t('common.failed')); return; }
   const categories = ['Tuition', 'Transport', 'Meals', 'Uniform', 'Books', 'Activity', 'Other'];
   openModal(`
     <div class="modal-sheet" onclick="event.stopPropagation()" style="max-width:360px">
