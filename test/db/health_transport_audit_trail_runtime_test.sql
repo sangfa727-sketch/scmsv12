@@ -122,13 +122,13 @@ END;
 $assert$;
 
 -- Audit failure must abort the RPC statement and roll back its business write.
-CREATE FUNCTION public.fail_route_audit() RETURNS trigger LANGUAGE plpgsql AS $
+CREATE FUNCTION public.fail_route_audit() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
   IF NEW.action = 'transport.route.create' THEN
     RAISE EXCEPTION 'simulated audit storage failure';
   END IF;
   RETURN NEW;
-END $;
+END $$;
 CREATE TRIGGER fail_route_audit_before_insert
 BEFORE INSERT ON public.audit_log
 FOR EACH ROW EXECUTE FUNCTION public.fail_route_audit();
