@@ -3,6 +3,20 @@
 -- Isolated runtime regression for inactive-student invoice creation.
 CREATE SCHEMA IF NOT EXISTS private;
 
+DO $roles$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') THEN
+    CREATE ROLE anon NOLOGIN;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticated') THEN
+    CREATE ROLE authenticated NOLOGIN;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'service_role') THEN
+    CREATE ROLE service_role NOLOGIN;
+  END IF;
+END
+$roles$;
+
 CREATE TABLE public.students (
   student_id text PRIMARY KEY,
   school_id text NOT NULL,
@@ -60,6 +74,16 @@ INSERT INTO public.students(student_id, school_id, class, status) VALUES
 INSERT INTO public.terms(id, school_id) VALUES (1, 'school_a');
 INSERT INTO public.fee_items(id, school_id) VALUES (1, 'school_a');
 
+-- Seed the existing Production RPC ACL before CREATE OR REPLACE. The
+-- migration must preserve this allowlist and must not re-enable PUBLIC.
+CREATE FUNCTION public.rpc_create_invoice(
+  p_session_token text, p_student_id text, p_term_id bigint,
+  p_due_date date, p_notes text, p_items jsonb
+) RETURNS jsonb LANGUAGE sql AS $ SELECT '{}'::jsonb $;
+REVOKE ALL ON FUNCTION public.rpc_create_invoice(text,text,bigint,date,text,jsonb) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.rpc_create_invoice(text,text,bigint,date,text,jsonb)
+  TO anon, authenticated, service_role;
+
 \i supabase/migrations/20261231230000_billing_inactive_student_invoice_guard.sql
 
 DO $assert$
@@ -112,8 +136,21 @@ BEGIN
   IF has_function_privilege('anon', 'public.rpc_create_invoice(text,text,bigint,date,text,jsonb)', 'EXECUTE')
      IS DISTINCT FROM true
      OR has_function_privilege('authenticated', 'public.rpc_create_invoice(text,text,bigint,date,text,jsonb)', 'EXECUTE')
-     IS DISTINCT FROM true THEN
-    RAISE EXCEPTION 'existing browser RPC execute grants were not preserved';
+     IS DISTINCT FROM true
+     OR has_function_privilege('service_role', 'public.rpc_create_invoice(text,text,bigint,date,text,jsonb)', 'EXECUTE')
+     IS DISTINCT FROM true
+     OR has_function_privilege('public', 'public.rpc_create_invoice(text,text,bigint,date,text,jsonb)', 'EXECUTE')
+     IS DISTINCT FROM false THEN
+    RAISE EXCEPTION 'RPC execute allowlist was not preserved or PUBLIC was enabled';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_proc p
+    WHERE p.oid = 'public.rpc_create_invoice(text,text,bigint,date,text,jsonb)'::regprocedure
+      AND p.prosecdef
+      AND p.proconfig @> ARRAY['search_path=public, pg_temp']
+  ) THEN
+    RAISE EXCEPTION 'RPC SECURITY DEFINER/search_path contract changed';
   END IF;
 END
 $assert$;
