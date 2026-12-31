@@ -58,7 +58,12 @@
     'tm.cardStep2':'2. Login Nameを入力します。',
     'tm.cardStep3':'3. PINを入力してログインします。',
     'tm.cardSecurity':'カードとPINを安全に保管し、QRコードやPINを共有しないでください。','tm.printCard':'カードを印刷','tm.regenerateCard':'カードを再生成','tm.cardFailed':'教師IDカードを生成できませんでした','tm.resetPassword':'パスワードをリセット',
-    'inv.title':'✉️ Googleで招待','inv.subtitle':'教師は自分のGoogleアカウントでログインし、このコードで参加します。','inv.name':'名前（任意）','inv.namePh':'例: Daw Hla Hla','inv.role':'役割 *','inv.roleTeacher':'教師','inv.roleAdmin':'管理者','inv.generate':'コードを生成','inv.generating':'生成中…','inv.codeLabel':'招待コード','inv.hint':'このコードを教師に送ってください（14日間有効）。Google Sign-In → 「招待コードを持っています」から使用できます。','inv.pastInvites':'過去の招待','inv.usedBy':'✅ {id} が使用','inv.expired':'⌛ 期限切れ','inv.pending':'⏳ 保留中','inv.back':'戻る','inv.failed':'招待の作成に失敗しました: {err}'
+    'inv.title':'✉️ Googleで招待','inv.subtitle':'教師は自分のGoogleアカウントでログインし、このコードで参加します。','inv.name':'名前（任意）','inv.namePh':'例: Daw Hla Hla','inv.role':'役割 *','inv.roleTeacher':'教師','inv.roleAdmin':'管理者','inv.generate':'コードを生成','inv.generating':'生成中…','inv.codeLabel':'招待コード','inv.hint':'このコードを教師に送ってください（14日間有効）。Google Sign-In → 「招待コードを持っています」から使用できます。','inv.pastInvites':'過去の招待','inv.usedBy':'✅ {id} が使用','inv.expired':'⌛ 期限切れ','inv.pending':'⏳ 保留中','inv.back':'戻る','inv.failed':'招待の作成に失敗しました: {err}',
+    'bill.voidPayment':'支払いを取消す',
+    'bill.voidPaymentHelp':'元の支払い記録は保持され、請求残高が再計算されます。',
+    'bill.voidReason':'取消理由',
+    'bill.voidReasonRequired':'理由を入力してください（500文字以内）。',
+    'bill.paymentVoided':'取消済み',
   });
   Object.assign(overrides, {
     'students.stat.students':'生徒','students.stat.classes':'クラス','students.stat.hereToday':'本日出席','students.subtitle':'{c}クラスに在籍するアクティブな生徒 {n} 人','students.empty.title':'生徒が見つかりません','students.empty.searchHint':'別の検索語をお試しください','students.empty.addHint':'＋をタップして生徒を追加','students.notMarked':'未記録','students.tgLinked':'TG連携済み','students.homeLabel':'ホーム:','students.bday.today':'今日！','students.bday.tooltip':'{n}日後が誕生日','students.linked':'✓ 連携済み','students.getLink':'リンクを取得 →','students.sendLinkBtn':'📤 保護者にリンクを送る','students.field.gender':'性別','students.field.grade':'学年','students.field.birthday':'誕生日','students.field.home':'ホーム','students.field.parent':'保護者','students.field.parentPhone':'保護者電話','students.field.parentEmail':'保護者メール','students.field.parentTg':'保護者Telegram','students.detail.recentReports':'最近のレポート','students.detail.recentIncidents':'最近のインシデント','students.detail.editInfo':'生徒情報を編集',

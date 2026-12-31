@@ -54,7 +54,7 @@ test('grades keep assessment create/delete and score loading wired', () => {
 test('billing keeps invoice/payment/fee-item mutations wired', () => {
   assertContains('js/21_billing.js', [
     /API\.createInvoice/,
-    /API\.deletePayment/,
+    /API\.voidPayment/,
     /API\.deleteInvoice/,
     /API\.deleteFeeItem/
   ]);
