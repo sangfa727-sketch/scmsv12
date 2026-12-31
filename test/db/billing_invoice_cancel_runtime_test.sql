@@ -16,7 +16,7 @@ CREATE TABLE public.invoices(
 );
 CREATE TABLE public.payments(id bigserial PRIMARY KEY, invoice_id bigint NOT NULL, amount numeric NOT NULL);
 CREATE TABLE public.admissions(id bigserial PRIMARY KEY, registration_invoice_id bigint);
-CREATE TABLE public.audit_log(id bigserial PRIMARY KEY, source text, actor text, action text, school_id text, payload jsonb);
+CREATE TABLE public.audit_log(id bigserial PRIMARY KEY, source text, actor text, action text, school_id text, payload jsonb);\nCREATE FUNCTION public.rpc_delete_invoice(text,bigint) RETURNS jsonb LANGUAGE sql AS $ SELECT '{}'::jsonb $;\nREVOKE ALL ON FUNCTION public.rpc_delete_invoice(text,bigint) FROM PUBLIC;\nGRANT EXECUTE ON FUNCTION public.rpc_delete_invoice(text,bigint) TO anon,authenticated,service_role;
 
 CREATE FUNCTION public._billing_session(p_token text)
 RETURNS TABLE(v_school_id text, v_teacher_id text)
@@ -52,7 +52,7 @@ BEGIN
    RAISE EXCEPTION 'valid invoice cancellation failed: %',v;
  END IF;
 
- v := public.rpc_cancel_invoice('ok',1,'second try');
+ v := public.rpc_delete_invoice('ok',1);\n IF v->>'error'<>'invoice_cancellation_required' OR (SELECT status FROM invoices WHERE id=1)<>'Cancelled' THEN\n   RAISE EXCEPTION 'legacy physical invoice deletion was not blocked: %',v;\n END IF;\n\n v := public.rpc_cancel_invoice('ok',1,'second try');
  IF v->>'error'<>'invoice_already_cancelled' THEN RAISE EXCEPTION 'repeat cancellation not rejected: %',v; END IF;
  IF (SELECT count(*) FROM audit_log WHERE action='billing.invoice.cancel')<>1 THEN RAISE EXCEPTION 'repeat cancellation duplicated audit'; END IF;
 
@@ -74,7 +74,7 @@ BEGIN
  v := public.rpc_cancel_invoice('ok',1,'   ');
  IF v->>'error'<>'cancellation_reason_required' THEN RAISE EXCEPTION 'blank reason accepted: %',v; END IF;
 
- IF NOT has_function_privilege('anon','public.rpc_cancel_invoice(text,bigint,text)','EXECUTE')
+ IF NOT has_function_privilege('anon','public.rpc_delete_invoice(text,bigint)','EXECUTE')\n    OR NOT has_function_privilege('authenticated','public.rpc_delete_invoice(text,bigint)','EXECUTE')\n    OR NOT has_function_privilege('service_role','public.rpc_delete_invoice(text,bigint)','EXECUTE')\n    OR has_function_privilege('public','public.rpc_delete_invoice(text,bigint)','EXECUTE') THEN\n   RAISE EXCEPTION 'legacy delete RPC grants changed';\n END IF;\n\n IF NOT has_function_privilege('anon','public.rpc_cancel_invoice(text,bigint,text)','EXECUTE')
     OR NOT has_function_privilege('authenticated','public.rpc_cancel_invoice(text,bigint,text)','EXECUTE')
     OR NOT has_function_privilege('service_role','public.rpc_cancel_invoice(text,bigint,text)','EXECUTE')
     OR has_function_privilege('public','public.rpc_cancel_invoice(text,bigint,text)','EXECUTE') THEN
