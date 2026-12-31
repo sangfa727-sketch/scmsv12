@@ -79,7 +79,7 @@ INSERT INTO public.fee_items(id, school_id) VALUES (1, 'school_a');
 CREATE FUNCTION public.rpc_create_invoice(
   p_session_token text, p_student_id text, p_term_id bigint,
   p_due_date date, p_notes text, p_items jsonb
-) RETURNS jsonb LANGUAGE sql AS $ SELECT '{}'::jsonb $;
+) RETURNS jsonb LANGUAGE sql AS $$ SELECT '{}'::jsonb $$;
 REVOKE ALL ON FUNCTION public.rpc_create_invoice(text,text,bigint,date,text,jsonb) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.rpc_create_invoice(text,text,bigint,date,text,jsonb)
   TO anon, authenticated, service_role;
