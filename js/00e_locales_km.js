@@ -1476,4 +1476,9 @@ window.I18N_KM = {
   "chat.gradePrefix": "ថ្នាក់: ",
   "chat.individualPrefix": "បុគ្គល: "
 
+  "bill.voidPayment": "បោះបង់ការទូទាត់",
+  "bill.voidPaymentHelp": "កំណត់ត្រាការទូទាត់ដើមនឹងត្រូវរក្សាទុក ហើយសមតុល្យវិក្កយបត្រនឹងត្រូវគណនាឡើងវិញ។",
+  "bill.voidReason": "មូលហេតុនៃការបោះបង់",
+  "bill.voidReasonRequired": "សូមបញ្ចូលមូលហេតុ (រហូតដល់ 500 តួអក្សរ)។",
+  "bill.paymentVoided": "បានបោះបង់",
 };
