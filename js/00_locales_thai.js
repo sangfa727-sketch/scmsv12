@@ -59,6 +59,11 @@
     'tm.cardStep3':'3. กรอก PIN เพื่อเข้าสู่ระบบ',
     'tm.cardSecurity':'เก็บบัตรและ PIN ให้ปลอดภัย ห้ามแชร์ QR หรือ PIN','tm.printCard':'พิมพ์บัตร','tm.regenerateCard':'สร้างบัตรใหม่','tm.cardFailed':'ไม่สามารถสร้างบัตรครูได้','tm.resetPassword':'รีเซ็ตรหัสผ่าน',
     'inv.title':'✉️ เชิญผ่าน Google','inv.subtitle':'ครูเข้าสู่ระบบด้วยบัญชี Google ของตนเองและเข้าร่วมด้วยรหัสนี้','inv.name':'ชื่อ (ไม่บังคับ)','inv.namePh':'เช่น Daw Hla Hla','inv.role':'บทบาท *','inv.roleTeacher':'ครู','inv.roleAdmin':'ผู้ดูแลระบบ','inv.generate':'สร้างรหัส','inv.generating':'กำลังสร้าง…','inv.codeLabel':'รหัสเชิญ','inv.hint':'ส่งรหัสนี้ให้ครู (ใช้ได้ 14 วัน) ครูสามารถใช้รหัสจาก Google Sign-In → “ฉันมีรหัสเชิญ”','inv.pastInvites':'คำเชิญก่อนหน้า','inv.usedBy':'✅ ใช้โดย {id}','inv.expired':'⌛ หมดอายุ','inv.pending':'⏳ รอดำเนินการ','inv.back':'ย้อนกลับ','inv.failed':'สร้างคำเชิญไม่สำเร็จ: {err}'
+    'bill.voidPayment':'ยกเลิกรายการชำระเงิน',
+    'bill.voidPaymentHelp':'เก็บบันทึกการชำระเงินเดิมไว้ และคำนวณยอดคงเหลือของใบแจ้งหนี้ใหม่',
+    'bill.voidReason':'เหตุผลในการยกเลิก',
+    'bill.voidReasonRequired':'กรุณาระบุเหตุผล (ไม่เกิน 500 ตัวอักษร)',
+    'bill.paymentVoided':'ยกเลิกแล้ว',
   });
   Object.assign(overrides, {
     'students.stat.students':'นักเรียน','students.stat.classes':'ชั้นเรียน','students.stat.hereToday':'มาเรียนวันนี้','students.subtitle':'นักเรียนที่ใช้งานอยู่ {n} คน ใน {c} ชั้นเรียน','students.empty.title':'ไม่พบนักเรียน','students.empty.searchHint':'ลองค้นหาด้วยคำอื่น','students.empty.addHint':'แตะ + เพื่อเพิ่มนักเรียน','students.notMarked':'ยังไม่ได้ทำเครื่องหมาย','students.tgLinked':'เชื่อมต่อ TG แล้ว','students.homeLabel':'บ้าน:','students.bday.today':'วันนี้!','students.bday.tooltip':'วันเกิดในอีก {n} วัน','students.linked':'✓ เชื่อมต่อแล้ว','students.getLink':'รับลิงก์ →','students.sendLinkBtn':'📤 ส่งลิงก์ให้ผู้ปกครอง','students.field.gender':'เพศ','students.field.grade':'ระดับชั้น','students.field.birthday':'วันเกิด','students.field.home':'บ้าน','students.field.parent':'ผู้ปกครอง','students.field.parentPhone':'โทรศัพท์ผู้ปกครอง','students.field.parentEmail':'อีเมลผู้ปกครอง','students.field.parentTg':'Telegram ผู้ปกครอง','students.detail.recentReports':'รายงานล่าสุด','students.detail.recentIncidents':'เหตุการณ์ล่าสุด','students.detail.editInfo':'แก้ไขข้อมูลนักเรียน',
