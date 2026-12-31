@@ -51,13 +51,14 @@ REVOKE ALL ON FUNCTION public.rpc_delete_payment(text,bigint) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.rpc_record_payment(text,bigint,numeric,date,text,text) TO anon,authenticated,service_role;
 GRANT EXECUTE ON FUNCTION public.rpc_delete_payment(text,bigint) TO anon,authenticated,service_role;
 
-\i supabase/migrations/20261231240000_billing_payment_void_ledger.sql
+\i supabase/migrations/20270101000000_billing_payment_void_ledger.sql
 
 DO $assert$
 DECLARE
   v jsonb;
   v_count integer;
 BEGIN
+  PERFORM public._recalc_invoice(1);
   -- Legacy payments are backfilled as posted and a full payment remains paid.
   IF (SELECT status FROM public.payments WHERE id=1) <> 'posted' THEN
     RAISE EXCEPTION 'existing payment not backfilled as posted';
