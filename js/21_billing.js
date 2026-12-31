@@ -544,7 +544,7 @@ window._openEditFeeItem = function(id) {
   if (!_billingCanManageFees()) { showToast(t('cg.adminOnly')); return; }
   const item = _billingFeeItems.find(f => Number(f.id) === Number(id));
   if (!item) { showToast(t('common.failed')); return; }
-  const categories = ['Tuition', 'Transport', 'Meals', 'Uniform', 'Books', 'Activity', 'Other'];
+  const categories = [...new Set(['Tuition', 'Transport', 'Meals', 'Uniform', 'Books', 'Activity', 'Other', item.category].filter(Boolean))];
   openModal(`
     <div class="modal-sheet" onclick="event.stopPropagation()" style="max-width:360px">
       <div class="modal-handle"></div>
@@ -572,9 +572,10 @@ window._openEditFeeItem = function(id) {
 window._saveEditFeeItem = async function(id) {
   if (!_billingCanManageFees()) { showToast(t('cg.adminOnly')); return; }
   const name = document.getElementById('fiEditName').value.trim();
-  const amount = Number(document.getElementById('fiEditAmount').value);
+  const rawAmount = document.getElementById('fiEditAmount').value.trim();
+  const amount = Number(rawAmount);
   if (!name) { showToast(t('bill.enterName')); return; }
-  if (!Number.isFinite(amount) || amount < 0) { showToast(t('bill.validAmount')); return; }
+  if (!rawAmount || !Number.isFinite(amount) || amount < 0) { showToast(t('bill.validAmount')); return; }
   const btn = document.getElementById('fiEditSaveBtn');
   btn.disabled = true; btn.textContent = t('common.saving');
   try {
