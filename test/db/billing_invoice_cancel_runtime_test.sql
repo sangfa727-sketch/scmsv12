@@ -74,10 +74,10 @@ BEGIN
  v := public.rpc_cancel_invoice('ok',1,'   ');
  IF v->>'error'<>'cancellation_reason_required' THEN RAISE EXCEPTION 'blank reason accepted: %',v; END IF;
 
- IF NOT has_function_privilege('anon','public.rpc_delete_invoice(text,bigint)','EXECUTE')\n    OR NOT has_function_privilege('authenticated','public.rpc_delete_invoice(text,bigint)','EXECUTE')\n    OR NOT has_function_privilege('service_role','public.rpc_delete_invoice(text,bigint)','EXECUTE')\n    OR has_function_privilege('public','public.rpc_delete_invoice(text,bigint)','EXECUTE') THEN\n   RAISE EXCEPTION 'legacy delete RPC grants changed';\n END IF;\n\n IF NOT has_function_privilege('anon','public.rpc_cancel_invoice(text,bigint,text)','EXECUTE')
+ IF NOT has_function_privilege('anon','public.rpc_delete_invoice(text,bigint)','EXECUTE')\n    OR NOT has_function_privilege('authenticated','public.rpc_delete_invoice(text,bigint)','EXECUTE')\n    OR NOT has_function_privilege('service_role','public.rpc_delete_invoice(text,bigint)','EXECUTE')\n    OR EXISTS (SELECT 1 FROM pg_proc p, LATERAL aclexplode(coalesce(p.proacl, acldefault('f',p.proowner))) a WHERE p.oid='public.rpc_delete_invoice(text,bigint)'::regprocedure AND a.grantee=0 AND a.privilege_type='EXECUTE') THEN\n   RAISE EXCEPTION 'legacy delete RPC grants changed';\n END IF;\n\n IF NOT has_function_privilege('anon','public.rpc_cancel_invoice(text,bigint,text)','EXECUTE')
     OR NOT has_function_privilege('authenticated','public.rpc_cancel_invoice(text,bigint,text)','EXECUTE')
     OR NOT has_function_privilege('service_role','public.rpc_cancel_invoice(text,bigint,text)','EXECUTE')
-    OR has_function_privilege('public','public.rpc_cancel_invoice(text,bigint,text)','EXECUTE') THEN
+    OR EXISTS (SELECT 1 FROM pg_proc p, LATERAL aclexplode(coalesce(p.proacl, acldefault('f',p.proowner))) a WHERE p.oid='public.rpc_cancel_invoice(text,bigint,text)'::regprocedure AND a.grantee=0 AND a.privilege_type='EXECUTE') THEN
    RAISE EXCEPTION 'RPC grants are not least-privilege';
  END IF;
 END
