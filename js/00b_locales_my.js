@@ -1521,5 +1521,10 @@ window.I18N_MY = {
 
   'chat.gradeAccess': 'အတန်းဖွဲ့စည်းမှုနှင့် ဆရာ/ဆရာမ တာဝန်ပေးအပ်မှုများကို စီမံခန့်ခွဲသူထံ စစ်ဆေးပေးရန် မေးမြန်းပါ။',
   'chat.gradePrefix': 'အတန်း: '
-  ,'chat.individualPrefix': 'တစ်ဦးချင်း: '
+  ,'chat.individualPrefix': 'တစ်ဦးချင်း: ',
+  'bill.voidPayment': 'ငွေပေးချေမှု ပယ်ဖျက်မှတ်တမ်းတင်ရန်',
+  'bill.voidPaymentHelp': 'မူရင်း Payment မှတ်တမ်းကို ထိန်းသိမ်းထားမည်။ Invoice လက်ကျန်ငွေကို ပြန်တွက်မည်။',
+  'bill.voidReason': 'ပယ်ဖျက်ရသည့် အကြောင်းရင်း',
+  'bill.voidReasonRequired': 'အကြောင်းရင်း ဖြည့်ပါ (စာလုံး ၅၀၀ အထိ)။',
+  'bill.paymentVoided': 'ပယ်ဖျက်မှတ်တမ်းတင်ပြီး',
 };
