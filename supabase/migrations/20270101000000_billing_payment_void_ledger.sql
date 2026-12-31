@@ -276,4 +276,30 @@ REVOKE ALL ON FUNCTION public.rpc_void_payment(text, bigint, text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.rpc_void_payment(text, bigint, text)
   TO anon, authenticated, service_role;
 
+-- Parent Portal must not present voided entries as successful payments.
+-- Keep the voided row in staff history, but expose only posted collections to parents.
+DO $parent_portal$
+DECLARE
+  v_definition text;
+  v_anchor constant text := 'WHERE p.invoice_id = i.id';
+  v_at integer;
+BEGIN
+  SELECT pg_get_functiondef(
+    'public.rpc_parent_get_dashboard(text)'::regprocedure
+  ) INTO v_definition;
+
+  v_at := strpos(v_definition, v_anchor);
+  IF v_at = 0 OR strpos(substr(v_definition, v_at + length(v_anchor)), v_anchor) > 0 THEN
+    RAISE EXCEPTION 'Expected one Parent Portal payment query anchor; refusing unsafe rewrite';
+  END IF;
+
+  v_definition := replace(
+    v_definition,
+    v_anchor,
+    v_anchor || ' AND p.status = ''posted'''
+  );
+  EXECUTE v_definition;
+END
+$parent_portal$;
+
 COMMIT;
