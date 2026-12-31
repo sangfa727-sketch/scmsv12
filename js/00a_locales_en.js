@@ -1521,5 +1521,10 @@ window.I18N_EN = {
 
   'chat.gradeAccess': 'Ask your administrator to check grade setup and teacher assignments.',
   'chat.gradePrefix': 'Grade: ',
-  'chat.individualPrefix': 'Individual: ',
+  'chat.individualPrefix': 'Individual: ',,
+  'bill.voidPayment': 'Void payment',
+  'bill.voidPaymentHelp': 'The original payment record will be retained. The invoice balance will be recalculated.',
+  'bill.voidReason': 'Reason for voiding',
+  'bill.voidReasonRequired': 'Enter a reason (up to 500 characters).',
+  'bill.paymentVoided': 'Voided',
 };
