@@ -376,7 +376,9 @@ async function _loadInvoiceDetail(id) {
         <div class="billing-payment-row">
           <span>${esc(fmtDate(p.payment_date))} · ${esc(tv('payMethod', p.method))}</span>
           <span>${esc(String(p.amount))}</span>
-          <button class="icon-btn-mini danger" onclick="_confirmDeletePayment(${p.id}, ${inv.id})" title="${esc(t('picker.remove'))}">🗑</button>
+          ${p.status === 'voided'
+            ? `<span class="billing-payment-voided">${esc(t('bill.paymentVoided'))}</span>`
+            : `<button class="icon-btn-mini danger" onclick="_openVoidPayment(${p.id}, ${inv.id})" title="${esc(t('bill.voidPayment'))}">↶</button>`}
         </div>
       `).join('') : `<div class="billing-payments-empty">${t('bill.noPayments')}</div>`}
     </div>
@@ -463,23 +465,39 @@ window._saveRecordPayment = async function(invoiceId) {
   }
 };
 
-window._confirmDeletePayment = function(paymentId, invoiceId) {
+window._openVoidPayment = function(paymentId, invoiceId) {
   if (!_billingCanWrite()) { showToast(t('cg.adminOnly')); return; }
-  showConfirm(
-    t('bill.removePayTitle'),
-    t('bill.removePayBody'),
-    t('picker.remove'),
-    async () => {
-      try {
-        await API.deletePayment(paymentId);
-        showToast(t('bill.removedToast'));
-        await _loadInvoiceDetail(invoiceId);
-        await _loadAndRenderInvoices();
-      } catch (e) {
-        showToast(t('common.failed') + ' ' + (e.message || t('common.error')));
-      }
-    }
-  );
+  openModal(`
+    <div class="modal-sheet" onclick="event.stopPropagation()" style="max-width:360px">
+      <div class="modal-handle"></div>
+      <h3 class="modal-title">${t('bill.voidPayment')}</h3>
+      <p class="billing-notes">${t('bill.voidPaymentHelp')}</p>
+      <label class="field-label" for="voidPaymentReason">${t('bill.voidReason')}</label>
+      <textarea class="form-input" id="voidPaymentReason" rows="3" maxlength="500" required></textarea>
+      <div class="modal-footer">
+        <button class="btn-primary mt16" id="btnVoidPayment" onclick="_submitVoidPayment(${paymentId}, ${invoiceId})">${t('bill.voidPayment')}</button>
+        <button class="btn-secondary" onclick="closeModal()">${t('common.cancel')}</button>
+      </div>
+    </div>
+  `);
+};
+
+window._submitVoidPayment = async function(paymentId, invoiceId) {
+  if (!_billingCanWrite()) { showToast(t('cg.adminOnly')); return; }
+  const reason = document.getElementById('voidPaymentReason')?.value.trim() || '';
+  if (!reason || reason.length > 500) { showToast(t('bill.voidReasonRequired')); return; }
+  const btn = document.getElementById('btnVoidPayment');
+  if (btn) { btn.disabled = true; btn.textContent = t('common.saving'); }
+  try {
+    await API.voidPayment(paymentId, reason);
+    closeModal();
+    showToast(t('bill.paymentVoided'));
+    await _loadInvoiceDetail(invoiceId);
+    await _loadAndRenderInvoices();
+  } catch (e) {
+    if (btn) { btn.disabled = false; btn.textContent = t('bill.voidPayment'); }
+    showToast(t('common.failed') + ' ' + (e.message || t('common.error')));
+  }
 };
 
 window._confirmDeleteInvoice = function(id) {
