@@ -20,7 +20,7 @@ let _billingInvoices = [];
 let _newInvoiceStudent = null;
 let _newInvoiceItems   = [];
 
-const BILLING_STATUSES = ['All', 'Unpaid', 'Partial', 'Paid', 'Overdue'];
+const BILLING_STATUSES = ['All', 'Unpaid', 'Partial', 'Paid', 'Overdue', 'Cancelled'];
 
 function _billingIsAdmin() { return !!window.APP?.is_admin; }
 function _billingCanView() { return _billingIsAdmin() || (Array.isArray(window.APP?.permissions) && (window.APP.permissions.includes('billing.view') || window.APP.permissions.includes('billing.class.view'))); }
@@ -391,9 +391,11 @@ async function _loadInvoiceDetail(id) {
       <p class="billing-notes">${t('bill.pendingNote')}</p>
     `) : ''}
 
-    ${balance > 0 ? `<div class="modal-footer">
+    ${balance > 0 && inv.status !== 'Cancelled' ? `<div class="modal-footer">
 <button class="btn-primary mt16" onclick="_openRecordPayment(${inv.id}, ${balance})">${t('bill.recordPayment')}</button>` : ''}
-    <button class="btn-secondary" onclick="_confirmDeleteInvoice(${inv.id})">${t('bill.deleteInvoice')}</button>
+    ${inv.status === 'Unpaid' && Number(inv.paid_amount || 0) === 0 && payments.length === 0 && inv.student_status !== 'Pending'
+      ? `<button class="btn-secondary danger mt16" onclick="_openCancelInvoice(${inv.id})">${t('bill.cancelInvoice')}</button>`
+      : ''}
   `;
 }
 
@@ -496,6 +498,40 @@ window._submitVoidPayment = async function(paymentId, invoiceId) {
     await _loadAndRenderInvoices();
   } catch (e) {
     if (btn) { btn.disabled = false; btn.textContent = t('bill.voidPayment'); }
+    showToast(t('common.failed') + ' ' + (e.message || t('common.error')));
+  }
+};
+
+window._openCancelInvoice = function(id) {
+  if (!_billingCanWrite()) { showToast(t('cg.adminOnly')); return; }
+  openModal(`
+    <div class="modal-sheet" onclick="event.stopPropagation()">
+      <div class="modal-handle"></div>
+      <h3 class="modal-title">${t('bill.cancelTitle')}</h3>
+      <label class="field-label" for="invoiceCancelReason">${t('bill.cancelReasonPrompt')}</label>
+      <textarea class="form-input" id="invoiceCancelReason" rows="3" maxlength="500" required></textarea>
+      <div class="modal-footer">
+        <button class="btn-primary" id="btnCancelInvoice" onclick="_submitCancelInvoice(${id})">${t('bill.cancelInvoice')}</button>
+        <button class="btn-secondary" onclick="closeModal()">${t('common.cancel')}</button>
+      </div>
+    </div>
+  `);
+};
+
+window._submitCancelInvoice = async function(id) {
+  if (!_billingCanWrite()) { showToast(t('cg.adminOnly')); return; }
+  const reason = document.getElementById('invoiceCancelReason')?.value.trim() || '';
+  if (!reason || reason.length > 500) { showToast(t('bill.cancelReasonRequired')); return; }
+  const btn = document.getElementById('btnCancelInvoice');
+  if (btn) { btn.disabled = true; btn.textContent = t('common.saving'); }
+  try {
+    await API.cancelInvoice(id, reason);
+    closeModal();
+    showToast(t('bill.cancelledToast'));
+    await _loadAndRenderInvoices();
+    await window.openInvoiceDetail(id);
+  } catch (e) {
+    if (btn) { btn.disabled = false; btn.textContent = t('bill.cancelInvoice'); }
     showToast(t('common.failed') + ' ' + (e.message || t('common.error')));
   }
 };
