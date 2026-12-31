@@ -532,12 +532,68 @@ function _renderFeeItemsList() {
           <div class="card-sub">${esc(String(f.default_amount))}${f.is_recurring ? ' · ' + t('bill.recurring') : ''}</div>
         </div>
         <div class="card-actions">
+          <button class="icon-btn-mini" onclick="_openEditFeeItem(${f.id})" title="${esc(t('common.edit'))}">✎</button>
           <button class="icon-btn-mini danger" onclick="_confirmDeleteFeeItem(${f.id})" title="${esc(t('btn.delete'))}">🗑</button>
         </div>
       </div>
     </div>
   `).join('');
 }
+
+window._openEditFeeItem = function(id) {
+  if (!_billingCanManageFees()) { showToast(t('cg.adminOnly')); return; }
+  const item = _billingFeeItems.find(f => Number(f.id) === Number(id));
+  if (!item) { showToast(t('common.failed')); return; }
+  const categories = [...new Set(['Tuition', 'Transport', 'Meals', 'Uniform', 'Books', 'Activity', 'Other', item.category].filter(Boolean))];
+  openModal(`
+    <div class="modal-sheet" onclick="event.stopPropagation()" style="max-width:360px">
+      <div class="modal-handle"></div>
+      <h3 class="modal-title">${t('common.edit')} · ${esc(item.name)}</h3>
+      <label class="field-label">${t('bill.name')}</label>
+      <input class="form-input" id="fiEditName" value="${esc(item.name)}">
+      <label class="field-label">${t('bill.category')}</label>
+      <div class="pill-group" id="fiEditCategoryPills">
+        ${categories.map(c => `<button type="button" class="pill${c === item.category ? ' active' : ''}" data-value="${c}" onclick="togglePill(this,'fiEditCategoryPills')">${esc(tv('feeCategory', c))}</button>`).join('')}
+      </div>
+      <label class="field-label">${t('bill.defaultAmount')}</label>
+      <input class="form-input" id="fiEditAmount" type="number" min="0" value="${esc(String(item.default_amount))}">
+      <label class="field-label" for="fiEditRecurring">
+        <input id="fiEditRecurring" type="checkbox"${item.is_recurring ? ' checked' : ''}>
+        ${t('bill.recurring')}
+      </label>
+      <div class="modal-footer">
+        <button class="btn-primary mt16" id="fiEditSaveBtn" onclick="_saveEditFeeItem(${Number(item.id)})">${t('common.save')}</button>
+        <button class="btn-secondary" onclick="closeModal()">${t('common.cancel')}</button>
+      </div>
+    </div>
+  `);
+};
+
+window._saveEditFeeItem = async function(id) {
+  if (!_billingCanManageFees()) { showToast(t('cg.adminOnly')); return; }
+  const name = document.getElementById('fiEditName').value.trim();
+  const rawAmount = document.getElementById('fiEditAmount').value.trim();
+  const amount = Number(rawAmount);
+  if (!name) { showToast(t('bill.enterName')); return; }
+  if (!rawAmount || !Number.isFinite(amount) || amount < 0) { showToast(t('bill.validAmount')); return; }
+  const btn = document.getElementById('fiEditSaveBtn');
+  btn.disabled = true; btn.textContent = t('common.saving');
+  try {
+    await API.updateFeeItem(id, {
+      name,
+      category: document.querySelector('#fiEditCategoryPills .pill.active')?.dataset.value || null,
+      default_amount: amount,
+      is_recurring: document.getElementById('fiEditRecurring')?.checked === true,
+    });
+    _billingFeeItems = await API.getFeeItems();
+    _renderFeeItemsList();
+    closeModal();
+    showToast(t('common.saved'));
+  } catch (e) {
+    btn.disabled = false; btn.textContent = t('common.save');
+    showToast(t('common.failed') + ' ' + (e.message || t('common.error')));
+  }
+};
 
 window._openAddFeeItem = function() {
   if (!_billingCanManageFees()) { showToast(t('cg.adminOnly')); return; }
