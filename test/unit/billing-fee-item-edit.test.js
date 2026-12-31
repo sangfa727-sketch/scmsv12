@@ -17,6 +17,8 @@ test('Fee Item edit UI uses the existing update API and keeps permission guards'
   assert.ok(saveHandler.includes('API.updateFeeItem(id'));
   assert.ok(saveHandler.includes("document.getElementById('fiEditRecurring')?.checked === true"));
   assert.ok(saveHandler.includes('Number.isFinite(amount)'));
+  assert.ok(saveHandler.includes('!rawAmount'));
+  assert.ok(openHandler.includes('item.category].filter(Boolean)'));
 });
 
 test('Fee Item manager exposes edit and retains delete controls', () => {
