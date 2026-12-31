@@ -22,12 +22,14 @@ create table public.invoice_items (
   amount numeric not null
 );
 
+-- Seed legacy catalog rows before migration so the backfill is genuinely exercised.
+insert into public.fee_items(school_id,name,category,default_amount,is_recurring)
+values ('SCH-1','Meals','Meals',120000,true),('SCH-1','Uniform','Uniform',50000,false);
+
 \i supabase/migrations/20261231235000_international_school_service_billing_foundation.sql
 
 begin;
 insert into public.students(student_id) values ('STU-1');
-insert into public.fee_items(school_id,name,category,default_amount,is_recurring)
-values ('SCH-1','Meals','Meals',120000,true),('SCH-1','Uniform','Uniform',50000,false);
 insert into public.invoices default values;
 
 do $$
