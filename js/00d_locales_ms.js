@@ -819,6 +819,7 @@ window.I18N_MS = {
   "bill.pendingNote": "Murid ini berstatus <em>Menunggu</em>. Setelah invois ini dibayar sepenuhnya, anda boleh menjadikannya murid aktif di sini.",
   "bill.recordPayment": "Rekod bayaran",
   "bill.cancelInvoice": "Batalkan invois",
+  "bill.cancelledReason": "Sebab pembatalan",
   "bill.cancelTitle": "Batalkan invois ini?",
   "bill.cancelReasonPrompt": "Masukkan sebab pembatalan (wajib):",
   "bill.cancelReasonRequired": "Sebab pembatalan diperlukan (maksimum 500 aksara).",
