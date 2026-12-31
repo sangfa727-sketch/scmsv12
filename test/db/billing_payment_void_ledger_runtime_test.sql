@@ -37,8 +37,10 @@ RETURNS boolean LANGUAGE sql STABLE AS $$
 $$;
 
 INSERT INTO public.students VALUES ('student-a','school-a','Grade 1'),('student-b','school-b','Grade 1');
-INSERT INTO public.invoices(school_id,student_id,total_amount) VALUES ('school-a','student-a',100);
-INSERT INTO public.payments(school_id,invoice_id,amount) VALUES ('school-a',1,100);
+INSERT INTO public.invoices(school_id,student_id,total_amount) VALUES
+  ('school-a','student-a',100), ('school-b','student-b',100);
+INSERT INTO public.payments(school_id,invoice_id,amount) VALUES
+  ('school-a',1,100), ('school-b',2,100);
 
 -- Seed existing RPCs and their Production ACLs so CREATE OR REPLACE must retain them.
 CREATE FUNCTION public._recalc_invoice(bigint) RETURNS void LANGUAGE sql AS $$ SELECT $$;
@@ -75,8 +77,12 @@ BEGIN
   -- No-permission and cross-school callers cannot void.
   v := public.rpc_void_payment('no-permission',1,'duplicate receipt');
   IF v->>'error' <> 'permission_denied' THEN RAISE EXCEPTION 'permission check failed: %',v; END IF;
+  v := public.rpc_void_payment('ok',2,'wrong school');
+  IF v->>'error' <> 'not_found' THEN RAISE EXCEPTION 'cross-school payment not hidden: %',v; END IF;
   v := public.rpc_void_payment('ok',999,'not mine');
   IF v->>'error' <> 'not_found' THEN RAISE EXCEPTION 'unknown payment not hidden: %',v; END IF;
+  v := public.rpc_void_payment('expired',1,'expired session');
+  IF v->>'error' <> 'invalid_session' THEN RAISE EXCEPTION 'expired/invalid session accepted: %',v; END IF;
 
   -- Full payment void retains row, recalculates to unpaid and writes audit.
   v := public.rpc_void_payment('ok',1,'duplicate receipt');
@@ -107,9 +113,9 @@ BEGIN
   END IF;
 
   -- Legacy physical-delete RPC is fail-closed.
-  v := public.rpc_delete_payment('ok',2);
+  v := public.rpc_delete_payment('ok',3);
   IF v->>'error' <> 'payment_void_required' THEN RAISE EXCEPTION 'legacy delete still destructive: %',v; END IF;
-  IF (SELECT count(*) FROM public.payments) <> 2 THEN RAISE EXCEPTION 'payment rows were physically deleted'; END IF;
+  IF (SELECT count(*) FROM public.payments) <> 3 THEN RAISE EXCEPTION 'payment rows were physically deleted'; END IF;
 
   -- ACL contract: existing RPCs keep their browser grants; new void RPC is granted;
   -- PUBLIC has no execute privilege.
