@@ -111,6 +111,13 @@ BEGIN
      OR (SELECT status FROM public.invoices WHERE id=1) <> 'Partial' THEN
     RAISE EXCEPTION 'partial balance incorrect after replacement payment';
   END IF;
+  -- Voiding a partial payment also recalculates to Unpaid without deleting it.
+  v := public.rpc_void_payment('ok',3,'incorrect amount');
+  IF v->>'ok' <> 'true'
+     OR (SELECT paid_amount FROM public.invoices WHERE id=1) <> 0
+     OR (SELECT status FROM public.invoices WHERE id=1) <> 'Unpaid' THEN
+    RAISE EXCEPTION 'partial payment void did not restore unpaid balance: %',v;
+  END IF;
 
   -- Legacy physical-delete RPC is fail-closed.
   v := public.rpc_delete_payment('ok',3);
