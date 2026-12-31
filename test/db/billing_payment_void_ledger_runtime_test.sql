@@ -37,10 +37,12 @@ RETURNS boolean LANGUAGE sql STABLE AS $$
 $$;
 
 INSERT INTO public.students VALUES ('student-a','school-a','Grade 1'),('student-b','school-b','Grade 1');
-INSERT INTO public.invoices(school_id,student_id,total_amount) VALUES
-  ('school-a','student-a',100), ('school-b','student-b',100);
+INSERT INTO public.invoices(school_id,student_id,total_amount,status) VALUES
+  ('school-a','student-a',100,'Paid'),
+  ('school-b','student-b',100,'Paid'),
+  ('school-a','student-a',100,'Cancelled');
 INSERT INTO public.payments(school_id,invoice_id,amount) VALUES
-  ('school-a',1,100), ('school-b',2,100);
+  ('school-a',1,100), ('school-b',2,100), ('school-a',3,100);
 
 -- Seed existing RPCs and their Production ACLs so CREATE OR REPLACE must retain them.
 CREATE FUNCTION public._recalc_invoice(bigint) RETURNS void LANGUAGE sql AS $$ SELECT $$;
@@ -101,6 +103,23 @@ BEGIN
     RAISE EXCEPTION 'initial invoice balance not reconciled';
   END IF;
 
+  -- Cancelled is terminal: recalculation must preserve it and new payments are blocked.
+  PERFORM public._recalc_invoice(3);
+  IF (SELECT status FROM public.invoices WHERE id=3) <> 'Cancelled' THEN
+    RAISE EXCEPTION 'recalculation reopened a cancelled invoice';
+  END IF;
+  v := public.rpc_record_payment('ok',3,10,current_date,'Cash',NULL);
+  IF v->>'error' <> 'invoice_cancelled' THEN
+    RAISE EXCEPTION 'new payment accepted for cancelled invoice: %',v;
+  END IF;
+  v := public.rpc_void_payment('ok',3,'payment correction');
+  IF v->>'ok' <> 'true'
+     OR (SELECT status FROM public.invoices WHERE id=3) <> 'Cancelled'
+     OR (SELECT paid_amount FROM public.invoices WHERE id=3) <> 0
+     OR (SELECT status FROM public.payments WHERE id=3) <> 'voided' THEN
+    RAISE EXCEPTION 'void/recalculation changed cancelled invoice state: %',v;
+  END IF;
+
   -- A nonblank reason is mandatory.
   v := public.rpc_void_payment('ok',1,'  ');
   IF v->>'error' <> 'void_reason_required' THEN RAISE EXCEPTION 'blank reason accepted: %',v; END IF;
@@ -143,7 +162,7 @@ BEGIN
     RAISE EXCEPTION 'partial balance incorrect after replacement payment';
   END IF;
   -- Voiding a partial payment also recalculates to Unpaid without deleting it.
-  v := public.rpc_void_payment('ok',3,'incorrect amount');
+  v := public.rpc_void_payment('ok',4,'incorrect amount');
   IF v->>'ok' <> 'true'
      OR (SELECT paid_amount FROM public.invoices WHERE id=1) <> 0
      OR (SELECT status FROM public.invoices WHERE id=1) <> 'Unpaid' THEN
@@ -151,9 +170,9 @@ BEGIN
   END IF;
 
   -- Legacy physical-delete RPC is fail-closed.
-  v := public.rpc_delete_payment('ok',3);
+  v := public.rpc_delete_payment('ok',4);
   IF v->>'error' <> 'payment_void_required' THEN RAISE EXCEPTION 'legacy delete still destructive: %',v; END IF;
-  IF (SELECT count(*) FROM public.payments) <> 3 THEN RAISE EXCEPTION 'payment rows were physically deleted'; END IF;
+  IF (SELECT count(*) FROM public.payments) <> 4 THEN RAISE EXCEPTION 'payment rows were physically deleted'; END IF;
 
   -- ACL contract: existing RPCs keep their browser grants; new void RPC is granted;
   -- PUBLIC has no execute privilege.
