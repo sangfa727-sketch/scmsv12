@@ -32,7 +32,8 @@ BEGIN
     FROM public.students s
    WHERE s.student_id = p_student_id
      AND s.school_id = v_sess.v_school_id
-   LIMIT 1;
+   LIMIT 1
+   FOR UPDATE;
 
   IF v_student IS NULL THEN
     RETURN jsonb_build_object('ok', false, 'error', 'student_not_found');
