@@ -1474,7 +1474,7 @@ window.I18N_MS = {
   "chat.noMessages": "Tiada mesej lagi",
   "chat.gradeAccess": "Minta pentadbir menyemak tetapan gred dan penugasan guru.",
   "chat.gradePrefix": "Gred: ",
-  "chat.individualPrefix": "Individu: "
+  "chat.individualPrefix": "Individu: ",
   "bill.voidPayment": "Batalkan pembayaran",
   "bill.voidPaymentHelp": "Rekod pembayaran asal akan dikekalkan. Baki invois akan dikira semula.",
   "bill.voidReason": "Sebab pembatalan",
