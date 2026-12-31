@@ -60,10 +60,13 @@ Object.assign(API, {
       });
     },
   
-  async deletePayment(id) {
-      return _webRpc('rpc_delete_payment', { p_session_token: _webSessionToken(), p_payment_id: id });
+  async voidPayment(id, reason) {
+      return _webRpc('rpc_void_payment', {
+        p_session_token: _webSessionToken(), p_payment_id: id, p_reason: reason,
+      });
     },
-  
+
+
   async getBillingSummary(filters = {}) {
       return _webRpc('rpc_get_billing_summary', {
         p_session_token: _webSessionToken(),

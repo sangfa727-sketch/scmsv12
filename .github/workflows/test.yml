@@ -1023,3 +1023,38 @@ jobs:
         env:
           PGPASSWORD: scms_summary_test
         run: psql -h 127.0.0.1 -U scms_summary_test -d scms_summary_test -v ON_ERROR_STOP=1 -f test/db/monthly_summary_class_scope_runtime_test.sql
+
+  billing-payment-void-ledger-runtime:
+    name: Billing payment void ledger runtime test
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: scms_payment_void_test
+          POSTGRES_PASSWORD: scms_payment_void_test
+          POSTGRES_DB: scms_payment_void_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U scms_payment_void_test -d scms_payment_void_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install PostgreSQL client
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+      - name: Wait for disposable PostgreSQL
+        env:
+          PGPASSWORD: scms_payment_void_test
+        run: |
+          for i in {1..30}; do
+            pg_isready -h 127.0.0.1 -p 5432 -U scms_payment_void_test -d scms_payment_void_test && exit 0
+            sleep 1
+          done
+          exit 1
+      - name: Run immutable payment void ledger runtime harness
+        env:
+          PGPASSWORD: scms_payment_void_test
+        run: psql -h 127.0.0.1 -U scms_payment_void_test -d scms_payment_void_test -v ON_ERROR_STOP=1 -f test/db/billing_payment_void_ledger_runtime_test.sql
