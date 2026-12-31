@@ -377,7 +377,7 @@ async function _loadInvoiceDetail(id) {
           <span>${esc(fmtDate(p.payment_date))} · ${esc(tv('payMethod', p.method))}</span>
           <span>${esc(String(p.amount))}</span>
           ${p.status === 'voided'
-            ? `<span class="billing-payment-voided">${esc(t('bill.paymentVoided'))}</span>`
+            ? `<span class="billing-payment-voided" title="${esc(p.void_reason || '')}">${esc(t('bill.paymentVoided'))}${p.void_reason ? ' · ' + esc(p.void_reason) : ''}</span>`
             : `<button class="icon-btn-mini danger" onclick="_openVoidPayment(${p.id}, ${inv.id})" title="${esc(t('bill.voidPayment'))}">↶</button>`}
         </div>
       `).join('') : `<div class="billing-payments-empty">${t('bill.noPayments')}</div>`}
