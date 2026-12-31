@@ -819,6 +819,7 @@ window.I18N_ZH = {
   "bill.pendingNote": "该学生目前为 <em>待激活</em>。发票全部付清后，可在此将其设为在读学生。",
   "bill.recordPayment": "记录付款",
   "bill.cancelInvoice": "取消发票",
+  "bill.cancelledReason": "取消原因",
   "bill.cancelTitle": "确定取消此发票吗？",
   "bill.cancelReasonPrompt": "请输入取消原因（必填）：",
   "bill.cancelReasonRequired": "请输入取消原因（最多 500 个字符）。",
