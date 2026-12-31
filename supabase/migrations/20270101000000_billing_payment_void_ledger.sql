@@ -58,6 +58,9 @@ BEGIN
   UPDATE public.invoices
      SET paid_amount = v_paid,
          status = CASE
+                    -- A cancelled invoice is terminal: payment recalculation may
+                    -- update its posted balance but must never reopen it.
+                    WHEN status = 'Cancelled' THEN 'Cancelled'
                     WHEN v_paid >= v_total AND v_total > 0 THEN 'Paid'
                     WHEN v_paid > 0 THEN 'Partial'
                     ELSE 'Unpaid'
@@ -112,6 +115,10 @@ BEGIN
        p_session_token, 'billing.class.write', nullif(trim(v_invoice.class), '')::text, NULL
      ) THEN
     RETURN jsonb_build_object('ok', false, 'error', 'permission_denied');
+  END IF;
+
+  IF v_invoice.status = 'Cancelled' THEN
+    RETURN jsonb_build_object('ok', false, 'error', 'invoice_cancelled');
   END IF;
 
   SELECT v_invoice.total_amount - COALESCE(SUM(amount), 0)
