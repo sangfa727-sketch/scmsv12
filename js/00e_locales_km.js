@@ -1474,8 +1474,7 @@ window.I18N_KM = {
   "chat.noMessages": "មិនទាន់មានសារ",
   "chat.gradeAccess": "សូមស្នើឱ្យអ្នកគ្រប់គ្រងពិនិត្យការកំណត់ថ្នាក់ និងការចាត់តាំងគ្រូ។",
   "chat.gradePrefix": "ថ្នាក់: ",
-  "chat.individualPrefix": "បុគ្គល: "
-
+  "chat.individualPrefix": "បុគ្គល: ",
   "bill.voidPayment": "បោះបង់ការទូទាត់",
   "bill.voidPaymentHelp": "កំណត់ត្រាការទូទាត់ដើមនឹងត្រូវរក្សាទុក ហើយសមតុល្យវិក្កយបត្រនឹងត្រូវគណនាឡើងវិញ។",
   "bill.voidReason": "មូលហេតុនៃការបោះបង់",
