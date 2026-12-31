@@ -1474,7 +1474,7 @@ window.I18N_ZH = {
   "chat.noMessages": "暂无消息",
   "chat.gradeAccess": "请联系管理员检查年级设置和教师分配。",
   "chat.gradePrefix": "年级：",
-  "chat.individualPrefix": "个人："
+  "chat.individualPrefix": "个人：",
   "bill.voidPayment": "作废付款",
   "bill.voidPaymentHelp": "保留原始付款记录，并重新计算发票余额。",
   "bill.voidReason": "作废原因",
