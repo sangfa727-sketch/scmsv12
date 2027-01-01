@@ -837,7 +837,7 @@ window.I18N_ZH = {
   "bill.hideInactiveFees": "隐藏已停用收费项目",
   "bill.noInactiveFees": "没有已停用收费项目。",
   "bill.restoreFee": "恢复启用",
-  "bill.feeRestored": "收费项目已恢复。"
+  "bill.feeRestored": "收费项目已恢复。",
   "bill.recurring": "周期性",
   "bill.addFeeTitle": "添加收费项目",
   "bill.name": "名称",
