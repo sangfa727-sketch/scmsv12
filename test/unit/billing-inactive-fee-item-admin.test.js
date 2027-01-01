@@ -23,3 +23,25 @@ test('normal invoice Fee Item picker continues to use active-only catalog cache'
   assert.match(ui, /_billingFeeItems\.map\(f =>/);
   assert.doesNotMatch(ui, /getInactiveFeeItems\(\).*_pickCatalogItem/s);
 });
+
+test('Fee Item create preserves the existing recurring default but allows opting out', () => {
+  assert.match(ui, /id="fiRecurring" type="checkbox" checked/);
+  assert.match(ui, /is_recurring: document\.getElementById\('fiRecurring'\)\?\.checked === true/);
+  assert.doesNotMatch(ui, /is_recurring: true,/);
+});
+
+test('Fee Item editing is permission-guarded and uses the existing update API', () => {
+  const start = ui.indexOf('window._openEditFeeItem = function(id) {');
+  const saveStart = ui.indexOf('window._saveEditFeeItem = async function(id) {');
+  const saveEnd = ui.indexOf('\n};', saveStart);
+  assert.ok(start >= 0 && saveStart > start && saveEnd > saveStart);
+  const openHandler = ui.slice(start, saveStart);
+  const saveHandler = ui.slice(saveStart, saveEnd);
+  assert.ok(openHandler.includes('if (!_billingCanManageFees())'));
+  assert.ok(saveHandler.includes('if (!_billingCanManageFees())'));
+  assert.ok(saveHandler.includes('API.updateFeeItem(id'));
+  assert.ok(saveHandler.includes("document.getElementById('fiEditRecurring')?.checked === true"));
+  assert.ok(saveHandler.includes('Number.isFinite(amount)'));
+  assert.ok(saveHandler.includes('!rawAmount'));
+  assert.match(ui, /_openEditFeeItem\(\$\{f\.id\}\)/);
+});
