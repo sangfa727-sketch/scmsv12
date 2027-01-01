@@ -514,6 +514,16 @@ window.openFeeItemsManager = function() {
       <button class="btn-secondary mt16" onclick="closeModal()">${t('common.close')}</button>
     </div>
   `);
+  const activeList = document.getElementById('feeItemsList');
+  if (activeList && !_inactiveFeeItemsVisible) {
+    const toggle = document.createElement('button');
+    toggle.type = 'button'; toggle.className = 'btn-pill-action ghost';
+    toggle.id = 'toggleInactiveFeeItemsBtn'; toggle.textContent = t('bill.showInactiveFees');
+    toggle.addEventListener('click', window._toggleInactiveFeeItems);
+    const inactiveList = document.createElement('div');
+    inactiveList.id = 'inactiveFeeItemsList'; inactiveList.hidden = true;
+    activeList.after(toggle, inactiveList);
+  }
   _renderFeeItemsList();
 };
 
