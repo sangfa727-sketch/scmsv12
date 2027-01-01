@@ -837,7 +837,7 @@ window.I18N_KM = {
   "bill.hideInactiveFees": "លាក់បញ្ជីថ្លៃដែលអសកម្ម",
   "bill.noInactiveFees": "មិនមានបញ្ជីថ្លៃអសកម្មទេ។",
   "bill.restoreFee": "ស្ដារឡើងវិញ",
-  "bill.feeRestored": "បានស្ដារបញ្ជីថ្លៃឡើងវិញ។"
+  "bill.feeRestored": "បានស្ដារបញ្ជីថ្លៃឡើងវិញ។",
   "bill.recurring": "កើតឡើងជាប្រចាំ",
   "bill.addFeeTitle": "បន្ថែមបញ្ជីថ្លៃ",
   "bill.name": "ឈ្មោះ",
