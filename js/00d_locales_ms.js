@@ -837,7 +837,7 @@ window.I18N_MS = {
   "bill.hideInactiveFees": "Sembunyikan item yuran tidak aktif",
   "bill.noInactiveFees": "Tiada item yuran tidak aktif.",
   "bill.restoreFee": "Pulihkan",
-  "bill.feeRestored": "Item yuran dipulihkan."
+  "bill.feeRestored": "Item yuran dipulihkan.",
   "bill.recurring": "Berulang",
   "bill.addFeeTitle": "Tambah item yuran",
   "bill.name": "Nama",
