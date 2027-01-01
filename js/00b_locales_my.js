@@ -883,7 +883,7 @@ window.I18N_MY = {
   'bill.hideInactiveFees': 'ပိတ်ထားသော ကြေးအမျိုးအစားများ ဖျောက်ရန်',
   'bill.noInactiveFees': 'ပိတ်ထားသော ကြေးအမျိုးအစား မရှိပါ။',
   'bill.restoreFee': 'ပြန်ဖွင့်ရန်',
-  'bill.feeRestored': 'ကြေးအမျိုးအစားကို ပြန်ဖွင့်ပြီးပါပြီ။'
+  'bill.feeRestored': 'ကြေးအမျိုးအစားကို ပြန်ဖွင့်ပြီးပါပြီ။',
   'bill.recurring': 'ထပ်ခါတလဲလဲ',
   'bill.addFeeTitle': 'ကြေးအမျိုးအစား ထည့်ရန်',
   'bill.name': 'အမည်',
