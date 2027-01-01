@@ -539,6 +539,53 @@ function _renderFeeItemsList() {
   `).join('');
 }
 
+
+let _inactiveFeeItemsVisible = false;
+window._toggleInactiveFeeItems = async function() {
+  if (!_billingIsAdmin() || !_billingCanManageFees()) { showToast(t('cg.adminOnly')); return; }
+  const el = document.getElementById('inactiveFeeItemsList');
+  const btn = document.getElementById('toggleInactiveFeeItemsBtn');
+  if (!el || !btn) return;
+  _inactiveFeeItemsVisible = !_inactiveFeeItemsVisible;
+  el.hidden = !_inactiveFeeItemsVisible;
+  btn.textContent = t(_inactiveFeeItemsVisible ? 'bill.hideInactiveFees' : 'bill.showInactiveFees');
+  if (_inactiveFeeItemsVisible) await _loadInactiveFeeItems();
+};
+async function _loadInactiveFeeItems() {
+  const el = document.getElementById('inactiveFeeItemsList');
+  if (!el) return;
+  el.textContent = t('common.loading');
+  try {
+    const rows = await API.getInactiveFeeItems();
+    el.replaceChildren();
+    if (!rows.length) { el.textContent = t('bill.noInactiveFees'); return; }
+    rows.forEach(f => {
+      const row = document.createElement('div');
+      row.className = 'list-card';
+      const name = document.createElement('div');
+      name.className = 'card-name';
+      name.textContent = f.name + ' · ' + String(f.default_amount);
+      const restore = document.createElement('button');
+      restore.type = 'button';
+      restore.className = 'btn-pill-action ghost';
+      restore.textContent = t('bill.restoreFee');
+      restore.addEventListener('click', () => _restoreFeeItem(f.id));
+      row.append(name, restore);
+      el.appendChild(row);
+    });
+  } catch (e) { el.textContent = e.message || t('common.error'); }
+}
+window._restoreFeeItem = async function(id) {
+  if (!_billingIsAdmin() || !_billingCanManageFees()) { showToast(t('cg.adminOnly')); return; }
+  try {
+    await API.updateFeeItem(id, { is_active: true });
+    _billingFeeItems = await API.getFeeItems();
+    _renderFeeItemsList();
+    await _loadInactiveFeeItems();
+    showToast(t('bill.feeRestored'));
+  } catch (e) { showToast(t('common.failed') + ' ' + (e.message || t('common.error'))); }
+};
+
 window._openAddFeeItem = function() {
   if (!_billingCanManageFees()) { showToast(t('cg.adminOnly')); return; }
   openModal(`
