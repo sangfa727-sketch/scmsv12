@@ -504,7 +504,8 @@ window._confirmDeleteInvoice = function(id) {
 /* ─── Fee items catalog (manage from Billing page) ─────────────────────── */
 
 window.openFeeItemsManager = function() {
-  if (!_billingCanManageFees()) { showToast(t('cg.adminOnly')); return; }
+  _inactiveFeeItemsVisible = false;
+  if (!_billingCanManageFees() || !_billingIsAdmin()) { showToast(t('cg.adminOnly')); return; }
   openModal(`
     <div class="modal-sheet" onclick="event.stopPropagation()" style="max-height:85vh;overflow-y:auto">
       <div class="modal-handle"></div>
