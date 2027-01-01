@@ -4,7 +4,7 @@ CREATE ROLE authenticated;
 CREATE ROLE service_role;
 
 CREATE SCHEMA private;
-CREATE TABLE public.students(student_id text PRIMARY KEY,school_id text NOT NULL,class text);
+CREATE TABLE public.students(student_id text PRIMARY KEY,school_id text NOT NULL,class text,status text NOT NULL DEFAULT 'Active');
 CREATE TABLE public.terms(id bigint PRIMARY KEY,school_id text NOT NULL);
 CREATE TABLE public.fee_items(id bigint PRIMARY KEY,school_id text NOT NULL,is_active boolean NOT NULL);
 CREATE TABLE public.invoices(id bigserial PRIMARY KEY,school_id text,student_id text,term_id bigint,due_date date,notes text,total_amount numeric,paid_amount numeric DEFAULT 0,status text DEFAULT 'Unpaid',created_by text,invoice_number text,updated_at timestamptz DEFAULT now());
@@ -29,7 +29,11 @@ REVOKE ALL ON FUNCTION public.rpc_create_invoice(text,text,bigint,date,text,json
 GRANT EXECUTE ON FUNCTION public.rpc_create_invoice(text,text,bigint,date,text,jsonb)
  TO anon,authenticated,service_role;
 
-INSERT INTO students VALUES('stu-a','school-a','Grade 1'),('stu-b','school-b','Grade 1');
+INSERT INTO students(student_id,school_id,class,status) VALUES
+ ('stu-a','school-a','Grade 1','Active'),
+ ('stu-pending','school-a','Grade 1','Pending'),
+ ('stu-inactive','school-a','Grade 1','Inactive'),
+ ('stu-b','school-b','Grade 1','Active');
 INSERT INTO fee_items VALUES(1,'school-a',true),(2,'school-a',false),(3,'school-b',true);
 
 \i supabase/migrations/20270101120000_billing_inactive_fee_item_guard.sql
@@ -55,10 +59,23 @@ BEGIN
    RAISE EXCEPTION 'cross-school fee item was accepted: %',v;
  END IF;
 
+ -- Inactive students cannot receive new invoices; Pending registration billing remains valid.
+ v:=rpc_create_invoice('ok','stu-inactive',NULL,NULL,NULL,
+   '[{"fee_item_id":1,"description":"Archived student fee","amount":"100"}]'::jsonb);
+ IF v->>'error'<>'student_not_active' OR (SELECT count(*) FROM invoices)<>1 THEN
+   RAISE EXCEPTION 'inactive student invoice was accepted: %',v;
+ END IF;
+
+ v:=rpc_create_invoice('ok','stu-pending',NULL,NULL,NULL,
+   '[{"fee_item_id":1,"description":"Registration fee","amount":"250"}]'::jsonb);
+ IF v->>'ok'<>'true' OR (SELECT count(*) FROM invoices)<>2 THEN
+   RAISE EXCEPTION 'Pending registration invoice failed: %',v;
+ END IF;
+
  -- Manual line items remain supported by the existing workflow.
  v:=rpc_create_invoice('ok','stu-a',NULL,NULL,NULL,
    '[{"description":"Manual approved charge","amount":"50"}]'::jsonb);
- IF v->>'ok'<>'true' OR (SELECT count(*) FROM invoices)<>2 THEN
+ IF v->>'ok'<>'true' OR (SELECT count(*) FROM invoices)<>3 THEN
    RAISE EXCEPTION 'manual invoice line regressed: %',v;
  END IF;
 
