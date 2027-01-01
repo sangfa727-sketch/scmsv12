@@ -23,6 +23,10 @@ let _newInvoiceItems   = [];
 const BILLING_STATUSES = ['All', 'Unpaid', 'Partial', 'Paid', 'Overdue'];
 
 function _billingIsAdmin() { return !!window.APP?.is_admin; }
+function _billingIsCatalogAdmin() {
+  const role = String(window.APP?.teacher_role || window.APP?.role || '').trim().toLowerCase().replace(/[\\s-]+/g, '_');
+  return role === 'admin' || role === 'super_admin';
+}
 function _billingCanView() { return _billingIsAdmin() || (Array.isArray(window.APP?.permissions) && (window.APP.permissions.includes('billing.view') || window.APP.permissions.includes('billing.class.view'))); }
 function _billingCanWrite() { return _billingIsAdmin() || (Array.isArray(window.APP?.permissions) && (window.APP.permissions.includes('billing.write') || window.APP.permissions.includes('billing.class.write'))); }
 function _billingCanManageFees() { return _billingIsAdmin() || (Array.isArray(window.APP?.permissions) && window.APP.permissions.includes('billing.fees.manage')); }
@@ -505,7 +509,7 @@ window._confirmDeleteInvoice = function(id) {
 
 window.openFeeItemsManager = function() {
   _inactiveFeeItemsVisible = false;
-  if (!_billingCanManageFees() || !_billingIsAdmin()) { showToast(t('cg.adminOnly')); return; }
+  if (!_billingCanManageFees() || !_billingIsCatalogAdmin()) { showToast(t('cg.adminOnly')); return; }
   openModal(`
     <div class="modal-sheet" onclick="event.stopPropagation()" style="max-height:85vh;overflow-y:auto">
       <div class="modal-handle"></div>
@@ -553,7 +557,7 @@ function _renderFeeItemsList() {
 
 let _inactiveFeeItemsVisible = false;
 window._toggleInactiveFeeItems = async function() {
-  if (!_billingIsAdmin() || !_billingCanManageFees()) { showToast(t('cg.adminOnly')); return; }
+  if (!_billingIsCatalogAdmin() || !_billingCanManageFees()) { showToast(t('cg.adminOnly')); return; }
   const el = document.getElementById('inactiveFeeItemsList');
   const btn = document.getElementById('toggleInactiveFeeItemsBtn');
   if (!el || !btn) return;
