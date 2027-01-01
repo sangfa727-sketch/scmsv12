@@ -16,15 +16,7 @@ INSERT INTO teachers VALUES
 CREATE FUNCTION public._billing_admin_session(p_session_token text)
 RETURNS TABLE(v_school_id text,v_teacher_id text)
 LANGUAGE sql SECURITY DEFINER SET search_path TO 'pg_catalog','pg_temp'
-AS $
- SELECT s.school_id,s.teacher_id
- FROM public.app_web_sessions s
- JOIN public.teachers t ON t.teacher_id=s.teacher_id AND t.school_id=s.school_id AND t.role=s.role
- WHERE s.session_token=p_session_token AND s.expires_at>now()
-   AND t.status='active' AND coalesce(t.must_change_password,false)=false
-   AND t.role IN ('admin','super_admin')
-$;
-
+AS 'SELECT s.school_id,s.teacher_id FROM public.app_web_sessions s JOIN public.teachers t ON t.teacher_id=s.teacher_id AND t.school_id=s.school_id AND t.role=s.role WHERE s.session_token=p_session_token AND s.expires_at>now() AND t.status=''active'' AND coalesce(t.must_change_password,false)=false AND t.role IN (''admin'',''super_admin'')';
 INSERT INTO fee_items VALUES
  (1,'school-a','Inactive tuition','Tuition',100,true,false,now()),
  (2,'school-a','Active transport','Transport',50,false,true,now()),
