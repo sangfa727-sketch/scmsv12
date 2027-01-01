@@ -8,7 +8,7 @@ const ui = fs.readFileSync(path.join(__dirname, '../../js/21_billing.js'), 'utf8
 
 test('inactive Fee Catalog listing is a separate admin-only API', () => {
   assert.match(api, /rpc_get_inactive_fee_items/);
-  assert.match(ui, /_billingIsAdmin\(\) \|\| !_billingCanManageFees\(\)/);
+  assert.match(ui, /_billingIsCatalogAdmin\(\) \|\| !_billingCanManageFees\(\)/);
   assert.match(ui, /API\.getInactiveFeeItems\(\)/);
 });
 
