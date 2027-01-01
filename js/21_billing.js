@@ -591,7 +591,7 @@ async function _loadInactiveFeeItems() {
   } catch (e) { el.textContent = e.message || t('common.error'); }
 }
 window._restoreFeeItem = async function(id) {
-  if (!_billingIsAdmin() || !_billingCanManageFees()) { showToast(t('cg.adminOnly')); return; }
+  if (!_billingIsCatalogAdmin() || !_billingCanManageFees()) { showToast(t('cg.adminOnly')); return; }
   try {
     await API.updateFeeItem(id, { is_active: true });
     _billingFeeItems = await API.getFeeItems();
