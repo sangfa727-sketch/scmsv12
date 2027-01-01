@@ -6,6 +6,11 @@ Object.assign(API, {
       const res = await _webRpc('rpc_get_fee_items', { p_session_token: _webSessionToken() });
       return res.rows;
     },
+
+  async getInactiveFeeItems() {
+      const res = await _webRpc('rpc_get_inactive_fee_items', { p_session_token: _webSessionToken() });
+      return res.rows;
+    },
   
   async addFeeItem(data) {
       return _webRpc('rpc_add_fee_item', {
