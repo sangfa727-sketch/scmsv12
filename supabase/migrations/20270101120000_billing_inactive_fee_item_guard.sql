@@ -30,11 +30,12 @@ BEGIN
     RETURN jsonb_build_object('ok',false,'error','invalid_session');
   END IF;
 
-  SELECT s.student_id,s.class
+  SELECT s.student_id,s.class,s.status
     INTO v_student
     FROM public.students s
    WHERE s.student_id=p_student_id AND s.school_id=v_sess.v_school_id
-   LIMIT 1;
+   LIMIT 1
+   FOR UPDATE;
   IF v_student.student_id IS NULL THEN
     RETURN jsonb_build_object('ok',false,'error','student_not_found');
   END IF;
@@ -45,6 +46,13 @@ BEGIN
      ) THEN
     RETURN jsonb_build_object('ok',false,'error','permission_denied');
   END IF;
+  -- Inactive students are archived: block new invoices, but keep Pending
+  -- students billable for the existing Admissions registration workflow.
+  -- Check billing permission first to avoid disclosing archive status.
+  IF lower(trim(coalesce(v_student.status,'')))='inactive' THEN
+    RETURN jsonb_build_object('ok',false,'error','student_not_active');
+  END IF;
+
   IF p_student_id IS NULL OR trim(p_student_id)='' THEN
     RETURN jsonb_build_object('ok',false,'error','student_required');
   END IF;
