@@ -881,7 +881,7 @@ window.I18N_EN = {
   'bill.hideInactiveFees': 'Hide inactive fee items',
   'bill.noInactiveFees': 'No inactive fee items.',
   'bill.restoreFee': 'Restore',
-  'bill.feeRestored': 'Fee item restored.',,
+  'bill.feeRestored': 'Fee item restored.',
   'bill.recurring': 'Recurring',
   'bill.addFeeTitle': 'Add fee item',
   'bill.name': 'Name',
