@@ -17,7 +17,8 @@ CREATE TABLE public.invoices(
 CREATE TABLE public.payments(id bigserial PRIMARY KEY, invoice_id bigint NOT NULL, amount numeric NOT NULL);
 CREATE TABLE public.admissions(id bigserial PRIMARY KEY, registration_invoice_id bigint);
 CREATE TABLE public.audit_log(id bigserial PRIMARY KEY, source text, actor text, action text, school_id text, payload jsonb);
-CREATE FUNCTION public.rpc_delete_invoice(text,bigint) RETURNS jsonb LANGUAGE sql AS $ SELECT '{}'::jsonb $;
+-- Use single-quoted SQL body to avoid malformed dollar-quote delimiters.
+CREATE FUNCTION public.rpc_delete_invoice(text,bigint) RETURNS jsonb LANGUAGE sql AS 'SELECT ''{}''::jsonb';
 REVOKE ALL ON FUNCTION public.rpc_delete_invoice(text,bigint) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.rpc_delete_invoice(text,bigint) TO anon,authenticated,service_role;
 
