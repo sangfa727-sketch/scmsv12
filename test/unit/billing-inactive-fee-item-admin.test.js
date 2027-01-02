@@ -45,3 +45,16 @@ test('Fee Item editing is permission-guarded and uses the existing update API', 
   assert.ok(saveHandler.includes('!rawAmount'));
   assert.match(ui, /_openEditFeeItem\(\$\{f\.id\}\)/);
 });
+
+test('Billing global admin bypass is restricted to database admin roles', () => {
+  assert.match(ui, /function _billingIsCatalogAdmin\(\)[\s\S]*role === 'admin' \|\| role === 'super_admin'/);
+  assert.match(ui, /function _billingIsAdmin\(\) \{ return _billingIsCatalogAdmin\(\); \}/);
+  assert.doesNotMatch(ui, /function _billingIsAdmin\(\) \{ return !!window\.APP\?\.is_admin; \}/);
+});
+
+test('Billing class picker uses assigned classes for non-admins and school classes for admins', () => {
+  assert.match(ui, /Array\.isArray\(app\.assigned_classes\) \? app\.assigned_classes : \[\]/);
+  assert.match(ui, /String\(app\.teacher_classes \|\| ''\)\.split\(','\)/);
+  assert.match(ui, /return _billingIsAdmin\(\) \? \['All', \.\.\.unique\] : unique/);
+  assert.doesNotMatch(ui, /window\.APP\?\.billing_classes/);
+});
