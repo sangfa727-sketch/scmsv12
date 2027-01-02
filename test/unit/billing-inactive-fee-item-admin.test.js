@@ -63,11 +63,11 @@ test('Billing class picker uses assigned classes for non-admins and school class
 
 test('Billing role and class helpers execute correctly for real bootstrap shapes', () => {
   const start = ui.indexOf('function _billingIsCatalogAdmin() {');
-  const end = ui.indexOf('\\nlet _billingLoadedOnce', start);
+  const end = ui.indexOf('\nlet _billingLoadedOnce', start);
   assert.ok(start >= 0 && end > start, 'billing helper block is present');
   const helperSource = ui.slice(start, end);
   const evaluate = (APP) => vm.runInNewContext(
-    helperSource + '\\n;({ _billingIsAdmin, _billingAllowedClasses })',
+    helperSource + '\n;({ _billingIsAdmin, _billingAllowedClasses })',
     { window: { APP } }
   );
 
