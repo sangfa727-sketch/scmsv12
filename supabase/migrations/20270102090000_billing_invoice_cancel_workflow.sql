@@ -30,6 +30,9 @@ BEGIN
   IF v_reason IS NULL THEN
     RETURN jsonb_build_object('ok', false, 'error', 'cancellation_reason_required');
   END IF;
+  IF length(v_reason) > 500 THEN
+    RETURN jsonb_build_object('ok', false, 'error', 'cancellation_reason_too_long');
+  END IF;
 
   SELECT i.*, s.class
     INTO v_invoice
