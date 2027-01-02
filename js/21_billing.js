@@ -22,18 +22,31 @@ let _newInvoiceItems   = [];
 
 const BILLING_STATUSES = ['All', 'Unpaid', 'Partial', 'Paid', 'Overdue'];
 
-function _billingIsAdmin() { return !!window.APP?.is_admin; }
 function _billingIsCatalogAdmin() {
   const role = String(window.APP?.teacher_role || window.APP?.role || '').trim().toLowerCase().replace(/[\\s-]+/g, '_');
   return role === 'admin' || role === 'super_admin';
 }
+// Billing's global authority must match the database role, not the legacy
+// APP.is_admin UI flag (which also includes Principal and HT).
+function _billingIsAdmin() { return _billingIsCatalogAdmin(); }
 function _billingCanView() { return _billingIsAdmin() || (Array.isArray(window.APP?.permissions) && (window.APP.permissions.includes('billing.view') || window.APP.permissions.includes('billing.class.view'))); }
 function _billingCanWrite() { return _billingIsAdmin() || (Array.isArray(window.APP?.permissions) && (window.APP.permissions.includes('billing.write') || window.APP.permissions.includes('billing.class.write'))); }
 function _billingCanManageFees() { return _billingIsAdmin() || (Array.isArray(window.APP?.permissions) && window.APP.permissions.includes('billing.fees.manage')); }
 function _billingCanActivateStudent() { return _billingIsAdmin() || (Array.isArray(window.APP?.permissions) && window.APP.permissions.includes('students.edit')); }
 function _billingAllowedClasses() {
-  const xs = Array.isArray(window.APP?.billing_classes) ? window.APP.billing_classes.filter(Boolean) : [];
-  return _billingIsAdmin() ? ['All', ...[...new Set(xs)].sort()] : [...new Set(xs)].sort();
+  const app = window.APP || {};
+  // rpc_web_bootstrap returns school classes as a comma-separated string and
+  // teacher assignments as an array; it does not return billing_classes.
+  // Non-admin users must only see their assigned class names in the picker.
+  const source = _billingIsAdmin()
+    ? String(app.teacher_classes || '').split(',')
+    : (Array.isArray(app.assigned_classes) ? app.assigned_classes : []);
+  const xs = source
+    .map(value => typeof value === 'string' ? value : value?.class_name)
+    .map(value => String(value || '').trim())
+    .filter(Boolean);
+  const unique = [...new Set(xs)].sort();
+  return _billingIsAdmin() ? ['All', ...unique] : unique;
 }
 
 let _billingLoadedOnce = false;
