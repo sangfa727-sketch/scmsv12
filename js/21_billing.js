@@ -23,7 +23,7 @@ let _newInvoiceItems   = [];
 const BILLING_STATUSES = ['All', 'Unpaid', 'Partial', 'Paid', 'Overdue'];
 
 function _billingIsCatalogAdmin() {
-  const role = String(window.APP?.teacher_role || window.APP?.role || '').trim().toLowerCase().replace(/[\\s-]+/g, '_');
+  const role = String(window.APP?.teacher_role || window.APP?.role || '').trim().toLowerCase().replace(/[\s-]+/g, '_');
   return role === 'admin' || role === 'super_admin';
 }
 // Billing's global authority must match the database role, not the legacy
