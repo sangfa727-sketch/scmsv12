@@ -82,6 +82,8 @@ BEGIN
 
  v := public.rpc_cancel_invoice('ok',1,'   ');
  IF v->>'error'<>'cancellation_reason_required' THEN RAISE EXCEPTION 'blank reason accepted: %',v; END IF;
+ v := public.rpc_cancel_invoice('ok',1,repeat('x',501));
+ IF v->>'error'<>'cancellation_reason_too_long' THEN RAISE EXCEPTION 'overlong reason accepted: %',v; END IF;
 
  IF NOT has_function_privilege('anon','public.rpc_delete_invoice(text,bigint)','EXECUTE')
     OR NOT has_function_privilege('authenticated','public.rpc_delete_invoice(text,bigint)','EXECUTE')
