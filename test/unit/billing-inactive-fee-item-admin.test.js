@@ -2,6 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const vm = require('node:vm');
 
 const api = fs.readFileSync(path.join(__dirname, '../../js/02F_api_billing.js'), 'utf8');
 const ui = fs.readFileSync(path.join(__dirname, '../../js/21_billing.js'), 'utf8');
@@ -57,4 +58,34 @@ test('Billing class picker uses assigned classes for non-admins and school class
   assert.match(ui, /String\(app\.teacher_classes \|\| ''\)\.split\(','\)/);
   assert.match(ui, /return _billingIsAdmin\(\) \? \['All', \.\.\.unique\] : unique/);
   assert.doesNotMatch(ui, /window\.APP\?\.billing_classes/);
+});
+
+
+test('Billing role and class helpers execute correctly for real bootstrap shapes', () => {
+  const start = ui.indexOf('function _billingIsCatalogAdmin() {');
+  const end = ui.indexOf('\\nlet _billingLoadedOnce', start);
+  assert.ok(start >= 0 && end > start, 'billing helper block is present');
+  const helperSource = ui.slice(start, end);
+  const evaluate = (APP) => vm.runInNewContext(
+    helperSource + '\\n;({ _billingIsAdmin, _billingAllowedClasses })',
+    { window: { APP } }
+  );
+
+  for (const role of ['admin', 'super_admin', 'Super Admin', 'super-admin']) {
+    assert.equal(evaluate({ teacher_role: role })._billingIsAdmin(), true, role);
+  }
+  for (const role of ['Principal', 'HT', 'school_coordinator', 'teacher']) {
+    assert.equal(evaluate({ teacher_role: role, is_admin: true })._billingIsAdmin(), false, role);
+  }
+
+  assert.deepEqual(
+    Array.from(evaluate({ teacher_role: 'teacher', assigned_classes: [
+      { class_name: 'Grade 2' }, { class_name: 'Grade 1' }, { class_name: 'Grade 2' }, { class_name: '  ' }
+    ] })._billingAllowedClasses()),
+    ['Grade 1', 'Grade 2']
+  );
+  assert.deepEqual(
+    Array.from(evaluate({ teacher_role: 'admin', teacher_classes: 'Grade 3,Grade 1,Grade 3' })._billingAllowedClasses()),
+    ['All', 'Grade 1', 'Grade 3']
+  );
 });
