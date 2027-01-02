@@ -22,14 +22,31 @@ let _newInvoiceItems   = [];
 
 const BILLING_STATUSES = ['All', 'Unpaid', 'Partial', 'Paid', 'Overdue'];
 
-function _billingIsAdmin() { return !!window.APP?.is_admin; }
+function _billingIsCatalogAdmin() {
+  const role = String(window.APP?.teacher_role || window.APP?.role || '').trim().toLowerCase().replace(/[\s-]+/g, '_');
+  return role === 'admin' || role === 'super_admin';
+}
+// Billing's global authority must match the database role, not the legacy
+// APP.is_admin UI flag (which also includes Principal and HT).
+function _billingIsAdmin() { return _billingIsCatalogAdmin(); }
 function _billingCanView() { return _billingIsAdmin() || (Array.isArray(window.APP?.permissions) && (window.APP.permissions.includes('billing.view') || window.APP.permissions.includes('billing.class.view'))); }
 function _billingCanWrite() { return _billingIsAdmin() || (Array.isArray(window.APP?.permissions) && (window.APP.permissions.includes('billing.write') || window.APP.permissions.includes('billing.class.write'))); }
 function _billingCanManageFees() { return _billingIsAdmin() || (Array.isArray(window.APP?.permissions) && window.APP.permissions.includes('billing.fees.manage')); }
 function _billingCanActivateStudent() { return _billingIsAdmin() || (Array.isArray(window.APP?.permissions) && window.APP.permissions.includes('students.edit')); }
 function _billingAllowedClasses() {
-  const xs = Array.isArray(window.APP?.billing_classes) ? window.APP.billing_classes.filter(Boolean) : [];
-  return _billingIsAdmin() ? ['All', ...[...new Set(xs)].sort()] : [...new Set(xs)].sort();
+  const app = window.APP || {};
+  // rpc_web_bootstrap returns school classes as a comma-separated string and
+  // teacher assignments as an array; it does not return billing_classes.
+  // Non-admin users must only see their assigned class names in the picker.
+  const source = _billingIsAdmin()
+    ? String(app.teacher_classes || '').split(',')
+    : (Array.isArray(app.assigned_classes) ? app.assigned_classes : []);
+  const xs = source
+    .map(value => typeof value === 'string' ? value : value?.class_name)
+    .map(value => String(value || '').trim())
+    .filter(Boolean);
+  const unique = [...new Set(xs)].sort();
+  return _billingIsAdmin() ? ['All', ...unique] : unique;
 }
 
 let _billingLoadedOnce = false;
@@ -504,7 +521,8 @@ window._confirmDeleteInvoice = function(id) {
 /* ─── Fee items catalog (manage from Billing page) ─────────────────────── */
 
 window.openFeeItemsManager = function() {
-  if (!_billingCanManageFees()) { showToast(t('cg.adminOnly')); return; }
+  _inactiveFeeItemsVisible = false;
+  if (!_billingCanManageFees() || !_billingIsCatalogAdmin()) { showToast(t('cg.adminOnly')); return; }
   openModal(`
     <div class="modal-sheet" onclick="event.stopPropagation()" style="max-height:85vh;overflow-y:auto">
       <div class="modal-handle"></div>
@@ -514,6 +532,16 @@ window.openFeeItemsManager = function() {
       <button class="btn-secondary mt16" onclick="closeModal()">${t('common.close')}</button>
     </div>
   `);
+  const activeList = document.getElementById('feeItemsList');
+  if (activeList && !_inactiveFeeItemsVisible) {
+    const toggle = document.createElement('button');
+    toggle.type = 'button'; toggle.className = 'btn-pill-action ghost';
+    toggle.id = 'toggleInactiveFeeItemsBtn'; toggle.textContent = t('bill.showInactiveFees');
+    toggle.addEventListener('click', window._toggleInactiveFeeItems);
+    const inactiveList = document.createElement('div');
+    inactiveList.id = 'inactiveFeeItemsList'; inactiveList.hidden = true;
+    activeList.after(toggle, inactiveList);
+  }
   _renderFeeItemsList();
 };
 
@@ -532,12 +560,115 @@ function _renderFeeItemsList() {
           <div class="card-sub">${esc(String(f.default_amount))}${f.is_recurring ? ' · ' + t('bill.recurring') : ''}</div>
         </div>
         <div class="card-actions">
+          <button class="icon-btn-mini" onclick="_openEditFeeItem(${f.id})" title="${esc(t('common.edit'))}">✎</button>
           <button class="icon-btn-mini danger" onclick="_confirmDeleteFeeItem(${f.id})" title="${esc(t('btn.delete'))}">🗑</button>
         </div>
       </div>
     </div>
   `).join('');
 }
+
+
+let _inactiveFeeItemsVisible = false;
+window._toggleInactiveFeeItems = async function() {
+  if (!_billingIsCatalogAdmin() || !_billingCanManageFees()) { showToast(t('cg.adminOnly')); return; }
+  const el = document.getElementById('inactiveFeeItemsList');
+  const btn = document.getElementById('toggleInactiveFeeItemsBtn');
+  if (!el || !btn) return;
+  _inactiveFeeItemsVisible = !_inactiveFeeItemsVisible;
+  el.hidden = !_inactiveFeeItemsVisible;
+  btn.textContent = t(_inactiveFeeItemsVisible ? 'bill.hideInactiveFees' : 'bill.showInactiveFees');
+  if (_inactiveFeeItemsVisible) await _loadInactiveFeeItems();
+};
+async function _loadInactiveFeeItems() {
+  const el = document.getElementById('inactiveFeeItemsList');
+  if (!el) return;
+  el.textContent = t('common.loading');
+  try {
+    const rows = await API.getInactiveFeeItems();
+    el.replaceChildren();
+    if (!rows.length) { el.textContent = t('bill.noInactiveFees'); return; }
+    rows.forEach(f => {
+      const row = document.createElement('div');
+      row.className = 'list-card';
+      const name = document.createElement('div');
+      name.className = 'card-name';
+      name.textContent = f.name + ' · ' + String(f.default_amount);
+      const restore = document.createElement('button');
+      restore.type = 'button';
+      restore.className = 'btn-pill-action ghost';
+      restore.textContent = t('bill.restoreFee');
+      restore.addEventListener('click', () => _restoreFeeItem(f.id));
+      row.append(name, restore);
+      el.appendChild(row);
+    });
+  } catch (e) { el.textContent = e.message || t('common.error'); }
+}
+window._restoreFeeItem = async function(id) {
+  if (!_billingIsCatalogAdmin() || !_billingCanManageFees()) { showToast(t('cg.adminOnly')); return; }
+  try {
+    await API.updateFeeItem(id, { is_active: true });
+    _billingFeeItems = await API.getFeeItems();
+    _renderFeeItemsList();
+    await _loadInactiveFeeItems();
+    showToast(t('bill.feeRestored'));
+  } catch (e) { showToast(t('common.failed') + ' ' + (e.message || t('common.error'))); }
+};
+
+window._openEditFeeItem = function(id) {
+  if (!_billingCanManageFees()) { showToast(t('cg.adminOnly')); return; }
+  const item = _billingFeeItems.find(f => Number(f.id) === Number(id));
+  if (!item) { showToast(t('common.failed')); return; }
+  const categories = [...new Set(['Tuition', 'Transport', 'Meals', 'Uniform', 'Books', 'Activity', 'Other', item.category].filter(Boolean))];
+  openModal(`
+    <div class="modal-sheet" onclick="event.stopPropagation()" style="max-width:360px">
+      <div class="modal-handle"></div>
+      <h3 class="modal-title">${t('common.edit')} · ${esc(item.name)}</h3>
+      <label class="field-label">${t('bill.name')}</label>
+      <input class="form-input" id="fiEditName" value="${esc(item.name)}">
+      <label class="field-label">${t('bill.category')}</label>
+      <div class="pill-group" id="fiEditCategoryPills">
+        ${categories.map(c => `<button type="button" class="pill${c === item.category ? ' active' : ''}" data-value="${c}" onclick="togglePill(this,'fiEditCategoryPills')">${esc(tv('feeCategory', c))}</button>`).join('')}
+      </div>
+      <label class="field-label">${t('bill.defaultAmount')}</label>
+      <input class="form-input" id="fiEditAmount" type="number" min="0" value="${esc(String(item.default_amount))}">
+      <label class="field-label" for="fiEditRecurring">
+        <input id="fiEditRecurring" type="checkbox"${item.is_recurring ? ' checked' : ''}>
+        ${t('bill.recurring')}
+      </label>
+      <div class="modal-footer">
+        <button class="btn-primary mt16" id="fiEditSaveBtn" onclick="_saveEditFeeItem(${Number(item.id)})">${t('common.save')}</button>
+        <button class="btn-secondary" onclick="closeModal()">${t('common.cancel')}</button>
+      </div>
+    </div>
+  `);
+};
+
+window._saveEditFeeItem = async function(id) {
+  if (!_billingCanManageFees()) { showToast(t('cg.adminOnly')); return; }
+  const name = document.getElementById('fiEditName').value.trim();
+  const rawAmount = document.getElementById('fiEditAmount').value.trim();
+  const amount = Number(rawAmount);
+  if (!name) { showToast(t('bill.enterName')); return; }
+  if (!rawAmount || !Number.isFinite(amount) || amount < 0) { showToast(t('bill.validAmount')); return; }
+  const btn = document.getElementById('fiEditSaveBtn');
+  btn.disabled = true; btn.textContent = t('common.saving');
+  try {
+    await API.updateFeeItem(id, {
+      name,
+      category: document.querySelector('#fiEditCategoryPills .pill.active')?.dataset.value || null,
+      default_amount: amount,
+      is_recurring: document.getElementById('fiEditRecurring')?.checked === true,
+    });
+    _billingFeeItems = await API.getFeeItems();
+    _renderFeeItemsList();
+    closeModal();
+    showToast(t('common.saved'));
+  } catch (e) {
+    btn.disabled = false; btn.textContent = t('common.save');
+    showToast(t('common.failed') + ' ' + (e.message || t('common.error')));
+  }
+};
 
 window._openAddFeeItem = function() {
   if (!_billingCanManageFees()) { showToast(t('cg.adminOnly')); return; }
@@ -555,6 +686,10 @@ window._openAddFeeItem = function() {
       </div>
       <label class="field-label">${t('bill.defaultAmount')}</label>
       <input class="form-input" id="fiAmount" type="number" min="0" value="0">
+      <label class="field-label" for="fiRecurring">
+        <input id="fiRecurring" type="checkbox" checked>
+        ${t('bill.recurring')}
+      </label>
       <div class="modal-footer">
 <button class="btn-primary mt16" id="fiSaveBtn" onclick="_saveNewFeeItem()">${t('common.add')}</button>
 <button class="btn-secondary" onclick="closeModal()">${t('common.cancel')}</button>
@@ -575,7 +710,7 @@ window._saveNewFeeItem = async function() {
       name,
       category: document.querySelector('#fiCategoryPills .pill.active')?.dataset.value || 'Other',
       default_amount: Number(document.getElementById('fiAmount').value) || 0,
-      is_recurring: true,
+      is_recurring: document.getElementById('fiRecurring')?.checked === true,
     });
     _billingFeeItems = await API.getFeeItems();
     _renderFeeItemsList(); // refresh the manager sheet underneath, in place
